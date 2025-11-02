@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/* You can extend the design with CSS layers if needed
+@layer components {
+  .btn {
+    @apply inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700;
+  }
+}
+*/
