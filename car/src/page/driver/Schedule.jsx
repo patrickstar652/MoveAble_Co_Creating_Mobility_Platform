@@ -62,6 +62,18 @@ const MOCK_DRIVER_BOOKINGS = [
     notes: '',
     status: '已接受',
   },
+  {
+    id: 'ORD-2025-1115-005',
+    date: '2025-11-15',
+    time: '11:00',
+    passenger: '周小姐',
+    phone: '0956-789-012',
+    pickup: '台北火車站',
+    dropoff: '內湖居家',
+    serviceType: '長照',
+    notes: '',
+    status: '已接受',
+  },
 ]
 
 const SERVICE_TYPE_COLORS = {

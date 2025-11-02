@@ -46,7 +46,7 @@ export default function Form() {
 			<main className="mx-auto max-w-3xl px-6 py-10">
 				<div className="mb-8 text-center">
 					<h1 className="text-3xl font-bold tracking-tight text-slate-900">填寫行程資訊</h1>
-					<p className="mt-2 text-slate-600">請填寫出發日期與時間、取車與還車地點。</p>
+					<p className="mt-2 text-slate-600">請填寫出發日期與時間、上車與下車地點。</p>
 				</div>
 
 				<form onSubmit={handleSubmit} onReset={handleReset} className="grid gap-6">

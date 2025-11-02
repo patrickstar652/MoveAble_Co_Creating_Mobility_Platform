@@ -5,7 +5,7 @@ const DRIVERS = [
   {
     id: "d1",
     name: "張先生",
-    vehicle: "福斯 Caddy 無障礙",
+    vehicle: "車牌號碼：TSM-7777",
     color: "bg-emerald-50 border-emerald-200",
     badge: "text-emerald-700 bg-emerald-100",
     slots: ["09:00", "10:30", "13:00", "15:30", "18:00"],
@@ -13,7 +13,7 @@ const DRIVERS = [
   {
     id: "d2",
     name: "李小姐",
-    vehicle: "Toyota Sienta",
+    vehicle: "車牌號碼：TNM-8888",
     color: "bg-blue-50 border-blue-200",
     badge: "text-blue-700 bg-blue-100",
     slots: ["08:30", "11:00", "14:00", "16:30", "19:00"],
@@ -21,7 +21,7 @@ const DRIVERS = [
   {
     id: "d3",
     name: "王先生",
-    vehicle: "Benz V-Class",
+    vehicle: "車牌號碼：JKF-1234",
     color: "bg-amber-50 border-amber-200",
     badge: "text-amber-800 bg-amber-100",
     slots: ["09:45", "12:15", "13:45", "17:15", "20:00"],
@@ -43,20 +43,6 @@ export default function DriverSelection() {
       // 根據司機 ID 模擬不同的時間衝突
       let availableTime = requestedTime;
       let note = "";
-
-      if (driver.id === "d1") {
-        // 司機1可以在請求時間接受
-        availableTime = requestedTime;
-        note = "可在此時間接受";
-      } else if (driver.id === "d2") {
-        // 司機2需要延後到17:00
-        availableTime = "17:00";
-        note = "現有行程，可於17:00出發";
-      } else if (driver.id === "d3") {
-        // 司機3需要延後到17:20
-        availableTime = "17:20";
-        note = "現有行程，可於17:20出發";
-      }
 
       return {
         ...driver,
@@ -148,24 +134,11 @@ export default function DriverSelection() {
                   <div>
                     <div className="flex items-center gap-1 mb-1">
                       <div className="text-xs font-medium text-slate-600">
-                        司機實際可用時間
+                        司機實際到達時間
                       </div>
                       {d.isExactMatch && (
                         <span className="inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-700">
                           ✓ 準時
-                        </span>
-                      )}
-                      {!d.isExactMatch && (
-                        <span className="inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-700">
-                          延後{" "}
-                          {Math.floor(
-                            (parseInt(d.availableTime.split(":")[0]) * 60 +
-                              parseInt(d.availableTime.split(":")[1]) -
-                              parseInt(d.requestedTime.split(":")[0]) * 60 -
-                              parseInt(d.requestedTime.split(":")[1])) /
-                              60
-                          )}{" "}
-                          分
                         </span>
                       )}
                     </div>
