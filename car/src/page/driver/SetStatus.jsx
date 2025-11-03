@@ -154,21 +154,6 @@ export default function SetStatus() {
             </div>
           </div>
         </section> */}
-
-        {/* 提示 */}
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-          <div className="flex gap-3">
-            <div className="shrink-0 text-amber-600 text-lg">ⓘ</div>
-            <div className="text-sm text-amber-900">
-              <p className="font-medium mb-1">溫馨提示</p>
-              <ul className="list-inside list-disc space-y-1">
-                <li>設置「空閒中」時，系統會自動向您推送新的訂單請求</li>
-                <li>設置「載客中」時，新訂單請求會被暫停</li>
-                <li>您可以隨時切換狀態，無需特殊確認</li>
-              </ul>
-            </div>
-          </div>
-        </div>
       </main>
 
       {/* 確認對話框 */}

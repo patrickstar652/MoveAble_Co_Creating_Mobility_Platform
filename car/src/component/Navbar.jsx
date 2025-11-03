@@ -20,7 +20,7 @@ export default function Navbar() {
     <nav className="sticky top-0 z-50 border-b bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
         {/* 左側：標題 */}
-        <div className="text-lg font-medium text-slate-900">無障礙地圖 Demo</div>
+        <div className="text-lg font-medium text-slate-900">預約車輛</div>
 
         {/* 右側：按鈕 */}
         <div className="flex items-center gap-3">
