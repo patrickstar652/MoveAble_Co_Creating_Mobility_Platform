@@ -167,7 +167,7 @@ export default function Schedule() {
     <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
       <main className="mx-auto max-w-7xl px-6 py-10">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">我的預約日程</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">時程管理</h1>
           <p className="mt-2 text-slate-600">查看和管理您接受的訂單</p>
         </div>
 
