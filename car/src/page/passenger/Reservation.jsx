@@ -39,7 +39,7 @@ export default function Reservation() {
     <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
       <main className="mx-auto max-w-4xl px-6 py-10">
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">預約車種服務</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">預約服務</h1>
           <p className="mt-2 text-slate-600">請選擇需要的服務類型：復康、長照或自費。</p>
         </div>
 
