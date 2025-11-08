@@ -80,7 +80,7 @@ export default function DriverSelection() {
       <main className="mx-auto max-w-4xl px-6 py-10">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            選擇可預約的司機
+            建議司機
           </h1>
           <p className="mt-2 text-slate-600">
             您申請的預約時間為{" "}
