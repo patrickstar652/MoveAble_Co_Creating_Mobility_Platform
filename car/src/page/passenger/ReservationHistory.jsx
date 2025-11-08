@@ -91,8 +91,8 @@ export default function ReservationHistory() {
     <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
       <main className="mx-auto max-w-5xl px-6 py-10">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">我的預約紀錄</h1>
-          <p className="mt-2 text-slate-600">檢視和管理您所有的用車預約。</p>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">我的行程紀錄</h1>
+          <p className="mt-2 text-slate-600">檢視和管理您所有的用車行程。</p>
         </div>
 
         {/* 搜尋欄 */}
