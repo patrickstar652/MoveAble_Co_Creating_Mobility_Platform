@@ -12,7 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 from pathlib import Path
-import environ  # 
+import environ 
 import os       #
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -93,9 +93,7 @@ DATABASES = {
         'PASSWORD': env('DB_PASSWORD'),
         'HOST': env('DB_HOST'),
         'PORT': env('DB_PORT'),
-        'OPTIONS': {
-            'sslmode': 'require', # 
-        },
+        'pool_mode':'session'
     }
 }
 
