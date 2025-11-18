@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders', #
     'reservation',  #
+    'rest_framework', #
 ]
 
 MIDDLEWARE = [
