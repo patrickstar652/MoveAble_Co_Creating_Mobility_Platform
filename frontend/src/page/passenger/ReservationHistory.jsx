@@ -1,19 +1,15 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios"; // 記得確保有安裝 axios
+import axios from "axios";
 
 // 狀態對應顏色 helper
 const getStatusStyle = (status) => {
-  // 將後端的 status 字串轉為對應的樣式
   switch (status?.toLowerCase()) {
     case "completed":
     case "已完成":
       return "bg-green-100 text-green-700";
-    case "confirmed":
-    case "進行中":
-      return "bg-blue-100 text-blue-700";
     case "pending":
-    case "已預約":
+    case "預約中":
       return "bg-amber-100 text-amber-700";
     case "cancelled":
     case "已取消":
@@ -24,29 +20,35 @@ const getStatusStyle = (status) => {
 };
 
 // 狀態翻譯 helper (英文 -> 中文)
+// 🔥 修改：為了配合按鈕文字，我們調整一下翻譯對照
 const translateStatus = (status) => {
   const map = {
-    pending: "處理中",
-    confirmed: "已確認",
+    pending: "預約中", 
     completed: "已完成",
     cancelled: "已取消",
   };
   return map[status] || status || "未知";
 };
 
+// 定義過濾按鈕選項
+const FILTER_TABS = [
+  { id: "all", label: "全部" },
+  { id: "pending", label: "預約中" },
+  { id: "active", label: "進行中" },
+  { id: "completed", label: "已完成" },
+];
+
 export default function ReservationHistory() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
+  
+  // 🔥 新增：紀錄目前選中的過濾狀態 (預設為 'all')
+  const [filterStatus, setFilterStatus] = useState("all");
 
-  // 用來存從後端抓回來的資料
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // 1. 使用 useEffect 向後端抓資料
-  // ... 你的程式碼 ...
-
-  // 1. 使用 useEffect 向後端抓資料
   useEffect(() => {
     const fetchReservations = async () => {
       try {
@@ -56,31 +58,24 @@ export default function ReservationHistory() {
         );
 
         const formattedData = response.data.map((item) => {
-          // 處理時間格式
           const dateObj = new Date(item.datetime);
-
-          // 🔥 修改這裡：加上 { timeZone: 'UTC' }
-          // 這樣瀏覽器就會直接顯示資料庫原本的時間，而不會自動 +8 小時
-
           const dateStr = dateObj.toLocaleDateString("zh-TW", {
             timeZone: "UTC",
           });
-
           const timeStr = dateObj.toLocaleTimeString("zh-TW", {
             hour: "2-digit",
             minute: "2-digit",
             hour12: false,
-            timeZone: "UTC", // <--- 關鍵：強制用 UTC 顯示
+            timeZone: "UTC",
           });
 
           return {
             id: `RES-${String(item.id).padStart(6, "0")}`,
             originalId: item.id,
             serviceType: item.reserve_type || "一般接送",
-            date: dateStr, // 現在日期會是正確的 17 號
-            time: timeStr, // 現在時間會是正確的 22:03
+            date: dateStr,
+            time: timeStr,
             pickup: item.pickup_location,
-            // ... 其他欄位不變 ...
             dropoff: item.dropoff_location,
             driver: item.driver_profile
               ? `司機 #${item.driver_profile}`
@@ -91,7 +86,6 @@ export default function ReservationHistory() {
             statusColor: getStatusStyle(item.status),
           };
         });
-        // ... 後面不變 ...
         setBookings(formattedData);
         setError(null);
       } catch (err) {
@@ -103,23 +97,37 @@ export default function ReservationHistory() {
     };
 
     fetchReservations();
-  }, []); // 空陣列代表只在畫面載入時執行一次
+  }, []);
 
-  // 搜尋過濾邏輯
+  // 🔥 修改：過濾邏輯加入 filterStatus 的判斷
   const filteredBookings = useMemo(() => {
-    if (!searchQuery.trim()) return bookings;
-    const query = searchQuery.toLowerCase();
-    return bookings.filter(
-      (b) =>
+    return bookings.filter((b) => {
+      // 1. 文字搜尋邏輯
+      const query = searchQuery.toLowerCase();
+      const matchesSearch =
+        !query.trim() ||
         b.id.toLowerCase().includes(query) ||
         b.pickup.toLowerCase().includes(query) ||
         b.dropoff.toLowerCase().includes(query) ||
-        b.status.toLowerCase().includes(query)
-    );
-  }, [searchQuery, bookings]);
+        b.status.toLowerCase().includes(query);
+
+      // 2. 按鈕狀態過濾邏輯
+      let matchesFilter = true;
+      if (filterStatus === "pending") {
+        matchesFilter = b.status === "預約中";
+      } else if (filterStatus === "active") {
+        matchesFilter = b.status === "進行中";
+      } else if (filterStatus === "completed") {
+        matchesFilter = b.status === "已完成";
+      }
+      // filterStatus === 'all' 時 matchesFilter 維持 true
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [searchQuery, bookings, filterStatus]); // 記得把 filterStatus 加入依賴
 
   function handleNewBooking() {
-    navigate("/"); // 導向回首頁或填表頁
+    navigate("/");
   }
 
   return (
@@ -132,28 +140,48 @@ export default function ReservationHistory() {
           <p className="mt-2 text-slate-600">檢視和管理您所有的用車行程。</p>
         </div>
 
-        {/* 搜尋欄 */}
-        <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="relative">
-            <svg
-              className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden
-            >
-              <path
-                fillRule="evenodd"
-                d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
-                clipRule="evenodd"
+        {/* 搜尋區塊 (包含搜尋欄與按鈕) */}
+        <div className="mb-6 space-y-4">
+          {/* 搜尋欄 */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+            <div className="relative">
+              <svg
+                className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              <input
+                type="text"
+                placeholder="搜尋訂單編號、乘客姓名、電話、地點或服務類型..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full rounded-md border-0 bg-transparent py-2 pl-10 pr-4 text-slate-900 placeholder-slate-400 outline-none focus:ring-0"
               />
-            </svg>
-            <input
-              type="text"
-              placeholder="搜尋預約編號、地點或狀態..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-md border-0 bg-slate-50 py-2 pl-10 pr-4 text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
-            />
+            </div>
+          </div>
+
+          {/* 🔥 新增：狀態過濾按鈕群組 */}
+          <div className="flex flex-wrap gap-2">
+            {FILTER_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setFilterStatus(tab.id)}
+                className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors border ${
+                  filterStatus === tab.id
+                    ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -170,7 +198,7 @@ export default function ReservationHistory() {
           )}
 
           {!loading && !error && filteredBookings.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
               <svg
                 className="mx-auto size-12 text-slate-300 mb-3"
                 viewBox="0 0 24 24"
@@ -227,7 +255,7 @@ export default function ReservationHistory() {
                     </div>
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-slate-600">下車地點</span>
-                      <span className="text-right font-medium text-slate-900 truncate max-w-48">
+                      <span className="text-right font-medium text-slate-900 truncate max-w-[12rem]">
                         {b.dropoff}
                       </span>
                     </div>
@@ -252,7 +280,6 @@ export default function ReservationHistory() {
           )}
         </div>
 
-        {/* 操作按鈕 */}
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <button
             onClick={handleNewBooking}
