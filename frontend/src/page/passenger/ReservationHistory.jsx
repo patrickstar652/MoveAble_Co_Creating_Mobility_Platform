@@ -2,12 +2,15 @@ import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-// 狀態對應顏色 helper
+// 1. 修改狀態對應顏色
 const getStatusStyle = (status) => {
   switch (status?.toLowerCase()) {
     case "completed":
     case "已完成":
       return "bg-green-100 text-green-700";
+    case "confirmed":
+    case "預約成功": // 🔥 對應新的中文狀態
+      return "bg-blue-100 text-blue-700";
     case "pending":
     case "預約中":
       return "bg-amber-100 text-amber-700";
@@ -19,35 +22,40 @@ const getStatusStyle = (status) => {
   }
 };
 
-// 狀態翻譯 helper (英文 -> 中文)
-// 🔥 修改：為了配合按鈕文字，我們調整一下翻譯對照
+// 2. 修改翻譯對照表 (最重要的部分)
 const translateStatus = (status) => {
   const map = {
     pending: "預約中", 
+    confirmed: "預約成功", // 🔥 把 confirmed 翻成 "預約成功"
     completed: "已完成",
     cancelled: "已取消",
   };
   return map[status] || status || "未知";
 };
 
-// 定義過濾按鈕選項
+// 3. 修改過濾按鈕的文字
 const FILTER_TABS = [
   { id: "all", label: "全部" },
   { id: "pending", label: "預約中" },
-  { id: "active", label: "進行中" },
+  { id: "active", label: "預約成功" }, // 🔥 按鈕文字改成 "預約成功"
   { id: "completed", label: "已完成" },
 ];
 
 export default function ReservationHistory() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
-  
-  // 🔥 新增：紀錄目前選中的過濾狀態 (預設為 'all')
   const [filterStatus, setFilterStatus] = useState("all");
-
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  // 取消預約的 Modal 狀態
+  const [cancelModal, setCancelModal] = useState({
+    isOpen: false,
+    reservationId: null,
+    reservationName: null,
+  });
+  const [canceling, setCanceling] = useState(false);
 
   useEffect(() => {
     const fetchReservations = async () => {
@@ -60,13 +68,13 @@ export default function ReservationHistory() {
         const formattedData = response.data.map((item) => {
           const dateObj = new Date(item.datetime);
           const dateStr = dateObj.toLocaleDateString("zh-TW", {
-            timeZone: "UTC",
+            timeZone: "Asia/Taipei", // 建議改回 Asia/Taipei 顯示正確台灣時間
           });
           const timeStr = dateObj.toLocaleTimeString("zh-TW", {
             hour: "2-digit",
             minute: "2-digit",
             hour12: false,
-            timeZone: "UTC",
+            timeZone: "Asia/Taipei", // 建議改回 Asia/Taipei
           });
 
           return {
@@ -82,7 +90,7 @@ export default function ReservationHistory() {
               : "待指派",
             vehicle: "一般車輛",
             rating: null,
-            status: translateStatus(item.status),
+            status: translateStatus(item.status), // 這裡會把 confirmed 轉成 "預約成功"
             statusColor: getStatusStyle(item.status),
           };
         });
@@ -99,10 +107,10 @@ export default function ReservationHistory() {
     fetchReservations();
   }, []);
 
-  // 🔥 修改：過濾邏輯加入 filterStatus 的判斷
+  // 4. 修改過濾邏輯 (確保跟上面的中文狀態一致)
   const filteredBookings = useMemo(() => {
     return bookings.filter((b) => {
-      // 1. 文字搜尋邏輯
+      // 文字搜尋
       const query = searchQuery.toLowerCase();
       const matchesSearch =
         !query.trim() ||
@@ -111,20 +119,40 @@ export default function ReservationHistory() {
         b.dropoff.toLowerCase().includes(query) ||
         b.status.toLowerCase().includes(query);
 
-      // 2. 按鈕狀態過濾邏輯
+      // 按鈕狀態過濾
       let matchesFilter = true;
       if (filterStatus === "pending") {
         matchesFilter = b.status === "預約中";
       } else if (filterStatus === "active") {
-        matchesFilter = b.status === "進行中";
+        matchesFilter = b.status === "預約成功"; // 🔥 這裡要改成對應 "預約成功"
       } else if (filterStatus === "completed") {
         matchesFilter = b.status === "已完成";
       }
-      // filterStatus === 'all' 時 matchesFilter 維持 true
 
       return matchesSearch && matchesFilter;
     });
-  }, [searchQuery, bookings, filterStatus]); // 記得把 filterStatus 加入依賴
+  }, [searchQuery, bookings, filterStatus]);
+
+  // 打開取消 Modal
+  function openCancelModal(reservationId, reservationName) {
+    setCancelModal({
+      isOpen: true,
+      reservationId,
+      reservationName,
+    });
+  }
+
+  // 關閉取消 Modal
+  function closeCancelModal() {
+    setCancelModal({
+      isOpen: false,
+      reservationId: null,
+      reservationName: null,
+    });
+  }
+
+  // (暫時註解掉的確認取消功能)
+  // async function confirmCancel() { ... }
 
   function handleNewBooking() {
     navigate("/");
@@ -140,9 +168,8 @@ export default function ReservationHistory() {
           <p className="mt-2 text-slate-600">檢視和管理您所有的用車行程。</p>
         </div>
 
-        {/* 搜尋區塊 (包含搜尋欄與按鈕) */}
+        {/* 搜尋與過濾區塊 */}
         <div className="mb-6 space-y-4">
-          {/* 搜尋欄 */}
           <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
             <div className="relative">
               <svg
@@ -167,7 +194,6 @@ export default function ReservationHistory() {
             </div>
           </div>
 
-          {/* 🔥 新增：狀態過濾按鈕群組 */}
           <div className="flex flex-wrap gap-2">
             {FILTER_TABS.map((tab) => (
               <button
@@ -185,7 +211,7 @@ export default function ReservationHistory() {
           </div>
         </div>
 
-        {/* 狀態顯示：載入中、錯誤、或清單 */}
+        {/* 清單顯示區塊 */}
         <div className="space-y-3">
           {loading && (
             <div className="text-center py-12 text-slate-500">載入中...</div>
@@ -214,67 +240,92 @@ export default function ReservationHistory() {
             filteredBookings.map((b) => (
               <div
                 key={b.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition"
+                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition"
               >
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {/* 左側：基本資訊 */}
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">預約編號</span>
-                      <span className="font-mono font-semibold text-slate-900">
-                        {b.id}
-                      </span>
+                {/* 頂部：預約編號 + 狀態 */}
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold text-slate-600 mb-1">
+                      預約編號
                     </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">服務類型</span>
-                      <span className="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700 text-xs">
-                        {b.serviceType}
-                      </span>
-                    </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">預約日期</span>
-                      <span className="font-medium text-slate-900">
-                        {b.date}
-                      </span>
-                    </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">預約時間</span>
-                      <span className="font-medium text-slate-900">
-                        {b.time}
-                      </span>
+                    <div className="font-mono text-lg font-bold text-slate-900">
+                      {b.id}
                     </div>
                   </div>
+                  <span
+                    className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${b.statusColor}`}
+                  >
+                    {b.status}
+                  </span>
+                </div>
 
-                  {/* 右側：行程和司機 */}
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">上車地點</span>
-                      <span className="text-right font-medium text-slate-900 truncate max-w-[12rem]">
+                {/* 地點信息 */}
+                <div className="mb-4 space-y-3 pb-4 border-b">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-600 mb-1">
+                        上車地點
+                      </div>
+                      <div className="text-sm font-medium text-slate-900">
                         {b.pickup}
-                      </span>
+                      </div>
                     </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">下車地點</span>
-                      <span className="text-right font-medium text-slate-900 truncate max-w-[12rem]">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-600 mb-1">
+                        下車地點
+                      </div>
+                      <div className="text-sm font-medium text-slate-900">
                         {b.dropoff}
-                      </span>
-                    </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">司機</span>
-                      <span className="text-right font-medium text-slate-900">
-                        {b.driver}
-                      </span>
-                    </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">狀態</span>
-                      <span
-                        className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-semibold ${b.statusColor}`}
-                      >
-                        {b.status}
-                      </span>
+                      </div>
                     </div>
                   </div>
                 </div>
+
+                {/* 詳細資訊 grid */}
+                <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-600 mb-1">
+                      預約日期
+                    </div>
+                    <div className="text-sm font-medium text-slate-900">
+                      {b.date}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-slate-600 mb-1">
+                      預約時間
+                    </div>
+                    <div className="text-sm font-medium text-slate-900">
+                      {b.time}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-slate-600 mb-1">
+                      服務類型
+                    </div>
+                    <span className="inline-flex items-center rounded-md bg-emerald-100 px-2 py-1 font-medium text-emerald-700 text-xs">
+                      {b.serviceType}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-slate-600 mb-1">
+                      司機
+                    </div>
+                    <div className="text-sm font-medium text-slate-900">
+                      {b.driver}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 取消按鈕 (預約中或預約成功狀態可取消) */}
+                {(b.status === "預約中" || b.status === "預約成功") && (
+                  <button
+                    onClick={() => openCancelModal(b.originalId, b.id)}
+                    className="w-full rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 transition"
+                  >
+                    取消預約
+                  </button>
+                )}
               </div>
             ))
           )}
@@ -288,6 +339,54 @@ export default function ReservationHistory() {
             開始新預約
           </button>
         </div>
+
+        {/* 取消確認 Modal */}
+        {cancelModal.isOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur">
+            <div className="mx-4 rounded-2xl bg-white p-6 shadow-xl max-w-sm w-full animate-in fade-in zoom-in-95">
+              <div className="flex items-start gap-4">
+                <div className="flex size-12 items-center justify-center rounded-full bg-red-100">
+                  <svg
+                    className="size-6 text-red-600"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path d="M12 9v2m0 4v2m-6.773-4h13.546a2 2 0 0 1 1.977 2.304l-1.255 6.355A2 2 0 0 1 17.496 21H6.504a2 2 0 0 1-1.977-2.304l1.255-6.355A2 2 0 0 1 5.227 11Z" />
+                  </svg>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold text-slate-900">
+                    確認取消預約
+                  </h3>
+                  <p className="mt-2 text-sm text-slate-600">
+                    您確定要取消預約{" "}
+                    <strong>{cancelModal.reservationName}</strong>{" "}
+                    嗎？此操作無法復原。
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 flex gap-3">
+                <button
+                  onClick={closeCancelModal}
+                  disabled={canceling}
+                  className="flex-1 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
+                >
+                  取消
+                </button>
+                <button
+                  // onClick={confirmCancel}
+                  disabled={canceling}
+                  className="flex-1 rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition"
+                >
+                  {canceling ? "處理中..." : "確認取消"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
       <footer className="mt-12 border-t py-6 text-center text-sm text-slate-500">
