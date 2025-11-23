@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from rest_framework import generics
-from .models import Reservation
+from .models import DriverProfile, Reservation
 from .serializers import ReservationSerializer
 from rest_framework.response import Response
 from django.utils import timezone
@@ -105,3 +105,101 @@ class DriverOrdersView(APIView):
             })
 
         return Response(events)
+class TeamDispatchView(APIView):
+    """
+    [GET] /api/team-dispatch/?driver_id=2
+    功能：
+    1. 檢查該 driver_id 是否為組長
+    2. 找出同組的所有隊員 (ID 列表)
+    3. 抓出「指派給該組任何成員」的 pending 訂單
+    """
+    def get(self, request):
+        current_driver_id = request.query_params.get('driver_id')
+        
+        if not current_driver_id:
+            return Response({'error': 'Missing driver_id'}, status=400)
+
+        try:
+            # 1. 取得當前司機 (組長)
+            leader = DriverProfile.objects.get(id=current_driver_id)
+            
+            # 2. 權限檢查
+            if not leader.is_team_leader:
+                return Response({'error': '權限不足：您不是組長'}, status=403)
+
+            # 3. 找出同組的所有組員 (包含組長自己)
+            # 如果 team_id 是 1，就會抓出 Driver 1 和 Driver 2
+            if leader.team_id:
+                team_members = DriverProfile.objects.filter(team_id=leader.team_id)
+            else:
+                # 如果沒分組，就只能看自己的
+                team_members = DriverProfile.objects.filter(id=leader.id)
+
+            # 把組員的 ID 變成一個列表，例如 [1, 2]
+            member_ids = [member.id for member in team_members]
+
+            # 4. 【關鍵修改】抓出屬於這個 Team 所有人的待分配訂單
+            # 使用 driver_profile_id__in 來搜尋列表中的任何一人
+            pending_orders = Reservation.objects.filter(
+                driver_profile_id__in=member_ids,
+                status__in=['pending', '預約中', '待接']
+            ).select_related('user', 'driver_profile') # 順便抓 User 和 Driver 資料
+
+            # 5. 組裝訂單資料
+            orders_data = []
+            for res in pending_orders:
+                passenger_name = res.user.name if res.user else "未知"
+                
+                # 顯示目前這單掛在誰頭上
+                current_owner_id = res.driver_profile.id
+                is_assigned_to_leader = (current_owner_id == leader.id)
+
+                orders_data.append({
+                    'id': res.id,
+                    'date': res.datetime.date(),
+                    'time': res.datetime.time(),
+                    'pickup': res.pickup_location,
+                    'dropoff': res.dropoff_location,
+                    'passenger': passenger_name,
+                    'status': res.status,
+                    # 讓前端知道目前這單是誰的
+                    'current_driver_id': current_owner_id, 
+                    'assigned_to': f"司機 #{current_owner_id} {'(我)' if is_assigned_to_leader else ''}"
+                })
+
+            # 6. 組裝組員名單 (給下拉選單用)
+            members_data = []
+            for member in team_members:
+                members_data.append({
+                    'id': member.id,
+                    'name': f"司機 #{member.id} { '(組長)' if member.is_team_leader else ''}"
+                })
+
+            return Response({
+                'is_leader': True,
+                'team_id': leader.team_id,
+                'orders': orders_data,
+                'members': members_data
+            })
+
+        except DriverProfile.DoesNotExist:
+            return Response({'error': 'Driver not found'}, status=404)
+
+    # PATCH 維持不變
+    # def patch(self, request):
+    #     res_id = request.data.get('reservation_id')
+    #     target_driver_id = request.data.get('driver_id')
+
+    #     if not res_id or not target_driver_id:
+    #         return Response({'error': '缺少參數'}, status=400)
+
+    #     try:
+    #         reservation = Reservation.objects.get(id=res_id)
+    #         reservation.driver_profile_id = target_driver_id
+    #         reservation.status = 'confirmed' # 派單後變更為已確認
+    #         reservation.save()
+            
+    #         return Response({'status': 'success', 'message': '派單成功'})
+            
+    #     except Reservation.DoesNotExist:
+    #         return Response({'error': '訂單不存在'}, status=404)

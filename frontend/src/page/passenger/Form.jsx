@@ -1,10 +1,10 @@
 // --- 1. 匯入 axios ---
 import axios from 'axios'
 import React, { useEffect, useMemo, useState } from 'react'
-// import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 export default function Form() {
-    // const navigate = useNavigate()
+    const navigate = useNavigate()
     const [date, setDate] = useState('')
     const [time, setTime] = useState('')
     const [pickup, setPickup] = useState('')
@@ -79,7 +79,8 @@ export default function Form() {
                 alert('⚠️ 預約已送出，但該時段司機較忙碌，目前狀態為「待接單」。')
             }
 
-            handleReset() 
+            handleReset()
+            navigate('/history') 
 
         } catch (err) {
             // (E) 請求失敗
