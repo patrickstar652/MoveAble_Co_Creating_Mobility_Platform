@@ -38,7 +38,6 @@ const FILTER_TABS = [
   { id: "all", label: "全部" },
   { id: "pending", label: "預約中" },
   { id: "active", label: "預約成功" }, // 🔥 按鈕文字改成 "預約成功"
-  { id: "completed", label: "已完成" },
 ];
 
 export default function ReservationHistory() {
