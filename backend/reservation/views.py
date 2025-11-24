@@ -64,7 +64,13 @@ class ReservationListCreateView(generics.ListCreateAPIView):
 
         # 強制寫入我們決定的狀態
         serializer.save(status=final_status)
-
+class ReservationDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """
+    [GET, PUT, PATCH, DELETE] /api/reservation/<id>/
+    負責處理單筆預約的操作，包含「取消預約」(PATCH status='cancelled')
+    """
+    queryset = Reservation.objects.all()
+    serializer_class = ReservationSerializer
 
 class DriverOrdersView(APIView):
     """
