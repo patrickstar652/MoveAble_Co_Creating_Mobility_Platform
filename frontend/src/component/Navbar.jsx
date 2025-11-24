@@ -34,7 +34,7 @@ export default function Navbar() {
       <div className="mx-auto max-w-7xl px-6 py-4">
         <div className="flex items-center justify-between">
           {/* 左側：標題 */}
-          <div className="text-2xl font-bold text-slate-900">CarGo</div>
+          <div className="text-2xl font-bold text-slate-900">無障礙行動服務共創平台</div>
 
           {/* 右側：導航項目 */}
           <div className="flex items-center gap-2">
