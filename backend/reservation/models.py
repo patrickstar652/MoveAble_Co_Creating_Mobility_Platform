@@ -84,7 +84,7 @@ class Reservation(models.Model):
     id = models.BigAutoField(primary_key=True)
     
     # --- 修正外鍵為字串 ---
-    user = models.ForeignKey('Users', models.DO_NOTHING)
+    user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)
     driver_profile = models.ForeignKey('DriverProfile', models.DO_NOTHING, blank=True, null=True)
     
     pickup_location = models.TextField(blank=True, null=True)

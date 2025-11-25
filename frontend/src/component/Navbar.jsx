@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 export default function Navbar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const roleId = 1 // 1: 乘客, 2: 司機, 3: 管理者
+  const roleId = 2 // 1: 乘客, 2: 司機, 3: 管理者
 
   // 根據 role_id 定義導航項目
   const navItems = {

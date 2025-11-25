@@ -1,101 +1,77 @@
 import React, { useMemo, useState, useEffect } from "react";
 import axios from "axios";
+import AddSchedule from "./AddSchedule";
 
 // 服務類型對應顏色
 const SERVICE_TYPE_COLORS = {
   復康: "bg-emerald-100 text-emerald-700 border border-emerald-300",
   長照: "bg-blue-100 text-blue-700 border border-blue-300",
   自費: "bg-amber-100 text-amber-700 border border-amber-300",
-  // 給一個預設 fallback
   一般: "bg-slate-100 text-slate-700",
 };
 
 export default function Schedule() {
-  const [currentDate, setCurrentDate] = useState(new Date()); // 預設為當前月份
-  const [bookings, setBookings] = useState([]); // 初始為空
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [bookings, setBookings] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showAddSchedule, setShowAddSchedule] = useState(false);
 
-  // 只有顯示表單狀態，不處理實際 POST (因為目前後端 View 只有 GET)
-  const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({
-    date: "",
-    time: "",
-    passenger: "",
-    phone: "",
-    pickup: "",
-    dropoff: "",
-    serviceType: "復康",
-    notes: "",
-  });
+  // 重新加載行程資料
+  const fetchDriverOrders = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get(
+        "http://127.0.0.1:8000/api/driver-orders/?driver_id=1"
+      );
 
-  // --- 1. 透過 useEffect 抓取後端資料 ---
-  useEffect(() => {
-    const fetchDriverOrders = async () => {
-      try {
-        setLoading(true);
-        // 直接指定 driver_id=1
-        const response = await axios.get(
-          "http://127.0.0.1:8000/api/driver-orders/?driver_id=1"
-        );
+      const formattedData = response.data.map((item) => {
+        const dateObj = new Date(item.start);
+        const dateStr = dateObj
+          .toLocaleDateString("zh-TW", {
+            timeZone: "Asia/Taipei",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          })
+          .split("/")
+          .join("-");
 
-        // --- 資料轉換 ---
-        const formattedData = response.data.map((item) => {
-          // item.start 是 ISO String (e.g., 2025-11-17T14:03:00Z)
-          const dateObj = new Date(item.start);
-
-          // 1. 修改這裡：將 'UTC' 改成 'Asia/Taipei'
-          const dateStr = dateObj
-            .toLocaleDateString("zh-TW", {
-              timeZone: "Asia/Taipei", // <--- 強制轉成台灣日期
-              year: "numeric",
-              month: "2-digit",
-              day: "2-digit",
-            })
-            .split("/")
-            .join("-"); // 確保格式為 YYYY-MM-DD (有些瀏覽器會用 / 分隔)
-
-          // 2. 修改這裡：將 'UTC' 改成 'Asia/Taipei'
-          const timeStr = dateObj.toLocaleTimeString("zh-TW", {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-            timeZone: "Asia/Taipei", // <--- 強制轉成台灣時間 (+8)
-          });
-
-          // 3. 從 title 拆解乘客姓名 (後端格式: "王小明 - 台北車站")
-          const passengerName = item.title
-            ? item.title.split(" - ")[0]
-            : "未知乘客";
-
-          return {
-            id: `ORD-${item.id}`, // 加上前綴
-            date: dateStr, // 用於日曆比對
-            time: timeStr, // 用於顯示
-            passenger: passengerName,
-            phone: "09XX-XXX-XXX", // 目前 API 沒回傳電話，先給預設或去後端補上
-            pickup: item.pickup,
-            dropoff: item.dropoff,
-            // 如果後端沒回傳 serviceType，先給預設值，或你可以根據 reserve_type 判斷
-            serviceType: "復康",
-            notes: "",
-            status: item.status === "completed" ? "已完成" : "已接受",
-          };
+        const timeStr = dateObj.toLocaleTimeString("zh-TW", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+          timeZone: "Asia/Taipei",
         });
 
-        setBookings(formattedData);
-      } catch (error) {
-        console.error("無法取得行程:", error);
-        alert("載入失敗，請確認後端伺服器是否已啟動");
-      } finally {
-        setLoading(false);
-      }
-    };
+        const passengerName = item.title ? item.title.split(" - ")[0] : "未知乘客";
 
+        return {
+          id: `ORD-${item.id}`,
+          date: dateStr,
+          time: timeStr,
+          passenger: passengerName,
+          phone: "09XX-XXX-XXX",
+          pickup: item.pickup,
+          dropoff: item.dropoff,
+          serviceType: "復康",
+          notes: "",
+          status: item.status === "completed" ? "已完成" : "已接受",
+        };
+      });
+
+      setBookings(formattedData);
+    } catch (error) {
+      console.error("無法取得行程:", error);
+      alert("載入失敗，請確認後端伺服器是否已啟動");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchDriverOrders();
-  }, []); // 只在元件掛載時執行一次
-
-  // --- 以下為日曆邏輯 (保持不變) ---
+  }, []);
 
   // 取得該月的天數及起始日期
   const daysInMonth = new Date(
@@ -139,28 +115,6 @@ export default function Schedule() {
     setCurrentDate(
       new Date(currentDate.getFullYear(), currentDate.getMonth() + 1)
     );
-
-  // 前端新增預約 (僅更新 UI，未寫入後端，因為目前 View 只有 GET)
-  const handleAddBooking = (e) => {
-    e.preventDefault();
-    if (
-      !formData.date ||
-      !formData.time ||
-      !formData.passenger ||
-      !formData.pickup
-    ) {
-      alert("請填寫必填欄位");
-      return;
-    }
-    const newBooking = {
-      id: `ORD-LOCAL-${Date.now()}`,
-      ...formData,
-      status: "已接受",
-    };
-    setBookings([...bookings, newBooking]);
-    setShowForm(false);
-    alert("預約已新增 (僅顯示於本地，未寫入資料庫)");
-  };
 
   const selectedDateBookings = selectedDate
     ? getBookingsForDate(selectedDate)
@@ -318,12 +272,11 @@ export default function Schedule() {
                   ))
                 )}
 
-                {/* 這裡我先保留新增按鈕，但要記得這只是前端狀態，不會存入資料庫 */}
                 <button
-                  onClick={() => setShowForm(!showForm)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  onClick={() => setShowAddSchedule(true)}
+                  className="w-full rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
                 >
-                  {showForm ? "取消" : "+ 臨時新增 (本地)"}
+                  + 新增行程
                 </button>
               </div>
             ) : (
@@ -331,57 +284,19 @@ export default function Schedule() {
                 請在日曆上選擇一個日期
               </div>
             )}
-
-            {/* 表單部分保持不變，省略以節省空間 */}
-            {showForm && selectedDate && (
-              <form
-                onSubmit={handleAddBooking}
-                className="mt-4 space-y-3 border-t border-slate-200 pt-4"
-              >
-                {/* ... 你的表單欄位 ... */}
-                <div className="text-xs text-red-500 text-center">
-                  注意：此新增僅供暫時預覽，不會寫入後端
-                </div>
-                <input
-                  type="time"
-                  value={formData.time}
-                  onChange={(e) =>
-                    setFormData({ ...formData, time: e.target.value })
-                  }
-                  className="w-full rounded border border-slate-300 px-2 py-1"
-                  required
-                />
-                <input
-                  type="text"
-                  placeholder="乘客"
-                  value={formData.passenger}
-                  onChange={(e) =>
-                    setFormData({ ...formData, passenger: e.target.value })
-                  }
-                  className="w-full rounded border border-slate-300 px-2 py-1"
-                  required
-                />
-                <input
-                  type="text"
-                  placeholder="上車地點"
-                  value={formData.pickup}
-                  onChange={(e) =>
-                    setFormData({ ...formData, pickup: e.target.value })
-                  }
-                  className="w-full rounded border border-slate-300 px-2 py-1"
-                  required
-                />
-                <button
-                  type="submit"
-                  className="w-full bg-blue-600 text-white rounded py-1"
-                >
-                  確認新增
-                </button>
-              </form>
-            )}
           </div>
         </div>
       </main>
+
+      {/* AddSchedule 模態框 */}
+      {showAddSchedule && (
+        <AddSchedule
+          selectedDate={selectedDate}
+          currentDate={currentDate}
+          onClose={() => setShowAddSchedule(false)}
+          onSuccess={fetchDriverOrders}
+        />
+      )}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 from django.shortcuts import render
 from rest_framework import generics
-from .models import DriverProfile, Reservation
+from .models import DriverProfile, Reservation, Users
 from .serializers import ReservationSerializer
 from rest_framework.response import Response
 from django.utils import timezone
 from datetime import timedelta
 from rest_framework.views import APIView
+from rest_framework.exceptions import ValidationError
 
 class ReservationListCreateView(generics.ListCreateAPIView):
     # 指定翻譯官
@@ -209,3 +210,43 @@ class TeamDispatchView(APIView):
             
     #     except Reservation.DoesNotExist:
     #         return Response({'error': '訂單不存在'}, status=404)
+
+
+class ReservationListCreateView(generics.ListCreateAPIView):
+    serializer_class = ReservationSerializer
+
+    # ... (get_queryset 維持不變) ...
+
+    def perform_create(self, serializer):
+        # 1. 取得驗證後的資料
+        request_data = serializer.validated_data
+        driver = request_data.get('driver_profile')
+        
+        # 2. 取得前端傳來的電話號碼 (用來肉搜)
+        phone_input = request_data.get('passenger_phone')
+        
+        target_user = None
+        
+        # 3. 肉搜邏輯 (這段維持不變)
+        if phone_input:
+            try:
+                target_user = Users.objects.get(phone_number=phone_input)
+                print(f"🎉 找到乘客了：{target_user.name} (ID: {target_user.id})")
+            except Users.DoesNotExist:
+                print("找不到此電話號碼的註冊會員")
+                target_user = None
+
+        # 4. 決定狀態 (維持不變)
+        final_status = 'confirmed' if driver else 'pending'
+
+        # 🔥🔥🔥 關鍵修改在這裡！ 🔥🔥🔥
+        # 因為 'passenger_phone' 不是資料庫欄位，我們用完它之後，
+        # 必須把它從 validated_data 中移除，否則 save() 時會報錯！
+        if 'passenger_phone' in serializer.validated_data:
+            serializer.validated_data.pop('passenger_phone')
+
+        # 5. 存檔
+        serializer.save(
+            user=target_user, 
+            status=final_status
+        )
