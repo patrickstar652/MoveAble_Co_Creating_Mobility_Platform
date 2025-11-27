@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import axios from "axios"; // 記得匯入 axios
 
 const STATUS_OPTIONS = [
   {
-    id: "available",
+    id: "available", // 對應後端的 'available'
     label: "空閒中",
     description: "準備接受新的訂單",
     icon: "✓",
@@ -11,7 +12,7 @@ const STATUS_OPTIONS = [
     activeColor: "bg-emerald-600 text-white",
   },
   {
-    id: "loading",
+    id: "busy", // 對應後端的 'busy' (原本叫 loading，建議改成 busy 對應後端)
     label: "載客中",
     description: "正在服務乘客",
     icon: "🚗",
@@ -26,24 +27,62 @@ export default function SetStatus() {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [pendingStatus, setPendingStatus] = useState(null);
+  const [loading, setLoading] = useState(true); // 加入 loading 狀態
 
-  const activeStatus = STATUS_OPTIONS.find((s) => s.id === currentStatus);
-  //   const stats = {
-  //     todayTrips: 5,
-  //     totalEarnings: '¥2,450',
-  //     averageRating: 4.9,
-  //   }
+  // 假設目前司機 ID = 2 (組長)
+  const DRIVER_ID = 2; 
+
+  // 1. 載入時先抓取後端目前狀態
+  useEffect(() => {
+    const fetchStatus = async () => {
+      try {
+        setLoading(true);
+        // 使用我們剛剛寫好的 DriverStatusUpdateView (GET)
+        const response = await axios.get(`http://127.0.0.1:8000/api/driver-status/${DRIVER_ID}/`);
+        
+        // 如果後端是 null，預設給 'available'
+        const statusFromBackend = response.data.status || 'available';
+        setCurrentStatus(statusFromBackend);
+        
+        // 這裡可以設一個初始更新時間 (如果後端沒給，就設現在)
+        setLastUpdated(new Date()); 
+      } catch (err) {
+        console.error("無法取得司機狀態", err);
+        alert("無法連線到伺服器");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStatus();
+  }, []);
+
+  const activeStatus = STATUS_OPTIONS.find((s) => s.id === currentStatus) || STATUS_OPTIONS[0];
 
   function handleStatusChange(statusId) {
     setPendingStatus(statusId);
     setShowConfirm(true);
   }
 
-  function confirmStatusChange() {
-    setCurrentStatus(pendingStatus);
-    setLastUpdated(new Date());
-    setShowConfirm(false);
-    setPendingStatus(null);
+  // 2. 確認變更時，發送 API 請求
+  async function confirmStatusChange() {
+    try {
+      // 發送 PATCH 請求更新資料庫
+      await axios.patch(`http://127.0.0.1:8000/api/driver-status/${DRIVER_ID}/`, {
+        status: pendingStatus
+      });
+
+      // 更新成功後，才改前端畫面
+      setCurrentStatus(pendingStatus);
+      setLastUpdated(new Date());
+      setShowConfirm(false);
+      setPendingStatus(null);
+      
+    } catch (err) {
+      console.error(err);
+      alert("狀態更新失敗，請稍後再試");
+      setShowConfirm(false); // 失敗也要關閉視窗
+    }
   }
 
   const getTimeAgo = (date) => {
@@ -55,6 +94,14 @@ export default function SetStatus() {
     if (diff < 86400) return `${Math.floor(diff / 3600)} 小時前`;
     return `${Math.floor(diff / 86400)} 天前`;
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-slate-50">
+        <div className="text-slate-500">載入狀態中...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
@@ -130,30 +177,6 @@ export default function SetStatus() {
             ))}
           </div>
         </section>
-
-        {/* 今日統計
-        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h3 className="mb-4 text-lg font-semibold text-slate-900">今日統計</h3>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-md bg-slate-50 p-4 text-center">
-              <div className="text-2xl font-bold text-slate-900">{stats.todayTrips}</div>
-              <p className="mt-1 text-sm text-slate-600">趟次</p>
-            </div>
-            <div className="rounded-md bg-slate-50 p-4 text-center">
-              <div className="text-2xl font-bold text-emerald-600">{stats.totalEarnings}</div>
-              <p className="mt-1 text-sm text-slate-600">收入</p>
-            </div>
-            <div className="rounded-md bg-slate-50 p-4 text-center">
-              <div className="flex items-center justify-center gap-1">
-                <div className="text-2xl font-bold text-amber-600">{stats.averageRating}</div>
-                <svg className="size-5 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.803 2.036a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118L10.5 13.348a1 1 0 00-1.175 0l-2.934 2.155c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.755 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.294-3.292z" />
-                </svg>
-              </div>
-              <p className="mt-1 text-sm text-slate-600">評分</p>
-            </div>
-          </div>
-        </section> */}
       </main>
 
       {/* 確認對話框 */}

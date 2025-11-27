@@ -1,18 +1,25 @@
 from django.shortcuts import render
 from rest_framework import generics
-from .models import DriverProfile, Reservation, Users
-from .serializers import ReservationSerializer
+from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
 from datetime import timedelta
-from rest_framework.views import APIView
 from rest_framework.exceptions import ValidationError
 
+# 匯入 Models
+from .models import DriverProfile, Reservation, Users
+
+# 匯入 Serializers
+from .serializers import ReservationSerializer, DriverStatusSerializer
+
+# ==========================================
+# 1. 預約列表與新增 (整合版)
+# ==========================================
 class ReservationListCreateView(generics.ListCreateAPIView):
     # 指定翻譯官
     serializer_class = ReservationSerializer
 
-    # 1. 查詢邏輯 (GET)
+    # 【重要】必須保留這個方法，歷史紀錄查詢才不會壞掉
     def get_queryset(self):
         # 先拿到所有的預約
         queryset = Reservation.objects.all().order_by('-create_at')
@@ -26,45 +33,63 @@ class ReservationListCreateView(generics.ListCreateAPIView):
             
         return queryset
 
-    # 2. 新增邏輯 (POST) - 在這裡加入檢查司機時間的功能
+    # 新增預約的邏輯 (包含電話肉搜 & 狀態判斷)
     def perform_create(self, serializer):
-        # 取得前端傳來的驗證後資料
+        # 1. 取得驗證後的資料
         request_data = serializer.validated_data
         driver = request_data.get('driver_profile')
         booking_time = request_data.get('datetime')
+        
+        # 2. 處理電話號碼 (從 validated_data 取出並移除)
+        phone_input = None
+        if 'passenger_phone' in serializer.validated_data:
+            phone_input = serializer.validated_data.pop('passenger_phone')
+        
+        target_user = request_data.get('user') # 預設 User
+        
+        # 3. 肉搜邏輯：如果沒指定 User 但有電話，嘗試去 Users 表找人
+        if not target_user and phone_input:
+            try:
+                target_user = Users.objects.get(phone_number=phone_input)
+                print(f"🎉 找到對應 APP 用戶：{target_user.name}")
+            except Users.DoesNotExist:
+                print("查無此電話會員，存為路人訂單")
+                target_user = None
 
-        # 預設狀態
-        final_status = 'pending' 
+        # 4. 決定訂單狀態 (結合你之前的衝突檢查邏輯)
+        final_status = 'pending' # 預設
 
-        # 如果有指定司機且有時間，才進行檢查
-        if driver and booking_time:
-            # 設定緩衝時間 (前後 2 小時)
+        # 如果是司機自己新增的 (driver 有值)，直接確認
+        if driver and not target_user: # 假設是純電話單，直接確認
+             final_status = 'confirmed'
+        
+        # 如果是 APP 預約 (有 user)，檢查衝突
+        elif driver and booking_time:
+            # 設定緩衝時間
             buffer_hours = 2
             min_time = booking_time - timedelta(hours=buffer_hours)
             max_time = booking_time + timedelta(hours=buffer_hours)
 
-            # 檢查該司機在該時段是否有 "有效訂單"
-            # (排除已取消的，只看 已接受/已完成/進行中)
             has_conflict = Reservation.objects.filter(
                 driver_profile=driver,
                 datetime__range=(min_time, max_time),
-                status__in=['confirmed', 'completed', '進行中', '已接受']
+                status__in=['confirmed', 'completed', '進行中', '已接受', '預約成功']
             ).exists()
 
             if not has_conflict:
-                # ✅ 沒衝突 (為空) -> 設為 "confirmed" (已接受)
-                # 注意：我建議用 confirmed 代表成功預約，completed 通常指跑完行程
-                final_status = 'confirmed'
+                final_status = 'confirmed' # 沒衝突，直接確認
             else:
-                # ❌ 有衝突 (沒空) -> 設為 "pending" (預約中/待接)
-                final_status = 'pending'
+                final_status = 'pending'   # 有衝突，轉待接單
         
-        else:
-            # 沒指定司機，一律設為 pending
-            final_status = 'pending'
+        # 5. 存檔
+        serializer.save(
+            user=target_user, 
+            status=final_status
+        )
 
-        # 強制寫入我們決定的狀態
-        serializer.save(status=final_status)
+# ==========================================
+# 2. 單筆預約操作 (修改/取消/刪除)
+# ==========================================
 class ReservationDetailView(generics.RetrieveUpdateDestroyAPIView):
     """
     [GET, PUT, PATCH, DELETE] /api/reservation/<id>/
@@ -73,31 +98,26 @@ class ReservationDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Reservation.objects.all()
     serializer_class = ReservationSerializer
 
+# ==========================================
+# 3. 司機行事曆 (只看工作訂單)
+# ==========================================
 class DriverOrdersView(APIView):
-    """
-    [GET] /api/driver-orders/?driver_id=1
-    功能：只撈取 "工作訂單"，並轉成行事曆格式
-    """
     def get(self, request):
         driver_id = request.query_params.get('driver_id')
-        
         if not driver_id:
             return Response({'error': '請提供 driver_id 參數'}, status=400)
 
-        # 1. 只撈該司機的訂單，且排除已取消的
         reservations = Reservation.objects.filter(
             driver_profile_id=driver_id
         ).exclude(status__in=['cancelled', '已取消']).select_related('user')
 
-        # 2. 轉換成前端行事曆需要的 JSON 格式
         events = []
         for res in reservations:
-            # 預設每趟行程 2 小時
             start_time = res.datetime
             end_time = start_time + timedelta(hours=2)
             
-            # 處理乘客名稱
-            passenger_name = res.user.name if res.user else "未知乘客"
+            # 優先抓 user.name，如果沒有就抓 guest_name
+            passenger_name = res.user.name if res.user else (res.guest_name or "未知乘客")
 
             events.append({
                 'id': res.id,
@@ -107,57 +127,42 @@ class DriverOrdersView(APIView):
                 'status': res.status,
                 'pickup': res.pickup_location,
                 'dropoff': res.dropoff_location,
-                # 狀態顏色邏輯
                 'color': '#10b981' if res.status == 'completed' else '#3b82f6' 
             })
 
         return Response(events)
+
+# ==========================================
+# 4. 調度中心 (組長派單)
+# ==========================================
 class TeamDispatchView(APIView):
-    """
-    [GET] /api/team-dispatch/?driver_id=2
-    功能：
-    1. 檢查該 driver_id 是否為組長
-    2. 找出同組的所有隊員 (ID 列表)
-    3. 抓出「指派給該組任何成員」的 pending 訂單
-    """
     def get(self, request):
         current_driver_id = request.query_params.get('driver_id')
-        
         if not current_driver_id:
             return Response({'error': 'Missing driver_id'}, status=400)
 
         try:
-            # 1. 取得當前司機 (組長)
             leader = DriverProfile.objects.get(id=current_driver_id)
-            
-            # 2. 權限檢查
             if not leader.is_team_leader:
                 return Response({'error': '權限不足：您不是組長'}, status=403)
 
-            # 3. 找出同組的所有組員 (包含組長自己)
-            # 如果 team_id 是 1，就會抓出 Driver 1 和 Driver 2
+            # 抓出同組組員
             if leader.team_id:
                 team_members = DriverProfile.objects.filter(team_id=leader.team_id)
             else:
-                # 如果沒分組，就只能看自己的
                 team_members = DriverProfile.objects.filter(id=leader.id)
 
-            # 把組員的 ID 變成一個列表，例如 [1, 2]
-            member_ids = [member.id for member in team_members]
+            member_ids = [m.id for m in team_members]
 
-            # 4. 【關鍵修改】抓出屬於這個 Team 所有人的待分配訂單
-            # 使用 driver_profile_id__in 來搜尋列表中的任何一人
+            # 抓出待分配訂單
             pending_orders = Reservation.objects.filter(
                 driver_profile_id__in=member_ids,
                 status__in=['pending', '預約中', '待接']
-            ).select_related('user', 'driver_profile') # 順便抓 User 和 Driver 資料
+            ).select_related('user', 'driver_profile')
 
-            # 5. 組裝訂單資料
             orders_data = []
             for res in pending_orders:
-                passenger_name = res.user.name if res.user else "未知"
-                
-                # 顯示目前這單掛在誰頭上
+                p_name = res.user.name if res.user else (res.guest_name or "未知")
                 current_owner_id = res.driver_profile.id
                 is_assigned_to_leader = (current_owner_id == leader.id)
 
@@ -167,14 +172,12 @@ class TeamDispatchView(APIView):
                     'time': res.datetime.time(),
                     'pickup': res.pickup_location,
                     'dropoff': res.dropoff_location,
-                    'passenger': passenger_name,
+                    'passenger': p_name,
                     'status': res.status,
-                    # 讓前端知道目前這單是誰的
                     'current_driver_id': current_owner_id, 
                     'assigned_to': f"司機 #{current_owner_id} {'(我)' if is_assigned_to_leader else ''}"
                 })
 
-            # 6. 組裝組員名單 (給下拉選單用)
             members_data = []
             for member in team_members:
                 members_data.append({
@@ -192,61 +195,26 @@ class TeamDispatchView(APIView):
         except DriverProfile.DoesNotExist:
             return Response({'error': 'Driver not found'}, status=404)
 
-    # PATCH 維持不變
-    # def patch(self, request):
-    #     res_id = request.data.get('reservation_id')
-    #     target_driver_id = request.data.get('driver_id')
+    # 派單邏輯
+    def patch(self, request):
+        res_id = request.data.get('reservation_id')
+        target_driver_id = request.data.get('driver_id')
 
-    #     if not res_id or not target_driver_id:
-    #         return Response({'error': '缺少參數'}, status=400)
+        if not res_id or not target_driver_id:
+            return Response({'error': '缺少參數'}, status=400)
 
-    #     try:
-    #         reservation = Reservation.objects.get(id=res_id)
-    #         reservation.driver_profile_id = target_driver_id
-    #         reservation.status = 'confirmed' # 派單後變更為已確認
-    #         reservation.save()
-            
-    #         return Response({'status': 'success', 'message': '派單成功'})
-            
-    #     except Reservation.DoesNotExist:
-    #         return Response({'error': '訂單不存在'}, status=404)
+        try:
+            reservation = Reservation.objects.get(id=res_id)
+            reservation.driver_profile_id = target_driver_id
+            reservation.status = 'confirmed' # 派單後變更為已確認
+            reservation.save()
+            return Response({'status': 'success', 'message': '派單成功'})
+        except Reservation.DoesNotExist:
+            return Response({'error': '訂單不存在'}, status=404)
 
-
-class ReservationListCreateView(generics.ListCreateAPIView):
-    serializer_class = ReservationSerializer
-
-    # ... (get_queryset 維持不變) ...
-
-    def perform_create(self, serializer):
-        # 1. 取得驗證後的資料
-        request_data = serializer.validated_data
-        driver = request_data.get('driver_profile')
-        
-        # 2. 取得前端傳來的電話號碼 (用來肉搜)
-        phone_input = request_data.get('passenger_phone')
-        
-        target_user = None
-        
-        # 3. 肉搜邏輯 (這段維持不變)
-        if phone_input:
-            try:
-                target_user = Users.objects.get(phone_number=phone_input)
-                print(f"🎉 找到乘客了：{target_user.name} (ID: {target_user.id})")
-            except Users.DoesNotExist:
-                print("找不到此電話號碼的註冊會員")
-                target_user = None
-
-        # 4. 決定狀態 (維持不變)
-        final_status = 'confirmed' if driver else 'pending'
-
-        # 🔥🔥🔥 關鍵修改在這裡！ 🔥🔥🔥
-        # 因為 'passenger_phone' 不是資料庫欄位，我們用完它之後，
-        # 必須把它從 validated_data 中移除，否則 save() 時會報錯！
-        if 'passenger_phone' in serializer.validated_data:
-            serializer.validated_data.pop('passenger_phone')
-
-        # 5. 存檔
-        serializer.save(
-            user=target_user, 
-            status=final_status
-        )
+# ==========================================
+# 5. 司機狀態更新
+# ==========================================
+class DriverStatusUpdateView(generics.RetrieveUpdateAPIView):
+    queryset = DriverProfile.objects.all()
+    serializer_class = DriverStatusSerializer

@@ -1,6 +1,5 @@
 from rest_framework import serializers
-from .models import Reservation
-
+from .models import Reservation, DriverProfile
 class ReservationSerializer(serializers.ModelSerializer):
     """
     這個 Serializer 會自動 "翻譯" Reservation model
@@ -40,3 +39,9 @@ class ReservationSerializer(serializers.ModelSerializer):
         ]
         
         read_only_fields = ['id', 'create_at']
+
+class DriverStatusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DriverProfile
+        # 我們只允許更新 status 欄位，這樣比較安全
+        fields = ['id', 'status']
