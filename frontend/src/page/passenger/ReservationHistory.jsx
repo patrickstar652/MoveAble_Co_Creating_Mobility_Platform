@@ -2,7 +2,40 @@ import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-// 1. 修改狀態對應顏色
+// 1. 服務類型配置
+const CARS = [
+  {
+    id: "rehabilitation",
+    name: "復康",
+    price: 600,
+    color: "bg-emerald-50 border-emerald-200",
+    badge: "text-emerald-700 bg-emerald-100",
+  },
+  {
+    id: "longterm",
+    name: "長照",
+    price: 700,
+    color: "bg-blue-50 border-blue-200",
+    badge: "text-blue-700 bg-blue-100",
+  },
+  {
+    id: "selfpay",
+    name: "自費",
+    price: 500,
+    color: "bg-amber-50 border-amber-200",
+    badge: "text-amber-700 bg-amber-100",
+  },
+];
+
+// 2. 獲取服務類型配置
+const getServiceTypeConfig = (serviceType) => {
+  if (!serviceType) return CARS[0]; // 預設為第一個
+  
+  const type = String(serviceType).toLowerCase();
+  return CARS.find(car => car.id === type) || CARS[0];
+};
+
+// 3. 修改狀態對應顏色
 const getStatusStyle = (status) => {
   switch (status?.toLowerCase()) {
     case "completed":
@@ -22,7 +55,7 @@ const getStatusStyle = (status) => {
   }
 };
 
-// 2. 修改翻譯對照表
+// 4. 翻譯狀態
 const translateStatus = (status) => {
   const map = {
     pending: "預約中",
@@ -314,8 +347,8 @@ export default function ReservationHistory() {
                   </div>
                   <div>
                     <div className="text-xs font-semibold text-slate-600 mb-1">服務類型</div>
-                    <span className="inline-flex items-center rounded-md bg-emerald-100 px-2 py-1 font-medium text-emerald-700 text-xs">
-                      {b.serviceType}
+                    <span className={`inline-flex items-center rounded-md px-2 py-1 font-medium text-xs ${getServiceTypeConfig(b.serviceType).badge}`}>
+                      {getServiceTypeConfig(b.serviceType).name}
                     </span>
                   </div>
                   <div>

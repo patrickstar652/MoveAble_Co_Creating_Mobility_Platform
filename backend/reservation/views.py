@@ -109,8 +109,12 @@ class DriverOrdersView(APIView):
 
         reservations = Reservation.objects.filter(
             driver_profile_id=driver_id
-        ).exclude(status__in=['cancelled', '已取消']).select_related('user')
-
+        ).exclude(
+            status__in=['cancelled', '已取消']
+        ).exclude(
+            is_driver_hidden=True  # <--- 關鍵！只要司機隱藏了，就不回傳
+        ).select_related('user')
+        
         events = []
         for res in reservations:
             start_time = res.datetime
@@ -180,17 +184,21 @@ class TeamDispatchView(APIView):
 
             members_data = []
             for member in team_members:
+            # 判斷是否為組長
+                role_text = "(組長)" if member.is_team_leader else ""
+            
                 members_data.append({
                     'id': member.id,
-                    'name': f"司機 #{member.id} { '(組長)' if member.is_team_leader else ''}"
-                })
+                    'name': f"司機 #{member.id} {role_text}",
+                    'status': member.status or 'unknown'  # 🔥 新增這行：回傳狀態
+            })
 
             return Response({
                 'is_leader': True,
                 'team_id': leader.team_id,
                 'orders': orders_data,
                 'members': members_data
-            })
+        })
 
         except DriverProfile.DoesNotExist:
             return Response({'error': 'Driver not found'}, status=404)

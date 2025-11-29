@@ -35,7 +35,8 @@ class ReservationSerializer(serializers.ModelSerializer):
             'actual_fare',
             'create_at',
             'passenger_name',  # <--- 新增：回傳給前端顯示用
-            'passenger_phone'  # <--- 新增：接收前端傳來的電話
+            'passenger_phone',  # <--- 新增：接收前端傳來的電話
+            'is_driver_hidden'  # 給司機刪除行程用的欄位  
         ]
         
         read_only_fields = ['id', 'create_at']

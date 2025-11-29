@@ -104,6 +104,8 @@ class Reservation(models.Model):
     # 這樣 Django 在 .save() 時會自動填入建立時間
     create_at = models.DateTimeField(auto_now_add=True)
 
+    # 給司機刪除行程用的欄位  
+    is_driver_hidden = models.BooleanField(default=False)
     class Meta:
         managed = False
         db_table = 'reservation'

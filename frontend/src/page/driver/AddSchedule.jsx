@@ -7,11 +7,10 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
   const [formData, setFormData] = useState({
     date: selectedDate ? `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate).padStart(2, '0')}` : '',
     time: '',
-    // passenger: '', // 移除這個
     phone: '',
     pickup: '',
     dropoff: '',
-    serviceType: 'standard', 
+    serviceType: 'rehabilitation', 
     notes: '',
   })
 
@@ -193,9 +192,9 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
               <div className="sm:col-span-1">
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">服務類型</label>
                 <select name="serviceType" value={formData.serviceType} onChange={handleChange} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-                  <option value="standard">一般接送</option>
-                  <option value="rehab">復康巴士</option>
-                  <option value="longterm">長照專車</option>
+                  <option value="rehabilitation">復康</option>
+                  <option value="longterm">長照</option>
+                  <option value="selfpay">自費</option>
                 </select>
               </div>
               <div className="sm:col-span-2">

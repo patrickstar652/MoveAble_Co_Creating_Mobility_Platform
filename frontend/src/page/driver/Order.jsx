@@ -1,133 +1,123 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import axios from 'axios'
 
-// 模擬司機收到的所有訂單
-const DRIVER_BOOKINGS = [
-  {
-    id: 'ORD-001234',
-    passengerName: '李太太',
-    phone: '0912-345-678',
-    serviceType: '復康',
-    date: '2025-11-05',
-    requestedTime: '14:00',
-    confirmedTime: '14:00',
-    pickup: '台北車站東三門',
-    dropoff: '內湖科技園區',
-    vehicle: '福斯 Caddy 無障礙',
-    notes: '需要協助上下車',
-    status: '已完成',
-    statusColor: 'bg-green-100 text-green-700',
-  },
-  {
-    id: 'ORD-001235',
-    passengerName: '王阿公',
-    phone: '0912-999-888',
-    serviceType: '長照',
-    date: '2025-11-08',
-    requestedTime: '10:30',
-    confirmedTime: '10:45',
-    pickup: '榮總醫院',
-    dropoff: '內湖住家',
-    vehicle: '福斯 Caddy 無障礙',
-    notes: '需要輪椅空間',
-    status: '進行中',
-    statusColor: 'bg-blue-100 text-blue-700',
-  },
-  {
-    id: 'ORD-001236',
-    passengerName: '陳小姐',
-    phone: '0912-567-890',
-    serviceType: '自費',
-    date: '2025-11-10',
-    requestedTime: '16:00',
-    confirmedTime: '16:20',
-    pickup: '信義計畫區',
-    dropoff: '南京東路',
-    vehicle: '福斯 Caddy 無障礙',
-    notes: '下班後接送',
-    status: '已預約',
-    statusColor: 'bg-amber-100 text-amber-700',
-  },
-  {
-    id: 'ORD-001237',
-    passengerName: '黃先生',
-    phone: '0912-111-222',
-    serviceType: '復康',
-    date: '2025-10-28',
-    requestedTime: '09:00',
-    confirmedTime: '09:00',
-    pickup: '台北榮總',
-    dropoff: '松山居家',
-    vehicle: '福斯 Caddy 無障礙',
-    notes: '早上接送',
-    status: '已完成',
-    statusColor: 'bg-green-100 text-green-700',
-  },
-  {
-    id: 'ORD-001238',
-    passengerName: '孫女士',
-    phone: '0912-333-444',
-    serviceType: '長照',
-    date: '2025-11-15',
-    requestedTime: '13:00',
-    confirmedTime: '13:00',
-    pickup: '內湖綜合醫院',
-    dropoff: '東湖站',
-    vehicle: '福斯 Caddy 無障礙',
-    notes: '醫院複診',
-    status: '已預約',
-    statusColor: 'bg-amber-100 text-amber-700',
-  },
-  {
-    id: 'ORD-001239',
-    passengerName: '吳先生',
-    phone: '0912-555-666',
-    serviceType: '自費',
-    date: '2025-10-20',
-    requestedTime: '18:00',
-    confirmedTime: '18:00',
-    pickup: '南京復興站',
-    dropoff: '信義路',
-    vehicle: '福斯 Caddy 無障礙',
-    notes: '晚間接送',
-    status: '已取消',
-    statusColor: 'bg-red-100 text-red-700',
-  },
-  {
-    id: 'ORD-001240',
-    passengerName: '何阿嬤',
-    phone: '0912-777-888',
-    serviceType: '復康',
-    date: '2025-11-12',
-    requestedTime: '11:00',
-    confirmedTime: '11:00',
-    pickup: '聖母醫院',
-    dropoff: '南京東路住家',
-    vehicle: '福斯 Caddy 無障礙',
-    notes: '需要攙扶',
-    status: '進行中',
-    statusColor: 'bg-blue-100 text-blue-700',
-  },
-]
-
+// 狀態顏色對應
 const STATUS_BADGE_COLORS = {
-  '已完成': 'bg-green-100 text-green-700',
-  '進行中': 'bg-blue-100 text-blue-700',
-  '已預約': 'bg-amber-100 text-amber-700',
-  '已取消': 'bg-red-100 text-red-700',
+  'completed': 'bg-green-100 text-green-700',
+  'confirmed': 'bg-blue-100 text-blue-700',
+  'pending': 'bg-amber-100 text-amber-700',
+  'cancelled': 'bg-red-100 text-red-700',
 }
+
+// 狀態中文翻譯
+const STATUS_TEXT = {
+  'completed': '已完成',
+  'confirmed': '進行中',
+  'pending': '待接',
+  'cancelled': '已取消',
+}
+
+// 服務類型配置
+const SERVICE_TYPES = {
+  rehabilitation: {
+    name: "復康",
+    color: "bg-emerald-100 text-emerald-700",
+  },
+  longterm: {
+    name: "長照",
+    color: "bg-blue-100 text-blue-700",
+  },
+  selfpay: {
+    name: "自費",
+    color: "bg-amber-100 text-amber-700",
+  },
+};
+
+const getServiceTypeConfig = (type) => {
+  const lowerType = String(type).toLowerCase();
+  return SERVICE_TYPES[lowerType] || { name: type || "一般", color: "bg-slate-100 text-slate-700" };
+};
 
 export default function Order() {
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
   const [filterStatus, setFilterStatus] = useState('all')
+  
+  // 資料與載入狀態
+  const [bookings, setBookings] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
-  // 搜尋和篩選
+  // 1. 從後端抓取資料
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        setLoading(true)
+        
+        // 先從 driver-orders 獲取日曆數據
+        const ordersRes = await axios.get('http://127.0.0.1:8000/api/driver-orders/?driver_id=1')
+        
+        // 再從 reservation 獲取完整預約數據（包含 reserve_type）
+        const reservationRes = await axios.get('http://127.0.0.1:8000/api/reservation/?driver_id=1')
+        
+        // 建立預約 ID 對應的完整數據字典
+        const reservationMap = {}
+        reservationRes.data.forEach((res) => {
+          reservationMap[res.id] = res
+        })
+        
+        // 資料轉換
+        const formattedData = ordersRes.data.map(item => {
+          const dateObj = new Date(item.start)
+          const dateStr = dateObj.toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })
+          const timeStr = dateObj.toLocaleTimeString('zh-TW', { 
+            hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' 
+          })
+
+          const passengerName = item.title ? item.title.split(' - ')[0] : '未知乘客'
+          
+          // 從預約數據中獲取服務類型
+          const reservationData = reservationMap[item.id]
+          const serviceType = reservationData?.reserve_type || 'rehabilitation'
+
+          return {
+            id: `ORD-${item.id}`,
+            originalId: item.id,
+            date: dateStr,
+            requestedTime: timeStr,
+            confirmedTime: timeStr,
+            passengerName: passengerName,
+            phone: '09XX-XXX-XXX',
+            pickup: item.pickup,
+            dropoff: item.dropoff,
+            serviceType: serviceType,
+            status: item.status,
+            statusText: STATUS_TEXT[item.status] || item.status,
+            statusColor: STATUS_BADGE_COLORS[item.status] || 'bg-slate-100 text-slate-700',
+            notes: ''
+          }
+        })
+
+        setBookings(formattedData)
+      } catch (err) {
+        console.error("Fetch error:", err)
+        setError("無法載入訂單，請確認伺服器狀態")
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchOrders()
+  }, [])
+
+  // 2. 搜尋和篩選邏輯
   const filteredBookings = useMemo(() => {
-    let result = DRIVER_BOOKINGS
+    let result = bookings
 
     // 按狀態篩選
     if (filterStatus !== 'all') {
+      // 注意：這裡比對的是後端的英文 status
       result = result.filter(b => b.status === filterStatus)
     }
 
@@ -137,25 +127,23 @@ export default function Order() {
       result = result.filter(b =>
         b.id.toLowerCase().includes(query) ||
         b.passengerName.toLowerCase().includes(query) ||
-        b.phone.includes(query) ||
         b.pickup.toLowerCase().includes(query) ||
-        b.dropoff.toLowerCase().includes(query) ||
-        b.serviceType.toLowerCase().includes(query)
+        b.dropoff.toLowerCase().includes(query)
       )
     }
 
     return result
-  }, [searchQuery, filterStatus])
+  }, [searchQuery, filterStatus, bookings])
 
-  // 計算統計數據
+  // 3. 計算統計數據
   const stats = useMemo(() => {
     return {
-      total: DRIVER_BOOKINGS.length,
-      completed: DRIVER_BOOKINGS.filter(b => b.status === '已完成').length,
-      inProgress: DRIVER_BOOKINGS.filter(b => b.status === '進行中').length,
-      upcoming: DRIVER_BOOKINGS.filter(b => b.status === '已預約').length,
+      total: bookings.length,
+      completed: bookings.filter(b => b.status === 'completed').length,
+      inProgress: bookings.filter(b => b.status === 'confirmed').length,
+      upcoming: bookings.filter(b => b.status === 'pending').length,
     }
-  }, [])
+  }, [bookings])
 
   return (
     <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
@@ -189,153 +177,111 @@ export default function Order() {
         <div className="mb-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           {/* 搜尋欄 */}
           <div className="relative">
-            <svg className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+            <svg className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clipRule="evenodd" />
             </svg>
             <input
               type="text"
-              placeholder="搜尋訂單編號、乘客姓名、電話、地點或服務類型..."
+              placeholder="搜尋訂單編號、乘客姓名、地點..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full rounded-md border-0 bg-slate-50 py-2 pl-10 pr-4 text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
-          {/* 狀態篩選 */}
+          {/* 狀態篩選按鈕 */}
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setFilterStatus('all')}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                filterStatus === 'all'
-                  ? 'bg-blue-600 text-white'
-                  : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              全部
-            </button>
-            <button
-              onClick={() => setFilterStatus('已預約')}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                filterStatus === '已預約'
-                  ? 'bg-amber-600 text-white'
-                  : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              待接
-            </button>
-            <button
-              onClick={() => setFilterStatus('進行中')}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                filterStatus === '進行中'
-                  ? 'bg-blue-600 text-white'
-                  : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              進行中
-            </button>
-            <button
-              onClick={() => setFilterStatus('已完成')}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                filterStatus === '已完成'
-                  ? 'bg-green-600 text-white'
-                  : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              已完成
-            </button>
+            {[
+              { id: 'all', label: '全部', color: 'bg-slate-600' },
+              { id: 'pending', label: '待接', color: 'bg-amber-600' },
+              { id: 'confirmed', label: '進行中', color: 'bg-blue-600' },
+              { id: 'completed', label: '已完成', color: 'bg-green-600' }
+            ].map(btn => (
+              <button
+                key={btn.id}
+                onClick={() => setFilterStatus(btn.id)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                  filterStatus === btn.id
+                    ? `${btn.color} text-white`
+                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {btn.label}
+              </button>
+            ))}
           </div>
         </div>
 
+        {/* 錯誤或載入提示 */}
+        {loading && <div className="text-center py-10 text-slate-500">載入中...</div>}
+        {error && <div className="rounded-md bg-red-50 p-4 text-center text-red-700 mb-4">{error}</div>}
+
         {/* 訂單清單 */}
-        <div className="space-y-4">
-          {filteredBookings.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-              <svg className="mx-auto size-12 text-slate-300 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
-                <path d="M9 12h6m-6 4h6M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
-              </svg>
-              <p className="text-slate-500">未找到符合條件的訂單</p>
-            </div>
-          ) : (
-            filteredBookings.map(b => (
-              <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition">
-                {/* 上方：編號和狀態 */}
-                <div className="mb-4 flex items-center justify-between border-b pb-3">
-                  <div>
-                    <div className="text-sm text-slate-600">訂單編號</div>
-                    <div className="font-mono text-lg font-semibold text-slate-900">{b.id}</div>
-                  </div>
-                  <span className={`inline-flex items-center rounded-md px-3 py-1.5 text-xs font-semibold ${STATUS_BADGE_COLORS[b.status]}`}>
-                    {b.status}
-                  </span>
-                </div>
-
-                {/* 中間：乘客信息 */}
-                <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {/* 乘客信息 */}
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600">乘客姓名</span>
-                      <span className="font-semibold text-slate-900">{b.passengerName}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600">聯絡電話</span>
-                      <span className="font-semibold text-slate-900">{b.phone}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600">服務類型</span>
-                      <span className="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700 text-xs">
-                        {b.serviceType}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 時間信息 */}
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600">訂單日期</span>
-                      <span className="font-semibold text-slate-900">{b.date}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600">申請時間</span>
-                      <span className="font-semibold text-slate-900">{b.requestedTime}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600">確認出發時間</span>
-                      <span className={`font-semibold ${b.confirmedTime !== b.requestedTime ? 'text-amber-600' : 'text-slate-900'}`}>
-                        {b.confirmedTime}
-                        {b.confirmedTime !== b.requestedTime && (
-                          <span className="ml-1 text-xs text-amber-600">(+{parseInt(b.confirmedTime.split(':')[0]) * 60 + parseInt(b.confirmedTime.split(':')[1]) - parseInt(b.requestedTime.split(':')[0]) * 60 - parseInt(b.requestedTime.split(':')[1])}分)</span>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 行程地點 */}
-                <div className="mb-4 rounded-lg bg-slate-50 p-3">
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">上車地點</span>
-                      <span className="text-right font-medium text-slate-900 max-w-xs">{b.pickup}</span>
-                    </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-600">下車地點</span>
-                      <span className="text-right font-medium text-slate-900 max-w-xs">{b.dropoff}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 備註 */}
-                {b.notes && (
-                  <div className="rounded-lg border-l-4 border-blue-300 bg-blue-50 p-3 text-sm">
-                    <div className="text-xs font-medium text-blue-700 mb-1">備註</div>
-                    <p className="text-blue-900">{b.notes}</p>
-                  </div>
-                )}
+        {!loading && !error && (
+          <div className="space-y-4">
+            {filteredBookings.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+                <p className="text-slate-500">未找到符合條件的訂單</p>
               </div>
-            ))
-          )}
-        </div>
+            ) : (
+              filteredBookings.map(b => (
+                <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition">
+                  {/* 上方：編號和狀態 */}
+                  <div className="mb-4 flex items-center justify-between border-b pb-3">
+                    <div>
+                      <div className="text-sm text-slate-600">訂單編號</div>
+                      <div className="font-mono text-lg font-semibold text-slate-900">{b.id}</div>
+                    </div>
+                    <span className={`inline-flex items-center rounded-md px-3 py-1.5 text-xs font-semibold ${b.statusColor}`}>
+                      {b.statusText}
+                    </span>
+                  </div>
+
+                  {/* 中間：乘客信息 */}
+                  <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-600">乘客姓名</span>
+                        <span className="font-semibold text-slate-900">{b.passengerName}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-600">服務類型</span>
+                        <span className={`inline-flex items-center rounded-md px-2 py-0.5 font-medium text-xs ${getServiceTypeConfig(b.serviceType).color}`}>
+                          {getServiceTypeConfig(b.serviceType).name}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-600">訂單日期</span>
+                        <span className="font-semibold text-slate-900">{b.date}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-600">預約時間</span>
+                        <span className="font-semibold text-slate-900">{b.requestedTime}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 行程地點 */}
+                  <div className="mb-4 rounded-lg bg-slate-50 p-3">
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-slate-600">上車地點</span>
+                        <span className="text-right font-medium text-slate-900 max-w-xs">{b.pickup}</span>
+                      </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-slate-600">下車地點</span>
+                        <span className="text-right font-medium text-slate-900 max-w-xs">{b.dropoff}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
 
         {/* 操作按鈕 */}
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

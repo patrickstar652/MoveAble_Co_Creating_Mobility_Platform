@@ -2,12 +2,30 @@ import React, { useMemo, useState, useEffect } from "react";
 import axios from "axios";
 import AddSchedule from "./AddSchedule";
 
-// 服務類型對應顏色
-const SERVICE_TYPE_COLORS = {
-  復康: "bg-emerald-100 text-emerald-700 border border-emerald-300",
-  長照: "bg-blue-100 text-blue-700 border border-blue-300",
-  自費: "bg-amber-100 text-amber-700 border border-amber-300",
-  一般: "bg-slate-100 text-slate-700",
+// 服務類型配置
+const SERVICE_TYPES = {
+  rehabilitation: {
+    name: "復康",
+    color: "bg-emerald-100 text-emerald-700 border border-emerald-300",
+  },
+  longterm: {
+    name: "長照",
+    color: "bg-blue-100 text-blue-700 border border-blue-300",
+  },
+  selfpay: {
+    name: "自費",
+    color: "bg-amber-100 text-amber-700 border border-amber-300",
+  },
+};
+
+const getServiceTypeConfig = (type) => {
+  const lowerType = String(type).toLowerCase();
+  return (
+    SERVICE_TYPES[lowerType] || {
+      name: type || "一般",
+      color: "bg-slate-100 text-slate-700",
+    }
+  );
 };
 
 export default function Schedule() {
@@ -21,11 +39,24 @@ export default function Schedule() {
   const fetchDriverOrders = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(
+
+      // 先從 driver-orders 獲取日曆數據
+      const ordersResponse = await axios.get(
         "http://127.0.0.1:8000/api/driver-orders/?driver_id=1"
       );
 
-      const formattedData = response.data.map((item) => {
+      // 再從 reservation 獲取完整預約數據（包含 reserve_type）
+      const reservationResponse = await axios.get(
+        "http://127.0.0.1:8000/api/reservation/?driver_id=1"
+      );
+
+      // 建立預約 ID 對應的完整數據字典
+      const reservationMap = {};
+      reservationResponse.data.forEach((res) => {
+        reservationMap[res.id] = res;
+      });
+
+      const formattedData = ordersResponse.data.map((item) => {
         const dateObj = new Date(item.start);
         const dateStr = dateObj
           .toLocaleDateString("zh-TW", {
@@ -44,19 +75,27 @@ export default function Schedule() {
           timeZone: "Asia/Taipei",
         });
 
-        const passengerName = item.title ? item.title.split(" - ")[0] : "未知乘客";
+        const passengerName = item.title
+          ? item.title.split(" - ")[0]
+          : "未知乘客";
+
+        // 從預約數據中獲取服務類型
+        const reservationData = reservationMap[item.id];
+        const serviceType = reservationData?.reserve_type || "rehabilitation";
 
         return {
           id: `ORD-${item.id}`,
+          originalId: item.id, // 保留原始 ID 用於 API 操作
           date: dateStr,
           time: timeStr,
           passenger: passengerName,
           phone: "09XX-XXX-XXX",
           pickup: item.pickup,
           dropoff: item.dropoff,
-          serviceType: "復康",
+          serviceType: serviceType,
           notes: "",
-          status: item.status === "completed" ? "已完成" : "已接受",
+          // 這裡簡單判斷狀態，你可以依需求擴充
+          status: item.status === "completed" ? "已完成" : item.status === "cancelled" ? "已取消" : "已接受",
         };
       });
 
@@ -72,6 +111,30 @@ export default function Schedule() {
   useEffect(() => {
     fetchDriverOrders();
   }, []);
+
+  // 🔥 新增：處理移除/隱藏行程
+  const handleHideBooking = async (originalId) => {
+    if (!window.confirm("確定要將此行程從列表中移除嗎？\n(注意：資料不會被刪除，僅從您的行事曆隱藏)")) {
+      return;
+    }
+
+    try {
+      // 1. 發送 PATCH 請求更新後端
+      await axios.patch(`http://127.0.0.1:8000/api/reservation/${originalId}/`, {
+        is_driver_hidden: true
+      });
+
+      // 2. 更新前端狀態 (過濾掉被隱藏的那筆)
+      setBookings(prev => prev.filter(b => b.originalId !== originalId));
+      
+      // 3. 提示成功 (選填)
+      // alert("已從行事曆移除");
+
+    } catch (err) {
+      console.error("移除失敗", err);
+      alert("移除失敗，請稍後再試");
+    }
+  };
 
   // 取得該月的天數及起始日期
   const daysInMonth = new Date(
@@ -100,7 +163,6 @@ export default function Schedule() {
   // 取得指定日期的預約
   const getBookingsForDate = (day) => {
     if (!day) return [];
-    // 確保這裡產生的格式也是 YYYY-MM-DD
     const dateStr = `${currentDate.getFullYear()}-${String(
       currentDate.getMonth() + 1
     ).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -201,8 +263,7 @@ export default function Schedule() {
                               <div
                                 key={booking.id}
                                 className={`rounded px-2 py-1 text-xs font-semibold truncate ${
-                                  SERVICE_TYPE_COLORS[booking.serviceType] ||
-                                  SERVICE_TYPE_COLORS["一般"]
+                                  getServiceTypeConfig(booking.serviceType).color
                                 }`}
                                 title={`${booking.passenger} - ${booking.time}`}
                               >
@@ -236,40 +297,64 @@ export default function Schedule() {
                     此日無任務
                   </div>
                 ) : (
-                  selectedDateBookings.map((booking) => (
-                    <div
-                      key={booking.id}
-                      className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1"
-                    >
-                      <div className="flex items-center gap-2 justify-between">
-                        <span className="font-semibold text-slate-900">
-                          {booking.passenger}
-                        </span>
-                        <span
-                          className={`rounded-md px-2 py-0.5 font-medium text-xs ${
-                            SERVICE_TYPE_COLORS[booking.serviceType] ||
-                            SERVICE_TYPE_COLORS["一般"]
-                          }`}
-                        >
-                          {booking.serviceType}
-                        </span>
-                      </div>
-                      <div className="text-slate-600">
-                        預約時間 {booking.time}
-                      </div>
-                      <div className="text-slate-600">
-                        上車地點 {booking.pickup}
-                      </div>
-                      <div className="text-slate-600">
-                        下車地點 {booking.dropoff}
-                      </div>
-                      {booking.phone && (
-                        <div className="text-slate-600">
-                          連絡電話 {booking.phone}
+                  selectedDateBookings.map((booking) => {
+                    // 🔥 新增邏輯：判斷是否過期
+                    const now = new Date();
+                    // 組合預約的時間字串 (假設 booking.date 是 '2025-11-18', booking.time 是 '14:30')
+                    const bookingDateTime = new Date(`${booking.date}T${booking.time}:00`);
+                    
+                    // 判斷：如果 "預約時間" 小於 "現在時間"，代表已經過期
+                    const isExpired = bookingDateTime < now;
+
+                    return (
+                      <div
+                        key={booking.id}
+                        className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 group"
+                      >
+                        <div className="flex items-center gap-2 justify-between">
+                          <span className="font-semibold text-slate-900">
+                            {booking.passenger}
+                          </span>
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-medium text-xs ${
+                              getServiceTypeConfig(booking.serviceType).color
+                            }`}
+                          >
+                            {getServiceTypeConfig(booking.serviceType).name}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  ))
+                        <div className="text-slate-600">
+                          預約時間 {booking.time}
+                        </div>
+                        <div className="text-slate-600">
+                          上車地點 {booking.pickup}
+                        </div>
+                        <div className="text-slate-600">
+                          下車地點 {booking.dropoff}
+                        </div>
+                        {booking.phone && (
+                          <div className="text-slate-600">
+                            連絡電話 {booking.phone}
+                          </div>
+                        )}
+                        
+                        {/* 🔥 修改按鈕顯示條件：只有 "過期" (isExpired) 或是 "狀態為取消" 的才能移除 */}
+                        {(isExpired || booking.status === '已取消' || booking.status === 'cancelled') && (
+                          <div className="pt-2 mt-2 border-t border-slate-200">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleHideBooking(booking.originalId);
+                              }}
+                              className="w-full text-center rounded border border-slate-300 bg-white py-1 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+                            >
+                              從行事曆移除
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
 
                 <button
