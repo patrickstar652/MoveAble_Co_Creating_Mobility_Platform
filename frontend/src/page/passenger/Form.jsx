@@ -1,15 +1,18 @@
 // --- 1. 匯入 axios ---
 import axios from 'axios'
 import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 
 export default function Form() {
     const navigate = useNavigate()
+    const location = useLocation()
     const [date, setDate] = useState('')
     const [time, setTime] = useState('')
     const [pickup, setPickup] = useState('')
     const [dropoff, setDropoff] = useState('')
     const [specialRequests, setSpecialRequests] = useState('')
+    // 從 Reservation 頁面接收 serviceType，如果沒有則預設為 'rehabilitation'
+    const [serviceType] = useState(location.state?.serviceType || 'rehabilitation')
 
     // 處理 API 錯誤的 state
     const [error, setError] = useState(null)
@@ -59,7 +62,7 @@ export default function Form() {
             dropoff_location: dropoff,
             datetime: isoDateTime,
             status: 'pending', // 預設 pending，後端會根據司機忙碌程度決定是否改為 confirmed
-            reserve_type: 'standard', 
+            reserve_type: serviceType, // 使用選擇的服務類型
             notes: specialRequests,
         }
 

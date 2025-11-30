@@ -107,20 +107,22 @@ class DriverOrdersView(APIView):
         if not driver_id:
             return Response({'error': '請提供 driver_id 參數'}, status=400)
 
+        # 🔥 修改查詢邏輯：只顯示 "已確認" 或 "已完成" 的行程
+        # 也就是排除掉 'pending' (衝突/待接) 和 'cancelled' (已取消)
         reservations = Reservation.objects.filter(
-            driver_profile_id=driver_id
+            driver_profile_id=driver_id,
+            # 指定只抓這些狀態
+            status__in=['confirmed', 'completed', '預約成功', '已完成', '進行中', '已接受'] 
         ).exclude(
-            status__in=['cancelled', '已取消']
-        ).exclude(
-            is_driver_hidden=True  # <--- 關鍵！只要司機隱藏了，就不回傳
+            is_driver_hidden=True # 同時也要排除司機手動隱藏的
         ).select_related('user')
-        
+
         events = []
         for res in reservations:
+            # ... (下面的轉換邏輯保持不變) ...
             start_time = res.datetime
             end_time = start_time + timedelta(hours=2)
             
-            # 優先抓 user.name，如果沒有就抓 guest_name
             passenger_name = res.user.name if res.user else (res.guest_name or "未知乘客")
 
             events.append({
@@ -131,7 +133,7 @@ class DriverOrdersView(APIView):
                 'status': res.status,
                 'pickup': res.pickup_location,
                 'dropoff': res.dropoff_location,
-                'color': '#10b981' if res.status == 'completed' else '#3b82f6' 
+                'color': '#10b981' if res.status in ['completed', '已完成'] else '#3b82f6' 
             })
 
         return Response(events)

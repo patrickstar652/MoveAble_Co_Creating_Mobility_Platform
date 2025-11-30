@@ -1,8 +1,9 @@
 import React, { useMemo, useState, useEffect } from "react";
 import axios from "axios";
-import AddSchedule from "./AddSchedule";
+import AddSchedule from "./AddSchedule"; // 確保檔案路徑正確
+import EditSchedule from "./EditSchedule"; // 確保檔案路徑正確
 
-// 服務類型配置
+// 服務類型配置 (顏色樣式)
 const SERVICE_TYPES = {
   rehabilitation: {
     name: "復康",
@@ -16,14 +17,21 @@ const SERVICE_TYPES = {
     name: "自費",
     color: "bg-amber-100 text-amber-700 border border-amber-300",
   },
+  standard: {
+    // 對應後端可能回傳的 standard
+    name: "一般",
+    color: "bg-slate-100 text-slate-700 border border-slate-300",
+  },
 };
 
+// 取得服務類型的樣式 Helper
 const getServiceTypeConfig = (type) => {
   const lowerType = String(type).toLowerCase();
+  // 如果找不到對應的 key，就回傳預設樣式
   return (
     SERVICE_TYPES[lowerType] || {
       name: type || "一般",
-      color: "bg-slate-100 text-slate-700",
+      color: "bg-slate-100 text-slate-700 border border-slate-200",
     }
   );
 };
@@ -33,31 +41,37 @@ export default function Schedule() {
   const [bookings, setBookings] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [showAddSchedule, setShowAddSchedule] = useState(false);
 
-  // 重新加載行程資料
+  // 控制 Modal 顯示
+  const [showAddSchedule, setShowAddSchedule] = useState(false);
+  const [editingBooking, setEditingBooking] = useState(null); // 存要修改的那筆資料
+
+  // 1. 從後端撈取資料
   const fetchDriverOrders = async () => {
     try {
       setLoading(true);
 
-      // 先從 driver-orders 獲取日曆數據
+      // (A) 先從 driver-orders 獲取行事曆格式數據
       const ordersResponse = await axios.get(
         "http://127.0.0.1:8000/api/driver-orders/?driver_id=1"
       );
 
-      // 再從 reservation 獲取完整預約數據（包含 reserve_type）
+      // (B) 再從 reservation 獲取完整預約數據 (為了拿 reserve_type)
       const reservationResponse = await axios.get(
         "http://127.0.0.1:8000/api/reservation/?driver_id=1"
       );
 
-      // 建立預約 ID 對應的完整數據字典
+      // 建立 ID 對照表 (加速查找)
       const reservationMap = {};
       reservationResponse.data.forEach((res) => {
         reservationMap[res.id] = res;
       });
 
+      // (C) 整合資料
       const formattedData = ordersResponse.data.map((item) => {
         const dateObj = new Date(item.start);
+
+        // 轉為台灣日期格式 YYYY-MM-DD
         const dateStr = dateObj
           .toLocaleDateString("zh-TW", {
             timeZone: "Asia/Taipei",
@@ -65,9 +79,10 @@ export default function Schedule() {
             month: "2-digit",
             day: "2-digit",
           })
-          .split("/")
+          .split("/") // 確保分隔符號處理
           .join("-");
 
+        // 轉為台灣時間格式 HH:mm
         const timeStr = dateObj.toLocaleTimeString("zh-TW", {
           hour: "2-digit",
           minute: "2-digit",
@@ -79,23 +94,29 @@ export default function Schedule() {
           ? item.title.split(" - ")[0]
           : "未知乘客";
 
-        // 從預約數據中獲取服務類型
+        // 嘗試從詳細資料中補齊 serviceType
         const reservationData = reservationMap[item.id];
-        const serviceType = reservationData?.reserve_type || "rehabilitation";
+        const serviceType = reservationData?.reserve_type || "standard";
+        const notes = reservationData?.notes || "";
 
         return {
-          id: `ORD-${item.id}`,
-          originalId: item.id, // 保留原始 ID 用於 API 操作
+          id: `ORD-${item.id}`, // 前端顯示用的 ID
+          originalId: item.id, // 後端資料庫真實 ID (API用)
           date: dateStr,
           time: timeStr,
           passenger: passengerName,
-          phone: "09XX-XXX-XXX",
+          phone: "09XX-XXX-XXX", // 如果後端沒回傳電話，先給預設
           pickup: item.pickup,
           dropoff: item.dropoff,
           serviceType: serviceType,
-          notes: "",
-          // 這裡簡單判斷狀態，你可以依需求擴充
-          status: item.status === "completed" ? "已完成" : item.status === "cancelled" ? "已取消" : "已接受",
+          notes: notes,
+          // 狀態轉換
+          status:
+            item.status === "completed"
+              ? "已完成"
+              : item.status === "cancelled"
+              ? "已取消"
+              : "已接受",
         };
       });
 
@@ -108,51 +129,55 @@ export default function Schedule() {
     }
   };
 
+  // 初始載入
   useEffect(() => {
     fetchDriverOrders();
   }, []);
 
-  // 🔥 新增：處理移除/隱藏行程
+  // 2. 處理移除/隱藏行程 (PATCH is_driver_hidden)
   const handleHideBooking = async (originalId) => {
-    if (!window.confirm("確定要將此行程從列表中移除嗎？\n(注意：資料不會被刪除，僅從您的行事曆隱藏)")) {
+    if (
+      !window.confirm(
+        "確定要將此行程從列表中移除嗎？\n(注意：資料不會被刪除，僅從您的行事曆隱藏)"
+      )
+    ) {
       return;
     }
 
     try {
-      // 1. 發送 PATCH 請求更新後端
-      await axios.patch(`http://127.0.0.1:8000/api/reservation/${originalId}/`, {
-        is_driver_hidden: true
-      });
+      await axios.patch(
+        `http://127.0.0.1:8000/api/reservation/${originalId}/`,
+        {
+          is_driver_hidden: true,
+        }
+      );
 
-      // 2. 更新前端狀態 (過濾掉被隱藏的那筆)
-      setBookings(prev => prev.filter(b => b.originalId !== originalId));
-      
-      // 3. 提示成功 (選填)
-      // alert("已從行事曆移除");
-
+      // 成功後直接更新前端 State，不用重新 fetch
+      setBookings((prev) => prev.filter((b) => b.originalId !== originalId));
     } catch (err) {
       console.error("移除失敗", err);
       alert("移除失敗，請稍後再試");
     }
   };
 
-  // 取得該月的天數及起始日期
+  // --- 日曆邏輯 ---
   const daysInMonth = new Date(
     currentDate.getFullYear(),
     currentDate.getMonth() + 1,
     0
   ).getDate();
+
   const firstDayOfMonth = new Date(
     currentDate.getFullYear(),
     currentDate.getMonth(),
     1
   ).getDay();
+
   const monthName = currentDate.toLocaleDateString("zh-TW", {
     month: "long",
     year: "numeric",
   });
 
-  // 生成日期陣列
   const calendarDays = useMemo(() => {
     const days = [];
     for (let i = 0; i < firstDayOfMonth; i++) days.push(null);
@@ -160,7 +185,6 @@ export default function Schedule() {
     return days;
   }, [daysInMonth, firstDayOfMonth]);
 
-  // 取得指定日期的預約
   const getBookingsForDate = (day) => {
     if (!day) return [];
     const dateStr = `${currentDate.getFullYear()}-${String(
@@ -173,6 +197,7 @@ export default function Schedule() {
     setCurrentDate(
       new Date(currentDate.getFullYear(), currentDate.getMonth() - 1)
     );
+
   const goToNextMonth = () =>
     setCurrentDate(
       new Date(currentDate.getFullYear(), currentDate.getMonth() + 1)
@@ -193,9 +218,8 @@ export default function Schedule() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-3">
-          {/* 日曆區塊 */}
+          {/* 左側：日曆區塊 */}
           <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            {/* 月份控制 */}
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-semibold text-slate-900">
                 {monthName}
@@ -216,7 +240,6 @@ export default function Schedule() {
               </div>
             </div>
 
-            {/* 星期標題 */}
             <div className="mb-4 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-600">
               {["日", "一", "二", "三", "四", "五", "六"].map((day) => (
                 <div key={day} className="py-2">
@@ -225,13 +248,11 @@ export default function Schedule() {
               ))}
             </div>
 
-            {/* 載入中狀態 */}
             {loading ? (
               <div className="py-10 text-center text-slate-500">
                 行程載入中...
               </div>
             ) : (
-              /* 日期格子 */
               <div className="grid grid-cols-7 gap-1">
                 {calendarDays.map((day, idx) => {
                   const dayBookings = getBookingsForDate(day);
@@ -263,7 +284,8 @@ export default function Schedule() {
                               <div
                                 key={booking.id}
                                 className={`rounded px-2 py-1 text-xs font-semibold truncate ${
-                                  getServiceTypeConfig(booking.serviceType).color
+                                  getServiceTypeConfig(booking.serviceType)
+                                    .color
                                 }`}
                                 title={`${booking.passenger} - ${booking.time}`}
                               >
@@ -280,7 +302,7 @@ export default function Schedule() {
             )}
           </div>
 
-          {/* 側邊欄：詳細資訊 */}
+          {/* 右側：側邊欄詳細資訊 */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm h-fit">
             <h3 className="mb-4 text-lg font-semibold text-slate-900">
               {selectedDate
@@ -298,18 +320,17 @@ export default function Schedule() {
                   </div>
                 ) : (
                   selectedDateBookings.map((booking) => {
-                    // 🔥 新增邏輯：判斷是否過期
+                    // 判斷是否過期
                     const now = new Date();
-                    // 組合預約的時間字串 (假設 booking.date 是 '2025-11-18', booking.time 是 '14:30')
-                    const bookingDateTime = new Date(`${booking.date}T${booking.time}:00`);
-                    
-                    // 判斷：如果 "預約時間" 小於 "現在時間"，代表已經過期
+                    const bookingDateTime = new Date(
+                      `${booking.date}T${booking.time}:00`
+                    );
                     const isExpired = bookingDateTime < now;
 
                     return (
                       <div
                         key={booking.id}
-                        className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 group"
+                        className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 group relative"
                       >
                         <div className="flex items-center gap-2 justify-between">
                           <span className="font-semibold text-slate-900">
@@ -337,21 +358,46 @@ export default function Schedule() {
                             連絡電話 {booking.phone}
                           </div>
                         )}
-                        
-                        {/* 🔥 修改按鈕顯示條件：只有 "過期" (isExpired) 或是 "狀態為取消" 的才能移除 */}
-                        {(isExpired || booking.status === '已取消' || booking.status === 'cancelled') && (
-                          <div className="pt-2 mt-2 border-t border-slate-200">
+                        {/* 🔥🔥🔥 新增：特殊需求欄位 🔥🔥🔥 */}
+                        {booking.notes && (
+                          <div className="mt-2 rounded bg-amber-50 border border-amber-100 p-2 text-amber-800">
+                            <div className="font-semibold mb-0.5">特殊需求：</div>
+                            <div className="whitespace-pre-wrap">
+                              {booking.notes}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 操作按鈕區塊 */}
+                        <div className="pt-2 mt-2 border-t border-slate-200 flex gap-2">
+                          {/* 編輯按鈕：只有 "未過期" 且 "未取消" 才能編輯 */}
+                          {!isExpired && booking.status !== "已取消" && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingBooking(booking); // 開啟編輯視窗
+                              }}
+                              className="flex-1 text-center rounded border border-blue-200 bg-blue-50 py-1 text-blue-600 hover:bg-blue-100 transition-colors"
+                            >
+                              編輯
+                            </button>
+                          )}
+
+                          {/* 移除按鈕：只有 "已過期" 或 "已完成/取消" 才能移除 */}
+                          {(isExpired ||
+                            booking.status === "已完成" ||
+                            booking.status === "已取消") && (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleHideBooking(booking.originalId);
                               }}
-                              className="w-full text-center rounded border border-slate-300 bg-white py-1 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+                              className="flex-1 text-center rounded border border-slate-300 bg-white py-1 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
                             >
-                              從行事曆移除
+                              移除
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     );
                   })
@@ -373,12 +419,21 @@ export default function Schedule() {
         </div>
       </main>
 
-      {/* AddSchedule 模態框 */}
+      {/* 新增行程 Modal */}
       {showAddSchedule && (
         <AddSchedule
           selectedDate={selectedDate}
           currentDate={currentDate}
           onClose={() => setShowAddSchedule(false)}
+          onSuccess={fetchDriverOrders}
+        />
+      )}
+
+      {/* 修改行程 Modal */}
+      {editingBooking && (
+        <EditSchedule
+          booking={editingBooking}
+          onClose={() => setEditingBooking(null)}
           onSuccess={fetchDriverOrders}
         />
       )}
