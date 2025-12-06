@@ -92,7 +92,7 @@ class Reservation(models.Model):
     datetime = models.DateTimeField(blank=True, null=True)
     status = models.TextField(blank=True, null=True)
     # 這是你 inspectdb 輸出的欄位名稱
-    reserve_type = models.TextField(db_column='reserve _type', blank=True, null=True)  
+    reserve_type = models.TextField(db_column='reserve_type', blank=True, null=True)  
     notes = models.TextField(blank=True, null=True)
     
     # --- (重要修正) ---

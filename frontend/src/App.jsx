@@ -21,12 +21,12 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <Reservation />,
-      },
-      {
-        path: "form",
         element: <Form />,
       },
+      // {
+      //   path: "form",
+      //   element: <Form />,
+      // },
       {
         path: "drivers",
         element: <DriverSelection />,

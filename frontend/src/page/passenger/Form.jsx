@@ -1,18 +1,17 @@
 // --- 1. 匯入 axios ---
 import axios from 'axios'
 import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 export default function Form() {
     const navigate = useNavigate()
-    const location = useLocation()
     const [date, setDate] = useState('')
     const [time, setTime] = useState('')
     const [pickup, setPickup] = useState('')
     const [dropoff, setDropoff] = useState('')
     const [specialRequests, setSpecialRequests] = useState('')
-    // 從 Reservation 頁面接收 serviceType，如果沒有則預設為 'rehabilitation'
-    const [serviceType] = useState(location.state?.serviceType || 'rehabilitation')
+    // 固定服務類型為 'selfpay'（自費）
+    const serviceType = 'selfpay'
 
     // 處理 API 錯誤的 state
     const [error, setError] = useState(null)

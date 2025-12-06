@@ -81,6 +81,8 @@ export default function ReservationHistory() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 3;
 
   // 取消預約的 Modal 狀態
   const [cancelModal, setCancelModal] = useState({
@@ -99,16 +101,31 @@ export default function ReservationHistory() {
         );
 
         const formattedData = response.data.map((item) => {
-          const dateObj = new Date(item.datetime);
-          const dateStr = dateObj.toLocaleDateString("zh-TW", {
-            timeZone: "Asia/Taipei",
-          });
-          const timeStr = dateObj.toLocaleTimeString("zh-TW", {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-            timeZone: "Asia/Taipei",
-          });
+          // 將後端時間視為「本地時間字串」，避免重複套用時區造成 +8h 位移
+          const match = item.datetime?.match(/(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+          
+          let dateStr = '';
+          let timeStr = '';
+          
+          if (match) {
+            const [_, y, m, d, hh, mm] = match;
+            dateStr = `${y}年${parseInt(m)}月${parseInt(d)}日`;
+            timeStr = `${hh}:${mm}`;
+          } else {
+            // 後援：嘗試直接解析
+            const dateObj = new Date(item.datetime);
+            if (!isNaN(dateObj.getTime())) {
+              dateStr = dateObj.toLocaleDateString("zh-TW", {
+                timeZone: "Asia/Taipei",
+              });
+              timeStr = dateObj.toLocaleTimeString("zh-TW", {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+                timeZone: "Asia/Taipei",
+              });
+            }
+          }
 
           return {
             id: `RES-${String(item.id).padStart(6, "0")}`,
@@ -167,6 +184,18 @@ export default function ReservationHistory() {
       return matchesSearch && matchesFilter;
     });
   }, [searchQuery, bookings, filterStatus]);
+
+  // 計算分頁資料
+  const ITEMS_PER_PAGE = 3;
+  const totalPages = Math.ceil(filteredBookings.length / ITEMS_PER_PAGE);
+  const startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIdx = startIdx + ITEMS_PER_PAGE;
+  const paginatedBookings = filteredBookings.slice(startIdx, endIdx);
+
+  // 當過濾條件改變時重置頁碼
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterStatus]);
 
   // 打開取消 Modal
   function openCancelModal(reservationId, displayId) {
@@ -304,7 +333,7 @@ export default function ReservationHistory() {
               <p className="text-slate-500">未找到符合條件的預約</p>
             </div>
           ) : (
-            filteredBookings.map((b) => (
+            paginatedBookings.map((b) => (
               <div
                 key={b.id}
                 className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition"
@@ -359,11 +388,45 @@ export default function ReservationHistory() {
 
                 {/* 取消按鈕 */}
                 {(b.status === "預約中" || b.status === "預約成功") && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => openCancelModal(b.originalId, b.id)} // 傳入原始ID和顯示編號
+                      className="flex-1 rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 transition"
+                    >
+                      取消預約
+                    </button>
+                    <button
+                      onClick={() => {
+                        // 回程邏輯：交換上下車地點，創建新預約
+                        const newBooking = {
+                          date: b.date,
+                          time: b.time,
+                          pickup: b.dropoff,
+                          dropoff: b.pickup,
+                        };
+                        navigate("/form", { state: newBooking });
+                      }}
+                      className="flex-1 rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
+                    >
+                      回程
+                    </button>
+                  </div>
+                )}
+                {(b.status === "預約中" || b.status === "預約成功") === false && (
                   <button
-                    onClick={() => openCancelModal(b.originalId, b.id)} // 傳入原始ID和顯示編號
-                    className="w-full rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 transition"
+                    onClick={() => {
+                      // 回程邏輯：交換上下車地點，創建新預約
+                      const newBooking = {
+                        date: b.date,
+                        time: b.time,
+                        pickup: b.dropoff,
+                        dropoff: b.pickup,
+                      };
+                      navigate("/form", { state: newBooking });
+                    }}
+                    className="w-full rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
                   >
-                    取消預約
+                    回程
                   </button>
                 )}
               </div>
@@ -371,7 +434,41 @@ export default function ReservationHistory() {
           )}
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+          {/* 分頁按鈕 */}
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                上一頁
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                    currentPage === page
+                      ? 'bg-blue-600 text-white'
+                      : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                下一頁
+              </button>
+            </div>
+          )}
+          
+          {/* 新預約按鈕 */}
           <button
             onClick={handleNewBooking}
             className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-5 py-2.5 text-white shadow hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"

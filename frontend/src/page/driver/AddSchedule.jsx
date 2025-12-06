@@ -10,7 +10,6 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
     phone: '',
     pickup: '',
     dropoff: '',
-    serviceType: 'rehabilitation', 
     notes: '',
   })
 
@@ -47,7 +46,7 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
         dropoff_location: formData.dropoff,
         datetime: isoDateTime,
         status: 'confirmed',
-        reserve_type: formData.serviceType,
+        reserve_type: 'selfpay',
         notes: formData.notes,
       }
 
@@ -187,20 +186,10 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
               </div>
             </div>
 
-            {/* 其他資訊 */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-              <div className="sm:col-span-1">
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">服務類型</label>
-                <select name="serviceType" value={formData.serviceType} onChange={handleChange} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-                  <option value="rehabilitation">復康</option>
-                  <option value="longterm">長照</option>
-                  <option value="selfpay">自費</option>
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">備註</label>
-                <input type="text" name="notes" placeholder="特殊需求..." value={formData.notes} onChange={handleChange} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
-              </div>
+            {/* 備註 */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">備註</label>
+              <input type="text" name="notes" placeholder="特殊需求..." value={formData.notes} onChange={handleChange} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
             </div>
           </form>
         </div>
