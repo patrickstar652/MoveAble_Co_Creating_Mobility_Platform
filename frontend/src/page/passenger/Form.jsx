@@ -16,6 +16,16 @@ export default function Form() {
     // 處理 API 錯誤的 state
     const [error, setError] = useState(null)
 
+    // 計算日期範圍：未來 3~14 天
+    const today = new Date();
+    const minDate = new Date(today);
+    minDate.setDate(minDate.getDate() + 3);
+    const maxDate = new Date(today);
+    maxDate.setDate(maxDate.getDate() + 14);
+
+    const minDateStr = minDate.toISOString().split('T')[0];
+    const maxDateStr = maxDate.toISOString().split('T')[0];
+
     const quickOptions = [
         '需要輪椅空間',
         '插管',
@@ -132,8 +142,11 @@ export default function Form() {
                                 type="date"
                                 value={date}
                                 onChange={e => setDate(e.target.value)}
+                                min={minDateStr}
+                                max={maxDateStr}
                                 className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
                             />
+                            <p className="mt-1 text-xs text-slate-500">請選擇未來 3~14 天內的日期</p>
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-slate-700">時間</label>
