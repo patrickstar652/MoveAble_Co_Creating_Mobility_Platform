@@ -65,7 +65,7 @@ const router = createBrowserRouter([
       },
       {
         path: "leader/team",
-        element: <TeamStatus />,
+        element: <TeamStatus />,      
       },
     ],
   },
