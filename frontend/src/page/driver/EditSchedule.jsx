@@ -80,7 +80,7 @@ export default function EditSchedule({ booking, onClose, onSuccess }) {
         {/* 標題 */}
         <div className="border-b border-slate-100 bg-slate-50/50 px-6 py-4 flex justify-between items-center">
           <div>
-            <h2 className="text-lg font-bold text-slate-800">修改行程資訊</h2>
+            <h2 className="text-lg font-bold text-slate-800">修改服務行程資訊</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               訂單編號: {booking.id} | 乘客: {booking.passenger}
             </p>
@@ -150,7 +150,7 @@ export default function EditSchedule({ booking, onClose, onSuccess }) {
 
             {/* 備註 */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">備註</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">特殊需求</label>
               <textarea
                 name="notes"
                 value={formData.notes}

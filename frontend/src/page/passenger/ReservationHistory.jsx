@@ -259,7 +259,7 @@ export default function ReservationHistory() {
       <main className="mx-auto max-w-5xl px-6 py-10">
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            我的行程紀錄
+            我的叫車紀錄
           </h1>
           <p className="mt-2 text-slate-600">檢視和管理您所有的用車行程。</p>
         </div>
@@ -282,7 +282,7 @@ export default function ReservationHistory() {
               </svg>
               <input
                 type="text"
-                placeholder="搜尋訂單編號、乘客姓名、電話、地點或服務類型..."
+                placeholder="搜尋訂單編號、地點..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full rounded-md border-0 bg-transparent py-2 pl-10 pr-4 text-slate-900 placeholder-slate-400 outline-none focus:ring-0"

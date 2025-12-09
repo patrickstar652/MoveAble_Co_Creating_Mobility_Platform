@@ -18,6 +18,16 @@ const getDriverStatusText = (status) => {
   }
 };
 
+const getOrderStatusText = (status) => {
+  const statusMap = {
+    'pending': '預約中',
+    'confirmed': '預約成功',
+    'completed': '已完成',
+    'cancelled': '已取消',
+  };
+  return statusMap[status] || status;
+};
+
 export default function Dispatch() {
   const [orders, setOrders] = useState([]);
   const [members, setMembers] = useState([]); // 這裡現在包含了 status
@@ -84,7 +94,7 @@ export default function Dispatch() {
         {!loading && members.length > 0 && (
           <div className="mb-8">
             <h3 className="text-sm font-semibold text-slate-500 mb-3 uppercase tracking-wider">
-              組員狀態概覽
+              團隊狀態
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {members.map(member => (
@@ -104,7 +114,7 @@ export default function Dispatch() {
 
         {/* 下方待分配訂單區塊 */}
         <h3 className="text-sm font-semibold text-slate-500 mb-3 uppercase tracking-wider">
-          待分配訂單 ({orders.length})
+          待處理訂單列表 ({orders.length})
         </h3>
 
         {loading ? (
@@ -123,7 +133,7 @@ export default function Dispatch() {
                   <div className="flex-1 space-y-3">
                     <div className="flex items-center gap-3">
                       <span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-1 rounded">RES-{order.id}</span>
-                      <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">{order.status}</span>
+                      <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">{getOrderStatusText(order.status)}</span>
                     </div>
                     <div>
                       <div className="font-bold text-lg text-slate-900">{order.passenger}</div>

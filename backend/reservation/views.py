@@ -142,17 +142,28 @@ class DriverOrdersView(APIView):
 # 4. 調度中心 (組長派單)
 # ==========================================
 class TeamDispatchView(APIView):
+    """
+    [GET] /api/team-dispatch/?driver_id=2
+    功能：
+    1. 檢查該 driver_id 是否為組長
+    2. 找出同組的所有隊員
+    3. 抓出指派給該組，且狀態為 "pending" (待分配) 的訂單
+    """
     def get(self, request):
         current_driver_id = request.query_params.get('driver_id')
+        
         if not current_driver_id:
             return Response({'error': 'Missing driver_id'}, status=400)
 
         try:
+            # 1. 取得當前司機 (組長)
             leader = DriverProfile.objects.get(id=current_driver_id)
+            
+            # 2. 權限檢查
             if not leader.is_team_leader:
                 return Response({'error': '權限不足：您不是組長'}, status=403)
 
-            # 抓出同組組員
+            # 3. 找出同組的所有組員
             if leader.team_id:
                 team_members = DriverProfile.objects.filter(team_id=leader.team_id)
             else:
@@ -160,15 +171,20 @@ class TeamDispatchView(APIView):
 
             member_ids = [m.id for m in team_members]
 
-            # 抓出待分配訂單
+            # 4. 【關鍵設定】只抓出 "pending" 的訂單
+            # 如果訂單已經是 confirmed (系統自動接單)，組長就不會在這裡看到
             pending_orders = Reservation.objects.filter(
                 driver_profile_id__in=member_ids,
-                status__in=['pending', '預約中', '待接']
+                status__in=['pending', '預約中', '待接'] 
             ).select_related('user', 'driver_profile')
 
+            # 5. 組裝資料
             orders_data = []
             for res in pending_orders:
+                # 處理乘客名稱 (優先顯示 App 會員名，沒有則顯示電話客名)
                 p_name = res.user.name if res.user else (res.guest_name or "未知")
+                
+                # 判斷這張單目前掛在誰頭上
                 current_owner_id = res.driver_profile.id
                 is_assigned_to_leader = (current_owner_id == leader.id)
 
@@ -184,28 +200,29 @@ class TeamDispatchView(APIView):
                     'assigned_to': f"司機 #{current_owner_id} {'(我)' if is_assigned_to_leader else ''}"
                 })
 
+            # 6. 組裝組員名單
             members_data = []
             for member in team_members:
-            # 判斷是否為組長
-                role_text = "(組長)" if member.is_team_leader else ""
-            
+                # 這裡加上狀態燈號，讓組長知道誰有空
+                status_emoji = "🟢" if member.status == 'available' else "🟠" if member.status == 'busy' else "⚪"
+                
                 members_data.append({
                     'id': member.id,
-                    'name': f"司機 #{member.id} {role_text}",
-                    'status': member.status or 'unknown'  # 🔥 新增這行：回傳狀態
-            })
+                    'name': f"{status_emoji} 司機 #{member.id} { '(組長)' if member.is_team_leader else ''}",
+                    'status': member.status
+                })
 
             return Response({
                 'is_leader': True,
                 'team_id': leader.team_id,
                 'orders': orders_data,
                 'members': members_data
-        })
+            })
 
         except DriverProfile.DoesNotExist:
             return Response({'error': 'Driver not found'}, status=404)
 
-    # 派單邏輯
+    # PATCH (派單功能) 維持不變
     def patch(self, request):
         res_id = request.data.get('reservation_id')
         target_driver_id = request.data.get('driver_id')
@@ -216,9 +233,11 @@ class TeamDispatchView(APIView):
         try:
             reservation = Reservation.objects.get(id=res_id)
             reservation.driver_profile_id = target_driver_id
-            reservation.status = 'confirmed' # 派單後變更為已確認
+            reservation.status = 'confirmed' # 派單後，狀態變更為已確認
             reservation.save()
+            
             return Response({'status': 'success', 'message': '派單成功'})
+            
         except Reservation.DoesNotExist:
             return Response({'error': '訂單不存在'}, status=404)
 

@@ -62,7 +62,7 @@ export default function Dispatch() {
       <div className="max-w-5xl mx-auto">
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">調度中心</h1>
+            <h1 className="text-2xl font-bold text-slate-900">待處理列表</h1>
             <p className="text-slate-600 text-sm mt-1">
               目前身分：<span className="font-mono bg-slate-200 px-2 py-0.5 rounded">Driver ID: {CURRENT_DRIVER_ID} (組長)</span>
             </p>

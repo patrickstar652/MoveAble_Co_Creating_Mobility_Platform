@@ -345,7 +345,7 @@ export default function Schedule() {
                   onClick={() => setShowAddSchedule(true)}
                   className="w-full rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
                 >
-                  + 新增行程
+                  + 新增服務行程
                 </button>
               </div>
             ) : (

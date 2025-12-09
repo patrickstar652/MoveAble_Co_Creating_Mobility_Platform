@@ -188,7 +188,7 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
 
             {/* 備註 */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">備註</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">特殊需求</label>
               <input type="text" name="notes" placeholder="特殊需求..." value={formData.notes} onChange={handleChange} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
             </div>
           </form>
