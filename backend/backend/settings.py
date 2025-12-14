@@ -40,8 +40,8 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
+    # 'django.contrib.admin',
+    # 'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
@@ -57,7 +57,7 @@ MIDDLEWARE = [
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # 'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -149,3 +149,17 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 CORS_ALLOW_CREDENTIALS = True
+
+# 🔥🔥🔥 新增這段配置 🔥🔥🔥
+REST_FRAMEWORK = {
+    # 1. 清空驗證類別：告訴 DRF 不要檢查 Session 或 Basic Auth
+    'DEFAULT_AUTHENTICATION_CLASSES': [],
+    
+    # 2. 清空權限類別：預設允許所有人訪問 (因為我們自己寫邏輯控制)
+    'DEFAULT_PERMISSION_CLASSES': [],
+    
+    # 3. 關鍵設定：設為 None
+    # 預設 DRF 會使用 django.contrib.auth.models.AnonymousUser
+    # 但因為我們把 auth app 關了，所以必須設為 None，否則會報錯
+    'UNAUTHENTICATED_USER': None,
+}

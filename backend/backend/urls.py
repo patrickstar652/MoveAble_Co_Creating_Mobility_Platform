@@ -14,12 +14,12 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-from django.contrib import admin
+# from django.contrib import admin
 from django.urls import path
 from django.urls import path, include # <--- ⚠️ 注意：一定要多匯入 include
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # path('admin/', admin.site.urls),
     # --- 新增下面這一行 ---
     # 意思是：把 http://你的網址/api/.... 的請求
     # 全部轉發到 reservation/urls.py 去找路

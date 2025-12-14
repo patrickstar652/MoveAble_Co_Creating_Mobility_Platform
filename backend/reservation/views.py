@@ -7,10 +7,10 @@ from datetime import timedelta
 from rest_framework.exceptions import ValidationError
 
 # 匯入 Models
-from .models import DriverProfile, Reservation, Users
+from .models import DriverProfile, Reservation, Users, DriverNotifications
 
 # 匯入 Serializers
-from .serializers import ReservationSerializer, DriverStatusSerializer
+from .serializers import ReservationSerializer, DriverStatusSerializer, NotificationSerializer
 
 # ==========================================
 # 1. 預約列表與新增 (整合版)
@@ -33,7 +33,7 @@ class ReservationListCreateView(generics.ListCreateAPIView):
             
         return queryset
 
-    # 新增預約的邏輯 (包含電話肉搜 & 狀態判斷)
+    # 新增預約的邏輯 (包含電話肉搜 & 狀態判斷 & 🔥通知發送)
     def perform_create(self, serializer):
         # 1. 取得驗證後的資料
         request_data = serializer.validated_data
@@ -81,11 +81,31 @@ class ReservationListCreateView(generics.ListCreateAPIView):
             else:
                 final_status = 'pending'   # 有衝突，轉待接單
         
-        # 5. 存檔
-        serializer.save(
+        # 5. 存檔 (⚠️注意：用變數 reservation 接住存檔後的物件)
+        reservation = serializer.save(
             user=target_user, 
             status=final_status
         )
+
+        # 🔥🔥🔥 6. 新增通知邏輯 (User Story 5.1.2) 🔥🔥🔥
+        # 如果狀態確認是 "confirmed" 且有指定司機，就發送通知
+        if final_status == 'confirmed' and reservation.driver_profile:
+            try:
+                # 直接取得 DriverProfile 物件
+                driver_obj = reservation.driver_profile
+                
+                DriverNotifications.objects.create(
+                    driver=driver_obj,  # 🔥 改存 driver (對應資料庫修改)
+                    # user=driver_obj.user, # 這行可以拿掉了，因為我們改用 driver 欄位
+                    title="您有一筆新的預約訂單",
+                    message=f"乘客將於 {reservation.datetime.strftime('%H:%M')} 在 {reservation.pickup_location} 上車，請前往確認。",
+                    reservation=reservation, # 連結訂單ID，方便點擊跳轉
+                    is_read=False
+                )
+                print(f"🔔 [系統通知] 已發送新訂單通知給司機 (Driver ID: {driver_obj.id})")
+                
+            except Exception as e:
+                print(f"❌ 發送通知失敗: {e}")
 
 # ==========================================
 # 2. 單筆預約操作 (修改/取消/刪除)
@@ -108,10 +128,8 @@ class DriverOrdersView(APIView):
             return Response({'error': '請提供 driver_id 參數'}, status=400)
 
         # 🔥 修改查詢邏輯：只顯示 "已確認" 或 "已完成" 的行程
-        # 也就是排除掉 'pending' (衝突/待接) 和 'cancelled' (已取消)
         reservations = Reservation.objects.filter(
             driver_profile_id=driver_id,
-            # 指定只抓這些狀態
             status__in=['confirmed', 'completed', '預約成功', '已完成', '進行中', '已接受'] 
         ).exclude(
             is_driver_hidden=True # 同時也要排除司機手動隱藏的
@@ -119,10 +137,8 @@ class DriverOrdersView(APIView):
 
         events = []
         for res in reservations:
-            # ... (下面的轉換邏輯保持不變) ...
             start_time = res.datetime
             end_time = start_time + timedelta(hours=2)
-            
             passenger_name = res.user.name if res.user else (res.guest_name or "未知乘客")
 
             events.append({
@@ -142,13 +158,6 @@ class DriverOrdersView(APIView):
 # 4. 調度中心 (組長派單)
 # ==========================================
 class TeamDispatchView(APIView):
-    """
-    [GET] /api/team-dispatch/?driver_id=2
-    功能：
-    1. 檢查該 driver_id 是否為組長
-    2. 找出同組的所有隊員
-    3. 抓出指派給該組，且狀態為 "pending" (待分配) 的訂單
-    """
     def get(self, request):
         current_driver_id = request.query_params.get('driver_id')
         
@@ -156,14 +165,10 @@ class TeamDispatchView(APIView):
             return Response({'error': 'Missing driver_id'}, status=400)
 
         try:
-            # 1. 取得當前司機 (組長)
             leader = DriverProfile.objects.get(id=current_driver_id)
-            
-            # 2. 權限檢查
             if not leader.is_team_leader:
                 return Response({'error': '權限不足：您不是組長'}, status=403)
 
-            # 3. 找出同組的所有組員
             if leader.team_id:
                 team_members = DriverProfile.objects.filter(team_id=leader.team_id)
             else:
@@ -171,20 +176,14 @@ class TeamDispatchView(APIView):
 
             member_ids = [m.id for m in team_members]
 
-            # 4. 【關鍵設定】只抓出 "pending" 的訂單
-            # 如果訂單已經是 confirmed (系統自動接單)，組長就不會在這裡看到
             pending_orders = Reservation.objects.filter(
                 driver_profile_id__in=member_ids,
                 status__in=['pending', '預約中', '待接'] 
             ).select_related('user', 'driver_profile')
 
-            # 5. 組裝資料
             orders_data = []
             for res in pending_orders:
-                # 處理乘客名稱 (優先顯示 App 會員名，沒有則顯示電話客名)
                 p_name = res.user.name if res.user else (res.guest_name or "未知")
-                
-                # 判斷這張單目前掛在誰頭上
                 current_owner_id = res.driver_profile.id
                 is_assigned_to_leader = (current_owner_id == leader.id)
 
@@ -200,12 +199,9 @@ class TeamDispatchView(APIView):
                     'assigned_to': f"司機 #{current_owner_id} {'(我)' if is_assigned_to_leader else ''}"
                 })
 
-            # 6. 組裝組員名單
             members_data = []
             for member in team_members:
-                # 這裡加上狀態燈號，讓組長知道誰有空
                 status_emoji = "🟢" if member.status == 'available' else "🟠" if member.status == 'busy' else "⚪"
-                
                 members_data.append({
                     'id': member.id,
                     'name': f"{status_emoji} 司機 #{member.id} { '(組長)' if member.is_team_leader else ''}",
@@ -222,7 +218,7 @@ class TeamDispatchView(APIView):
         except DriverProfile.DoesNotExist:
             return Response({'error': 'Driver not found'}, status=404)
 
-    # PATCH (派單功能) 維持不變
+    # PATCH (派單功能)
     def patch(self, request):
         res_id = request.data.get('reservation_id')
         target_driver_id = request.data.get('driver_id')
@@ -233,17 +229,112 @@ class TeamDispatchView(APIView):
         try:
             reservation = Reservation.objects.get(id=res_id)
             reservation.driver_profile_id = target_driver_id
-            reservation.status = 'confirmed' # 派單後，狀態變更為已確認
+            reservation.status = 'confirmed'
             reservation.save()
             
+            # 🔥 User Story 觸發點 B：組長手動指派給司機
+            target_driver = DriverProfile.objects.get(id=target_driver_id)
+            
+            DriverNotifications.objects.create(
+                driver=target_driver,  # 🔥 改存 driver
+                title="您有一筆新的預約訂單 (組長指派)",
+                message=f"請確認行程：{reservation.datetime}",
+                reservation=reservation,
+                is_read=False
+            )
+            print(f"🔔 已發送派單通知給司機 (Driver ID: {target_driver.id})")
+
             return Response({'status': 'success', 'message': '派單成功'})
             
         except Reservation.DoesNotExist:
             return Response({'error': '訂單不存在'}, status=404)
+        except DriverProfile.DoesNotExist:
+            return Response({'error': '司機不存在'}, status=404)
 
 # ==========================================
-# 5. 司機狀態更新
+# 5. 司機狀態更新 & 通知列表
 # ==========================================
 class DriverStatusUpdateView(generics.RetrieveUpdateAPIView):
     queryset = DriverProfile.objects.all()
     serializer_class = DriverStatusSerializer
+
+# ==========================================
+# 5. 通知列表 (修正版：加入 driver_id 篩選)
+# ==========================================
+class NotificationListView(generics.ListAPIView):
+    serializer_class = NotificationSerializer
+
+    def get_queryset(self):
+        # 1. 嘗試取得前端傳來的 driver_id
+        driver_id = self.request.query_params.get('driver_id')
+        
+        # 2. 嘗試取得前端傳來的 user_id (當作備用)
+        user_id = self.request.query_params.get('user_id')
+        
+        # 🔥🔥🔥 關鍵修改：優先判斷 driver_id 🔥🔥🔥
+        if driver_id:
+            # 撈取 "driver_id" 欄位等於傳入值的通知
+            return DriverNotifications.objects.filter(driver_id=driver_id).order_by('-created_at')
+            
+        elif user_id:
+            # 如果沒有 driver_id，才用 user_id 找
+            return DriverNotifications.objects.filter(user_id=user_id).order_by('-created_at')
+            
+        # 如果都沒傳，回傳空的
+        return DriverNotifications.objects.none()
+
+    # (Patch 方法保持不變，用來標示已讀)
+    def patch(self, request):
+        notif_id = request.data.get('id')
+        if notif_id:
+            try:
+                notif = DriverNotifications.objects.get(id=notif_id)
+                notif.is_read = True
+                notif.save()
+                return Response({'status': 'success'})
+            except DriverNotifications.DoesNotExist:
+                return Response({'error': 'Not found'}, status=404)
+        return Response({'error': 'Missing id'}, status=400)
+# backend/reservation/views.py
+
+class DriverOrdersView(APIView):
+    def get(self, request):
+        driver_id = request.query_params.get('driver_id')
+        if not driver_id:
+            return Response({'error': '請提供 driver_id 參數'}, status=400)
+
+        # 查詢訂單
+        reservations = Reservation.objects.filter(
+            driver_profile_id=driver_id,
+            status__in=[
+                'confirmed', '預約成功', '已接受', '進行中',  
+                'heading', '前往中',                       
+                'arrived', '已抵達',                       
+                'onboard', '行程中',                       
+                'completed', '已完成'                      
+            ]
+        ).exclude(
+            is_driver_hidden=True
+        ).select_related('user')
+
+        events = []
+        for res in reservations:
+            # 簡單計算結束時間 (+2小時)
+            start_time = res.datetime
+            end_time = start_time + timedelta(hours=2)
+            passenger_name = res.user.name if res.user else (res.guest_name or "未知乘客")
+
+            events.append({
+                'id': res.id,
+                'title': f'{passenger_name} - {res.pickup_location}', 
+                'start': start_time,
+                'end': end_time,
+                'status': res.status,
+                'pickup': res.pickup_location,
+                'dropoff': res.dropoff_location,
+                # 顏色邏輯：完成=綠色，其他=藍色
+                'color': '#10b981' if res.status in ['completed', '已完成'] else '#3b82f6' 
+            })
+
+        # 🔥🔥🔥 關鍵修正：這行必須要在最外面 (跟 for 迴圈同層級)，不能縮進去！ 🔥🔥🔥
+        return Response(events)

@@ -109,3 +109,18 @@ class Reservation(models.Model):
     class Meta:
         managed = False
         db_table = 'reservation'
+
+# 記得匯入 Users 和 Reservation
+class DriverNotifications(models.Model):
+    user = models.ForeignKey(Users, on_delete=models.DO_NOTHING)
+    title = models.CharField(max_length=255)
+    message = models.TextField()
+    reservation = models.ForeignKey(Reservation, on_delete=models.DO_NOTHING, blank=True, null=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    # 🔥 新增這行：關聯到 DriverProfile
+    driver = models.ForeignKey(DriverProfile, models.DO_NOTHING, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'driver_notifications'
