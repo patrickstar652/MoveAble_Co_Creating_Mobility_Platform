@@ -7,7 +7,7 @@ export default function Navbar() {
   const navigate = useNavigate()
   
   // 假定目前身分 (測試時請確保這裡是 2)
-  const roleId = 2 // 1: 乘客, 2: 司機, 3: 管理者
+  const roleId = 4 // 1: 乘客, 2: 司機, 3: 管理者 4:組長
   
   // 🔥 關鍵修改：改成設定 Driver ID (對應 DriverProfile 的 id)
   // 實務上這裡應該是從登入資訊拿到 (例如 localStorage.getItem('driver_id'))
@@ -28,6 +28,13 @@ export default function Navbar() {
       { label: '所有司機', path: '/manager/drivers' },
       { label: '司機服務行程', path: '/manager/schedule' },
       { label: '訂單', path: '/manager/orders' },
+    ],
+    4: [
+      { label: '行程表', path: '/driver/schedule' },
+      { label: '我的狀態', path: '/driver/status' },
+      { label: '訂單', path: '/driver/orders' },
+      { label: '訂單分配', path: '/leader/dispatch' },
+      { label: '小組行程', path: '/leader/team-schedule' },
     ],
   }
 

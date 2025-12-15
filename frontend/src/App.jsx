@@ -13,6 +13,7 @@ import OrderStatus from "./page/Manager/OrderStatus.jsx";
 import DriverSchedule from "./page/Manager/DriverSchedule.jsx";
 import OrderDistribute from "./page/leader/OrderDistribute.jsx";
 import TeamStatus from "./page/leader/TeamStatus.jsx";
+import TeamSchedule from "./page/leader/TeamSchedule.jsx";
 
 const router = createBrowserRouter([
   {
@@ -66,6 +67,10 @@ const router = createBrowserRouter([
       {
         path: "leader/team",
         element: <TeamStatus />,      
+      },
+      {
+        path: "leader/team-schedule",
+        element: <TeamSchedule />,
       },
     ],
   },

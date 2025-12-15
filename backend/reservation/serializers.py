@@ -17,7 +17,7 @@ class ReservationSerializer(serializers.ModelSerializer):
         required=False, 
         allow_blank=True
     )
-
+    user_name = serializers.CharField(source='user.name', read_only=True)
     class Meta:
         model = Reservation
         
@@ -36,7 +36,8 @@ class ReservationSerializer(serializers.ModelSerializer):
             'create_at',
             'passenger_name',  # <--- 新增：回傳給前端顯示用
             'passenger_phone',  # <--- 新增：接收前端傳來的電話
-            'is_driver_hidden'  # 給司機刪除行程用的欄位  
+            'is_driver_hidden',  # 給司機刪除行程用的欄位  
+            'user_name',
         ]
         
         read_only_fields = ['id', 'create_at']
@@ -46,8 +47,6 @@ class DriverStatusSerializer(serializers.ModelSerializer):
         model = DriverProfile
         # 我們只允許更新 status 欄位，這樣比較安全
         fields = ['id', 'status']
-
-
 
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
