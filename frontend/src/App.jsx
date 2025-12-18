@@ -11,6 +11,8 @@ import Order from "./page/driver/Order.jsx";
 import DriverList from "./page/Manager/DriverList.jsx";
 import OrderStatus from "./page/Manager/OrderStatus.jsx";
 import DriverSchedule from "./page/Manager/DriverSchedule.jsx";
+import TeamArrangement from "./page/Manager/TeamArrangement.jsx";
+import ServiceArea from "./page/Manager/ServiceArea.jsx";
 import OrderDistribute from "./page/leader/OrderDistribute.jsx";
 import TeamStatus from "./page/leader/TeamStatus.jsx";
 import TeamSchedule from "./page/leader/TeamSchedule.jsx";
@@ -59,6 +61,14 @@ const router = createBrowserRouter([
       {
         path: "manager/schedule",
         element: <DriverSchedule />,
+      },
+      {
+        path: "manager/team-arrangement",
+        element: <TeamArrangement />,
+      },
+      {
+        path: "manager/service-area",
+        element: <ServiceArea />,
       },
       {
         path: "leader/dispatch",
