@@ -46,7 +46,7 @@ export default function Schedule() {
   const [bookings, setBookings] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState("calendar"); // "calendar" or "timeline"
+  const [timeRange, setTimeRange] = useState("today"); // "today", "week", or "selected"
 
   const [showAddSchedule, setShowAddSchedule] = useState(false);
   const [editingBooking, setEditingBooking] = useState(null);
@@ -210,12 +210,7 @@ export default function Schedule() {
     ? getBookingsForDate(selectedDate)
     : [];
 
-  const datesToShow =
-    viewMode === "timeline"
-      ? isMobile
-        ? [currentDate]
-        : getWeekDates(currentDate)
-      : [];
+  const datesToShow = [];
 
   const handleTimelinePrevious = () => {
     const newDate = new Date(currentDate);
@@ -227,6 +222,62 @@ export default function Schedule() {
     const newDate = new Date(currentDate);
     newDate.setDate(newDate.getDate() + daysToShow);
     setCurrentDate(newDate);
+  };
+
+  // 計算當天/當周的行程
+  const getFilteredBookings = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    if (timeRange === "today") {
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      return bookings.filter(b => b.date === todayStr);
+    } else if (timeRange === "week") {
+      const startOfWeek = new Date(today);
+      startOfWeek.setDate(today.getDate() - today.getDay()); // 周日開始
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 6); // 周六結束
+      
+      return bookings.filter(b => {
+        const [y, m, d] = b.date.split('-').map(Number);
+        const bookingDate = new Date(y, m - 1, d);
+        return bookingDate >= startOfWeek && bookingDate <= endOfWeek;
+      }).sort((a, b) => {
+        // 按日期和時間排序
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return a.time.localeCompare(b.time);
+      });
+    } else if (timeRange === "month" && selectedDate) {
+      // 當月模式，選取了日期
+      const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate).padStart(2, "0")}`;
+      return bookings.filter(b => b.date === dateStr);
+    } else if (timeRange === "selected" && selectedDate) {
+      const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate).padStart(2, "0")}`;
+      return bookings.filter(b => b.date === dateStr);
+    }
+    return [];
+  }, [bookings, timeRange, selectedDate, currentDate]);
+
+  // 取得時間範圍標題
+  const getTimeRangeTitle = () => {
+    const today = new Date();
+    if (timeRange === "today") {
+      return `今天 (${today.getMonth() + 1}/${today.getDate()})`;
+    } else if (timeRange === "week") {
+      const startOfWeek = new Date(today);
+      startOfWeek.setDate(today.getDate() - today.getDay());
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 6);
+      return `本周 (${startOfWeek.getMonth() + 1}/${startOfWeek.getDate()} - ${endOfWeek.getMonth() + 1}/${endOfWeek.getDate()})`;
+    } else if (timeRange === "month") {
+      if (selectedDate) {
+        return `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate).padStart(2, "0")}`;
+      }
+      return "選擇日期";
+    } else if (timeRange === "selected" && selectedDate) {
+      return `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate).padStart(2, "0")}`;
+    }
+    return "選擇日期";
   };
 
   const weekDayHeaders = ["日", "一", "二", "三", "四", "五", "六"];
@@ -244,66 +295,186 @@ export default function Schedule() {
 
           <div className="flex gap-2 bg-slate-100 p-1 rounded-lg">
             <button
-              onClick={() => setViewMode("calendar")}
+              onClick={() => { setTimeRange("today"); setSelectedDate(null); }}
               className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
-                viewMode === "calendar"
+                timeRange === "today"
                   ? "bg-white text-slate-900 shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Calendar className="w-4 h-4" />
-              <span className="hidden sm:inline">月曆</span>
+              <span>本日</span>
             </button>
             <button
-              onClick={() => setViewMode("timeline")}
+              onClick={() => { setTimeRange("week"); setSelectedDate(null); }}
               className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
-                viewMode === "timeline"
+                timeRange === "week"
                   ? "bg-white text-slate-900 shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Clock className="w-4 h-4" />
-              <span className="hidden sm:inline">時間軸</span>
+              <span>本周</span>
+            </button>
+            <button
+              onClick={() => { setTimeRange("month"); setSelectedDate(null); }}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
+                timeRange === "month"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <span>本月</span>
             </button>
           </div>
         </div>
 
-        {viewMode === "calendar" && (
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="mb-6 flex items-center justify-between">
-                <h2 className="text-xl font-semibold text-slate-900">
-                  {monthName}
-                </h2>
-                <div className="flex gap-2">
-                  <button
-                    onClick={goToPrevMonth}
-                    className="rounded-md border border-slate-300 bg-white p-2 hover:bg-slate-50"
-                  >
-                    上個月
-                  </button>
-                  <button
-                    onClick={goToNextMonth}
-                    className="rounded-md border border-slate-300 bg-white p-2 hover:bg-slate-50"
-                  >
-                    下個月
-                  </button>
-                </div>
+        <div className="grid gap-6 lg:grid-cols-3">
+          {/* 日曆區塊 - 根據時間範圍切換 */}
+          <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            {loading ? (
+              <div className="py-10 text-center text-slate-500">
+                行程載入中...
               </div>
-
-              <div className="mb-2 grid grid-cols-7 text-center text-sm font-medium text-slate-500">
-                {weekDayHeaders.map((day) => (
-                  <div key={day} className="py-2">
-                    {day}
+            ) : timeRange === "today" ? (
+              /* 當天視圖 */
+              <div>
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    {new Date().toLocaleDateString("zh-TW", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                      weekday: "long",
+                    })}
+                  </h2>
+                </div>
+                <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-6">
+                  <div className="text-center mb-4">
+                    <div className="text-6xl font-bold text-blue-600 mb-2">
+                      {new Date().getDate()}
+                    </div>
+                    <div className="text-lg text-blue-700">
+                      {new Date().toLocaleDateString("zh-TW", { weekday: "long" })}
+                    </div>
                   </div>
-                ))}
-              </div>
-
-              {loading ? (
-                <div className="py-10 text-center text-slate-500">
-                  行程載入中...
+                  <div className="space-y-2">
+                    {getFilteredBookings.length === 0 ? (
+                      <div className="text-center text-slate-500 py-4">今日無行程</div>
+                    ) : (
+                      getFilteredBookings.map((booking) => (
+                        <div
+                          key={booking.id}
+                          className={`rounded-lg p-3 ${getServiceTypeConfig(booking.serviceType).color}`}
+                        >
+                          <div className="flex justify-between items-center">
+                            <span className="font-semibold">{booking.time}</span>
+                            <span className="text-sm">{booking.passenger}</span>
+                          </div>
+                          <div className="text-sm mt-1 opacity-80">
+                            {booking.pickup} → {booking.dropoff}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
-              ) : (
+              </div>
+            ) : timeRange === "week" ? (
+              /* 當周視圖 */
+              <div>
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    {(() => {
+                      const today = new Date();
+                      const startOfWeek = new Date(today);
+                      startOfWeek.setDate(today.getDate() - today.getDay());
+                      const endOfWeek = new Date(startOfWeek);
+                      endOfWeek.setDate(startOfWeek.getDate() + 6);
+                      return `${startOfWeek.getMonth() + 1}/${startOfWeek.getDate()} - ${endOfWeek.getMonth() + 1}/${endOfWeek.getDate()}`;
+                    })()}
+                  </h2>
+                </div>
+                <div className="mb-2 grid grid-cols-7 text-center text-sm font-medium text-slate-500">
+                  {weekDayHeaders.map((day) => (
+                    <div key={day} className="py-2">
+                      {day}
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {(() => {
+                    const today = new Date();
+                    const startOfWeek = new Date(today);
+                    startOfWeek.setDate(today.getDate() - today.getDay());
+                    
+                    return Array.from({ length: 7 }, (_, i) => {
+                      const date = new Date(startOfWeek);
+                      date.setDate(startOfWeek.getDate() + i);
+                      const isToday = date.toDateString() === today.toDateString();
+                      const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+                      const dayBookings = bookings.filter((b) => b.date === dateStr);
+
+                      return (
+                        <div
+                          key={i}
+                          className={`rounded-md p-2 text-left text-xs min-h-32 overflow-hidden flex flex-col ${
+                            isToday
+                              ? "ring-2 ring-blue-500 bg-blue-50"
+                              : "bg-white border border-slate-200"
+                          }`}
+                        >
+                          <span className={`font-semibold mb-1 ${isToday ? "text-blue-600" : "text-slate-900"}`}>
+                            {date.getDate()}
+                          </span>
+                          <div className="space-y-1 flex-1 overflow-y-auto">
+                            {dayBookings.map((booking) => (
+                              <div
+                                key={booking.id}
+                                className={`rounded px-2 py-1 text-xs font-semibold truncate ${
+                                  getServiceTypeConfig(booking.serviceType).color
+                                }`}
+                                title={`${booking.passenger} - ${booking.time}`}
+                              >
+                                {booking.time} {booking.passenger}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+            ) : (
+              /* 當月視圖 */
+              <div>
+                <div className="mb-6 flex items-center justify-between">
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    {monthName}
+                  </h2>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={goToPrevMonth}
+                      className="rounded-md border border-slate-300 bg-white p-2 hover:bg-slate-50"
+                    >
+                      上個月
+                    </button>
+                    <button
+                      onClick={goToNextMonth}
+                      className="rounded-md border border-slate-300 bg-white p-2 hover:bg-slate-50"
+                    >
+                      下個月
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mb-2 grid grid-cols-7 text-center text-sm font-medium text-slate-500">
+                  {weekDayHeaders.map((day) => (
+                    <div key={day} className="py-2">
+                      {day}
+                    </div>
+                  ))}
+                </div>
+
                 <div className="grid grid-cols-7 gap-1">
                   {calendarDays.map((day, idx) => {
                     const dayBookings = getBookingsForDate(day);
@@ -335,8 +506,7 @@ export default function Schedule() {
                                 <div
                                   key={booking.id}
                                   className={`rounded px-2 py-1 text-xs font-semibold truncate ${
-                                    getServiceTypeConfig(booking.serviceType)
-                                      .color
+                                    getServiceTypeConfig(booking.serviceType).color
                                   }`}
                                   title={`${booking.passenger} - ${booking.time}`}
                                 >
@@ -350,287 +520,113 @@ export default function Schedule() {
                     );
                   })}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+          </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm h-fit">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm h-fit">
               <h3 className="mb-4 text-lg font-semibold text-slate-900">
-                {selectedDate
-                  ? `${currentDate.getFullYear()}-${String(
-                      currentDate.getMonth() + 1
-                    ).padStart(2, "0")}-${String(selectedDate).padStart(
-                      2,
-                      "0"
-                    )}`
-                  : "選擇日期"}
+                {getTimeRangeTitle()}
               </h3>
 
-              {selectedDate ? (
-                <div className="space-y-3">
-                  {selectedDateBookings.length === 0 ? (
-                    <div className="rounded-md bg-slate-50 p-3 text-center text-sm text-slate-500">
-                      此日無任務
-                    </div>
-                  ) : (
-                    selectedDateBookings.map((booking) => {
-                      // ★ 修改：嚴格過期判斷邏輯
-                      const now = new Date();
-                      const isExpired = booking.fullDateTime && booking.fullDateTime < now;
-                      const isCancelled = booking.status === "已取消" || booking.status === "cancelled";
-                      const canRemove = isExpired || isCancelled;
+              <div className="space-y-3">
+                {getFilteredBookings.length === 0 ? (
+                  <div className="rounded-md bg-slate-50 p-3 text-center text-sm text-slate-500">
+                    此時段無任務
+                  </div>
+                ) : (
+                  getFilteredBookings.map((booking) => {
+                    const now = new Date();
+                    const isExpired = booking.fullDateTime && booking.fullDateTime < now;
+                    const isCancelled = booking.status === "已取消" || booking.status === "cancelled";
+                    const canRemove = isExpired || isCancelled;
 
-                      return (
-                        <div
-                          key={booking.id}
-                          className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 group relative"
-                        >
-                          <div className="flex items-center gap-2 justify-between">
-                            <span className="font-semibold text-slate-900">
-                              {booking.passenger}
-                            </span>
-                            <span
-                              className={`rounded-md px-2 py-0.5 font-medium text-xs ${
-                                getServiceTypeConfig(booking.serviceType).color
-                              }`}
-                            >
-                              {getServiceTypeConfig(booking.serviceType).name}
-                            </span>
+                    return (
+                      <div
+                        key={booking.id}
+                        className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 group relative"
+                      >
+                        <div className="flex items-center gap-2 justify-between">
+                          <span className="font-semibold text-slate-900">
+                            {booking.passenger}
+                          </span>
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-medium text-xs ${
+                              getServiceTypeConfig(booking.serviceType).color
+                            }`}
+                          >
+                            {getServiceTypeConfig(booking.serviceType).name}
+                          </span>
+                        </div>
+                        {timeRange === "week" && (
+                          <div className="text-slate-500 font-medium">
+                            {booking.date}
                           </div>
+                        )}
+                        <div className="text-slate-600">
+                          預約時間 {booking.time}
+                        </div>
+                        <div className="text-slate-600">
+                          上車地點 {booking.pickup}
+                        </div>
+                        <div className="text-slate-600">
+                          下車地點 {booking.dropoff}
+                        </div>
+                        {booking.phone && (
                           <div className="text-slate-600">
-                            預約時間 {booking.time}
+                            連絡電話 {booking.phone}
                           </div>
-                          <div className="text-slate-600">
-                            上車地點 {booking.pickup}
-                          </div>
-                          <div className="text-slate-600">
-                            下車地點 {booking.dropoff}
-                          </div>
-                          {booking.phone && (
-                            <div className="text-slate-600">
-                              連絡電話 {booking.phone}
+                        )}
+                        {booking.notes && (
+                          <div className="mt-2 rounded bg-amber-50 border border-amber-100 p-2 text-amber-800">
+                            <div className="font-semibold mb-0.5">備註：</div>
+                            <div className="whitespace-pre-wrap">
+                              {booking.notes}
                             </div>
-                          )}
-                          {booking.notes && (
-                            <div className="mt-2 rounded bg-amber-50 border border-amber-100 p-2 text-amber-800">
-                              <div className="font-semibold mb-0.5">備註：</div>
-                              <div className="whitespace-pre-wrap">
-                                {booking.notes}
-                              </div>
-                            </div>
-                          )}
+                          </div>
+                        )}
 
-                          <div className="pt-2 mt-2 border-t border-slate-200 flex gap-2">
-                            {booking.status !== "已取消" &&
-                              booking.status !== "cancelled" && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditingBooking(booking);
-                                  }}
-                                  className="flex-1 text-center rounded border border-blue-200 bg-blue-50 py-1 text-blue-600 hover:bg-blue-100 transition-colors"
-                                >
-                                  編輯
-                                </button>
-                              )}
-
-                            {/* ★ 修改：只有過期或已取消才能看到移除按鈕 */}
-                            {canRemove && (
+                        <div className="pt-2 mt-2 border-t border-slate-200 flex gap-2">
+                          {booking.status !== "已取消" &&
+                            booking.status !== "cancelled" && (
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleHideBooking(booking.originalId);
+                                  setEditingBooking(booking);
                                 }}
-                                className="flex-1 text-center rounded border border-slate-300 bg-white py-1 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+                                className="flex-1 text-center rounded border border-blue-200 bg-blue-50 py-1 text-blue-600 hover:bg-blue-100 transition-colors"
                               >
-                                移除
+                                編輯
                               </button>
                             )}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
 
-                  <button
-                    onClick={() => setShowAddSchedule(true)}
-                    className="w-full rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
-                  >
-                    + 新增服務行程
-                  </button>
-                </div>
-              ) : (
-                <div className="text-slate-500 text-sm">請點擊左側日期查看行程</div>
-              )}
+                          {canRemove && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleHideBooking(booking.originalId);
+                              }}
+                              className="flex-1 text-center rounded border border-slate-300 bg-white py-1 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+                            >
+                              移除
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+
+                <button
+                  onClick={() => setShowAddSchedule(true)}
+                  className="w-full rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
+                >
+                  + 新增服務行程
+                </button>
+              </div>
             </div>
           </div>
-        )}
 
-        {/* Timeline View 保持原樣 (省略詳細內容，但記得保留原有的 rendering logic) */}
-        {viewMode === "timeline" && (
-            // ... (請保留原本的 Timeline 程式碼，這裡不重複貼上以節省篇幅，邏輯完全不動) ...
-             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-             {/* Timeline Header */}
-             <div className="bg-slate-50 border-b border-slate-200 p-4">
-               <div className="flex items-center justify-between">
-                 <h2 className="text-lg font-semibold text-slate-900">
-                   {isMobile
-                     ? formatDate(currentDate)
-                     : `${formatDate(datesToShow[0], true)} - ${formatDate(
-                         datesToShow[6],
-                         true
-                       )}`}
-                 </h2>
-                 <div className="flex gap-2">
-                   <button
-                     onClick={handleTimelinePrevious}
-                     className="p-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors"
-                   >
-                     <ChevronLeft className="w-5 h-5" />
-                   </button>
-                   <button
-                     onClick={() => setCurrentDate(new Date())}
-                     className="px-4 py-2 rounded-md border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors text-sm font-medium"
-                   >
-                     今天
-                   </button>
-                   <button
-                     onClick={handleTimelineNext}
-                     className="p-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors"
-                   >
-                     <ChevronRight className="w-5 h-5" />
-                   </button>
-                 </div>
-               </div>
-             </div>
- 
-             {/* Timeline Grid */}
-             {loading ? (
-               <div className="py-20 text-center text-slate-500">
-                 行程載入中...
-               </div>
-             ) : (
-               <div
-                 className="flex overflow-x-auto"
-                 style={{ height: "calc(100vh - 280px)" }}
-               >
-                 {/* Time Axis */}
-                 <div className="flex-none w-14 border-r border-slate-200 bg-slate-50">
-                   {Array.from({ length: 24 }, (_, i) => (
-                     <div
-                       key={i}
-                       className="h-16 text-xs text-slate-500 pr-2 text-right border-b border-slate-100 pt-1"
-                     >
-                       {String(i).padStart(2, "0")}:00
-                     </div>
-                   ))}
-                 </div>
- 
-                 {/* Days Grid */}
-                 <div
-                   className={`flex-1 grid ${
-                     isMobile ? "grid-cols-1" : "grid-cols-7"
-                   } border-l border-slate-200`}
-                 >
-                   {datesToShow.map((date, index) => {
-                     const isToday =
-                       new Date().toDateString() === date.toDateString();
-                     const dateStr = date.toISOString().split("T")[0];
-                     const dayBookings = bookings.filter(
-                       (b) => b.date === dateStr
-                     );
- 
-                     return (
-                       <div
-                         key={index}
-                         className="border-r border-slate-200 last:border-r-0"
-                       >
-                         {/* Day Header */}
-                         <div
-                           className={`h-14 flex flex-col items-center justify-center border-b border-slate-200 sticky top-0 z-10 ${
-                             isToday ? "bg-blue-50" : "bg-slate-50"
-                           }`}
-                         >
-                           <div className="text-xs text-slate-500">
-                             {date.toLocaleDateString("zh-TW", {
-                               weekday: "short",
-                             })}
-                           </div>
-                           <div
-                             className={`text-sm font-semibold ${
-                               isToday ? "text-blue-600" : "text-slate-700"
-                             }`}
-                           >
-                             {date.getDate()}
-                           </div>
-                         </div>
- 
-                         {/* Timeline Content */}
-                         <div className="relative" style={{ height: "1536px" }}>
-                           {/* Hour Grid Lines */}
-                           {Array.from({ length: 24 }, (_, i) => (
-                             <div
-                               key={i}
-                               className="absolute left-0 right-0 h-16 border-b border-slate-100"
-                               style={{ top: `${i * 64}px` }}
-                             />
-                           ))}
- 
-                           {/* Current Time Indicator */}
-                           {isToday && (
-                             <div
-                               className="absolute left-0 right-0 h-0.5 bg-red-500 z-20"
-                               style={{ top: getCurrentTimePosition() }}
-                             >
-                               <div className="absolute -left-2 -top-1.5 w-3 h-3 bg-red-500 rounded-full" />
-                             </div>
-                           )}
- 
-                           {/* Schedule Blocks */}
-                           {dayBookings.map((booking) => {
-                             const style = getPositionStyle(
-                               booking.time,
-                               booking.time.split(":")[0] +
-                                 ":" +
-                                 (
-                                   parseInt(booking.time.split(":")[1]) + 30
-                                 ).toString()
-                                 .padStart(2, "0")
-                             );
-                             const serviceConfig = getServiceTypeConfig(
-                               booking.serviceType
-                             );
- 
-                             return (
-                               <div
-                                 key={booking.id}
-                                 className={`absolute left-1 right-1 ${serviceConfig.color} border rounded-md p-2 cursor-pointer hover:shadow-lg transition-shadow z-10 overflow-hidden`}
-                                 style={style}
-                                 onClick={() => setEditingBooking(booking)}
-                               >
-                                 <div className="text-xs font-semibold truncate">
-                                   {booking.time}
-                                 </div>
-                                 <div className="text-xs font-medium truncate">
-                                   {booking.passenger}
-                                 </div>
-                                 <div className="text-xs truncate opacity-80">
-                                   {booking.pickup}
-                                 </div>
-                                 <div className="text-xs truncate opacity-80">
-                                   → {booking.dropoff}
-                                 </div>
-                               </div>
-                             );
-                           })}
-                         </div>
-                       </div>
-                     );
-                   })}
-                 </div>
-               </div>
-             )}
-           </div>
-        )}
       </main>
 
       {showAddSchedule && (

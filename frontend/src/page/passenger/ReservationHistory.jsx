@@ -113,6 +113,41 @@ export default function ReservationHistory() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 3;
 
+  // 返程呼叫狀態：記錄每個訂單的司機預計抵達時間
+  const [returnCallStatus, setReturnCallStatus] = useState({});
+
+  // 處理返程呼叫
+  const handleReturnCall = (bookingId) => {
+    // 先顯示 loading 狀態
+    setReturnCallStatus(prev => ({
+      ...prev,
+      [bookingId]: {
+        loading: true,
+        called: false,
+        arrivalTime: null
+      }
+    }));
+
+    // 模擬 API 呼叫延遲，1.5 秒後顯示結果
+    setTimeout(() => {
+      const arrivalTime = new Date(Date.now() + 10 * 60 * 1000);
+      const arrivalTimeStr = arrivalTime.toLocaleTimeString('zh-TW', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+      setReturnCallStatus(prev => ({
+        ...prev,
+        [bookingId]: {
+          loading: false,
+          called: true,
+          arrivalTime: arrivalTimeStr
+        }
+      }));
+    }, 1500);
+  };
+
+
   // 取消預約的 Modal
   const [cancelModal, setCancelModal] = useState({
     isOpen: false,
@@ -436,6 +471,44 @@ export default function ReservationHistory() {
                   </div>
                 </div>
 
+                {/* 返程呼叫 Loading 狀態 */}
+                {returnCallStatus[b.originalId]?.loading && (
+                  <div className="mb-4 rounded-xl border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-4">
+                    <div className="flex items-center justify-center gap-3">
+                      <svg className="size-6 text-blue-600 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      <span className="text-sm font-medium text-blue-700">正在呼叫返程司機...</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* 返程呼叫狀態顯示 */}
+                {returnCallStatus[b.originalId]?.called && (
+                  <div className="mb-4 rounded-xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 p-4 animate-pulse">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex size-10 items-center justify-center rounded-full bg-emerald-100">
+                          <svg className="size-5 text-emerald-600 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                          </svg>
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold text-emerald-800">返程司機前往中</div>
+                          <div className="text-xs text-emerald-600">從 {b.dropoff} 接您</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xs text-emerald-600 mb-1">預計抵達</div>
+                        <div className="text-2xl font-bold font-mono text-emerald-700">
+                          {returnCallStatus[b.originalId].arrivalTime}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* 按鈕區 */}
                 {(b.rawStatus === "pending" || b.rawStatus === "confirmed") && (
                   <div className="flex gap-2">
@@ -445,38 +518,40 @@ export default function ReservationHistory() {
                     >
                       取消預約
                     </button>
-                    <button
-                      onClick={() => {
-                        const newBooking = {
-                          date: b.date,
-                          time: b.time,
-                          pickup: b.dropoff,
-                          dropoff: b.pickup,
-                        };
-                        navigate("/form", { state: newBooking });
-                      }}
-                      className="flex-1 rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
-                    >
-                      返程呼叫
-                    </button>
+                    {!returnCallStatus[b.originalId]?.called && !returnCallStatus[b.originalId]?.loading ? (
+                      <button
+                        onClick={() => handleReturnCall(b.originalId)}
+                        className="flex-1 rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
+                      >
+                        返程呼叫
+                      </button>
+                    ) : (
+                      <button
+                        disabled
+                        className="flex-1 rounded-md border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-medium text-slate-400 cursor-not-allowed"
+                      >
+                        {returnCallStatus[b.originalId]?.loading ? '呼叫中...' : '已呼叫返程'}
+                      </button>
+                    )}
                   </div>
                 )}
 
                 {!(b.rawStatus === "pending" || b.rawStatus === "confirmed") && (
-                  <button
-                    onClick={() => {
-                      const newBooking = {
-                        date: b.date,
-                        time: b.time,
-                        pickup: b.dropoff,
-                        dropoff: b.pickup,
-                      };
-                      navigate("/form", { state: newBooking });
-                    }}
-                    className="w-full rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
-                  >
-                    返程呼叫
-                  </button>
+                  !returnCallStatus[b.originalId]?.called ? (
+                    <button
+                      onClick={() => handleReturnCall(b.originalId)}
+                      className="w-full rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
+                    >
+                      返程呼叫
+                    </button>
+                  ) : (
+                    <button
+                      disabled
+                      className="w-full rounded-md border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-medium text-slate-400 cursor-not-allowed"
+                    >
+                      已呼叫返程
+                    </button>
+                  )
                 )}
               </div>
             ))
