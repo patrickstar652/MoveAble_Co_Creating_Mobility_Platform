@@ -10,8 +10,8 @@ export default function Form() {
     const [pickup, setPickup] = useState('')
     const [dropoff, setDropoff] = useState('')
     const [specialRequests, setSpecialRequests] = useState('')
-    // 固定服務類型為 'selfpay'（自費）
-    const serviceType = 'selfpay'
+    // 服務類型選項
+    const [serviceType, setServiceType] = useState('selfpay')
 
     // 處理 API 錯誤的 state
     const [error, setError] = useState(null)
@@ -178,6 +178,18 @@ export default function Form() {
                             onChange={e => setDropoff(e.target.value)}
                             className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
                         />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700">服務類型</label>
+                        <select
+                            value={serviceType}
+                            onChange={e => setServiceType(e.target.value)}
+                            className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="selfpay">自費</option>
+                            <option value="longterm">長照</option>
+                        </select>
                     </div>
 
                     <div>

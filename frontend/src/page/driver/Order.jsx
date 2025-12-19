@@ -54,15 +54,17 @@ export default function Order() {
       const res = await axios.get(`http://127.0.0.1:8000/api/driver-orders/?driver_id=${currentDriverId}`)
       
       const formattedData = res.data.map(item => {
-        const dateObj = new Date(item.start)
-        const dateStr = new Intl.DateTimeFormat('en-CA', {
-            timeZone: 'Asia/Taipei',
-            year: 'numeric', month: '2-digit', day: '2-digit'
-        }).format(dateObj)
-
-        const timeStr = dateObj.toLocaleTimeString('zh-TW', { 
-          hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' 
-        })
+        // 後端回傳的時間已經是台北時區的本地時間（無時區標記）
+        // 直接從字串中提取日期和時間，不做時區轉換
+        let dateStr = ''
+        let timeStr = ''
+        
+        if (item.start) {
+          // item.start 格式範例: "2025-12-22T14:59:00"
+          const [datePart, timePart] = item.start.split('T')
+          dateStr = datePart // "2025-12-22"
+          timeStr = timePart ? timePart.slice(0, 5) : '' // "14:59"
+        }
 
         const passengerName = item.title ? item.title.split(' - ')[0] : '未知乘客'
         const statusKey = STATUS_CONFIG[item.status] ? item.status : 'confirmed' 

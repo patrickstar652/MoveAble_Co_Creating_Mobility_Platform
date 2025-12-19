@@ -457,7 +457,7 @@ export default function ReservationHistory() {
                       }}
                       className="flex-1 rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
                     >
-                      回程
+                      返程呼叫
                     </button>
                   </div>
                 )}
@@ -475,7 +475,7 @@ export default function ReservationHistory() {
                     }}
                     className="w-full rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
                   >
-                    回程
+                    返程呼叫
                   </button>
                 )}
               </div>
