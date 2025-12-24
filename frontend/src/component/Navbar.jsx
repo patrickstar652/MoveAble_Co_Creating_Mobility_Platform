@@ -23,6 +23,8 @@ const getIconForLabel = (label) => {
     case '司機服務行程': return <Calendar size={18} />;
     case '訂單分配': return <ClipboardList size={18} />;
     case '小組行程': return <Users size={18} />;
+    case '車隊編組': return <Users size={18} />;
+    case '服務區域': return <MapPin size={18} />;
     default: return <Home size={18} />;
   }
 };
@@ -66,6 +68,8 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       { label: '所有司機', path: '/manager/drivers' },
       { label: '司機服務行程', path: '/manager/schedule' },
       { label: '訂單', path: '/manager/orders' },
+      { label: '車隊編組', path: '/manager/team-arrangement' },
+      { label: '服務區域', path: '/manager/service-area' },
     ],
     4: [
       { label: '行程表', path: '/driver/schedule' },
