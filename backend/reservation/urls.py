@@ -9,7 +9,7 @@ urlpatterns = [
     path('driver-orders/', DriverOrdersView.as_view(), name='driver-orders'),
     path('team-dispatch/', TeamDispatchView.as_view(), name='team-dispatch'),
     path('team-dispatch/assign/', TeamDispatchView.as_view(), name='team-assign'),
-    path('driver-status/<int:pk>/', DriverStatusUpdateView.as_view(), name='driver-status-update'),
+    path('driver-status/<int:driver_profile_id>/', DriverStatusUpdateView.as_view(), name='driver-status-update'),
     path('notifications/', NotificationListView.as_view(), name='notifications'),
     path('drivers/', DriverListView.as_view(), name='driver-list'),
 ]

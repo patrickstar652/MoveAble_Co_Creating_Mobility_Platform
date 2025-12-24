@@ -42,7 +42,7 @@ export default function Dispatch() {
 
   // 🔥【模擬登入】寫死：目前使用者是 DriverProfile ID = 2 (組長)
   // 對應 User ID = 4
-  const CURRENT_DRIVER_ID = 2;
+  const CURRENT_DRIVER_ID = 5; // 🔥 組長 ID = 5
 
   // 1. 載入資料
   const fetchData = async () => {
@@ -63,8 +63,8 @@ export default function Dispatch() {
       if (err.response && err.response.status === 403) {
         setError(
           "權限不足：您 (ID: " +
-            CURRENT_DRIVER_ID +
-            ") 不是組長，無法檢視此頁面。"
+          CURRENT_DRIVER_ID +
+          ") 不是組長，無法檢視此頁面。"
         );
       } else {
         setError("無法載入資料，請確認後端伺服器是否啟動。");
@@ -226,8 +226,8 @@ export default function Dispatch() {
                           // 提示訊息加入該司機的狀態
                           const statusHint = targetMember
                             ? `(目前狀態: ${getDriverStatusText(
-                                targetMember.status
-                              )})`
+                              targetMember.status
+                            )})`
                             : "";
 
                           if (
@@ -251,8 +251,8 @@ export default function Dispatch() {
                           {m.status === "available"
                             ? "🟢"
                             : m.status === "busy"
-                            ? "🟠"
-                            : "⚪"}{" "}
+                              ? "🟠"
+                              : "⚪"}{" "}
                           {m.name}
                         </option>
                       ))}

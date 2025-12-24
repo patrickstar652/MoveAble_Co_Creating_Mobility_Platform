@@ -52,16 +52,20 @@ export default function Schedule() {
   const [editingBooking, setEditingBooking] = useState(null);
   const { isMobile, daysToShow } = useResponsiveView();
 
+  // 🔥 動態決定司機 ID (從 localStorage 讀取角色)
+  const savedRole = localStorage.getItem('currentRoleId');
+  const currentDriverId = savedRole === '4' ? 5 : 4; // 組長=5, 司機=4
+
   const fetchDriverOrders = async () => {
     try {
       setLoading(true);
 
       const ordersResponse = await axios.get(
-        "http://127.0.0.1:8000/api/driver-orders/?driver_id=1"
+        `http://127.0.0.1:8000/api/driver-orders/?driver_id=${currentDriverId}`
       );
 
       const reservationResponse = await axios.get(
-        "http://127.0.0.1:8000/api/reservation/?driver_id=1"
+        `http://127.0.0.1:8000/api/reservation/?driver_id=${currentDriverId}`
       );
 
       const reservationMap = {};
@@ -122,8 +126,8 @@ export default function Schedule() {
             item.status === "completed"
               ? "已完成"
               : item.status === "cancelled"
-              ? "已取消"
-              : "已接受",
+                ? "已取消"
+                : "已接受",
         };
       });
 
@@ -239,28 +243,26 @@ export default function Schedule() {
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">
               時程管理
             </h1>
-            <p className="mt-2 text-slate-600">查看您的排班行程 (Driver ID: 1)</p>
+            <p className="mt-2 text-slate-600">查看您的排班行程 (Driver ID: 4)</p>
           </div>
 
           <div className="flex gap-2 bg-slate-100 p-1 rounded-lg">
             <button
               onClick={() => setViewMode("calendar")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
-                viewMode === "calendar"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${viewMode === "calendar"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               <Calendar className="w-4 h-4" />
               <span className="hidden sm:inline">月曆</span>
             </button>
             <button
               onClick={() => setViewMode("timeline")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
-                viewMode === "timeline"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${viewMode === "timeline"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               <Clock className="w-4 h-4" />
               <span className="hidden sm:inline">時間軸</span>
@@ -334,10 +336,9 @@ export default function Schedule() {
                               {dayBookings.map((booking) => (
                                 <div
                                   key={booking.id}
-                                  className={`rounded px-2 py-1 text-xs font-semibold truncate ${
-                                    getServiceTypeConfig(booking.serviceType)
-                                      .color
-                                  }`}
+                                  className={`rounded px-2 py-1 text-xs font-semibold truncate ${getServiceTypeConfig(booking.serviceType)
+                                    .color
+                                    }`}
                                   title={`${booking.passenger} - ${booking.time}`}
                                 >
                                   {booking.time} {booking.passenger}
@@ -357,11 +358,11 @@ export default function Schedule() {
               <h3 className="mb-4 text-lg font-semibold text-slate-900">
                 {selectedDate
                   ? `${currentDate.getFullYear()}-${String(
-                      currentDate.getMonth() + 1
-                    ).padStart(2, "0")}-${String(selectedDate).padStart(
-                      2,
-                      "0"
-                    )}`
+                    currentDate.getMonth() + 1
+                  ).padStart(2, "0")}-${String(selectedDate).padStart(
+                    2,
+                    "0"
+                  )}`
                   : "選擇日期"}
               </h3>
 
@@ -389,9 +390,8 @@ export default function Schedule() {
                               {booking.passenger}
                             </span>
                             <span
-                              className={`rounded-md px-2 py-0.5 font-medium text-xs ${
-                                getServiceTypeConfig(booking.serviceType).color
-                              }`}
+                              className={`rounded-md px-2 py-0.5 font-medium text-xs ${getServiceTypeConfig(booking.serviceType).color
+                                }`}
                             >
                               {getServiceTypeConfig(booking.serviceType).name}
                             </span>
@@ -467,169 +467,166 @@ export default function Schedule() {
 
         {/* Timeline View 保持原樣 (省略詳細內容，但記得保留原有的 rendering logic) */}
         {viewMode === "timeline" && (
-            // ... (請保留原本的 Timeline 程式碼，這裡不重複貼上以節省篇幅，邏輯完全不動) ...
-             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-             {/* Timeline Header */}
-             <div className="bg-slate-50 border-b border-slate-200 p-4">
-               <div className="flex items-center justify-between">
-                 <h2 className="text-lg font-semibold text-slate-900">
-                   {isMobile
-                     ? formatDate(currentDate)
-                     : `${formatDate(datesToShow[0], true)} - ${formatDate(
-                         datesToShow[6],
-                         true
-                       )}`}
-                 </h2>
-                 <div className="flex gap-2">
-                   <button
-                     onClick={handleTimelinePrevious}
-                     className="p-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors"
-                   >
-                     <ChevronLeft className="w-5 h-5" />
-                   </button>
-                   <button
-                     onClick={() => setCurrentDate(new Date())}
-                     className="px-4 py-2 rounded-md border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors text-sm font-medium"
-                   >
-                     今天
-                   </button>
-                   <button
-                     onClick={handleTimelineNext}
-                     className="p-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors"
-                   >
-                     <ChevronRight className="w-5 h-5" />
-                   </button>
-                 </div>
-               </div>
-             </div>
- 
-             {/* Timeline Grid */}
-             {loading ? (
-               <div className="py-20 text-center text-slate-500">
-                 行程載入中...
-               </div>
-             ) : (
-               <div
-                 className="flex overflow-x-auto"
-                 style={{ height: "calc(100vh - 280px)" }}
-               >
-                 {/* Time Axis */}
-                 <div className="flex-none w-14 border-r border-slate-200 bg-slate-50">
-                   {Array.from({ length: 24 }, (_, i) => (
-                     <div
-                       key={i}
-                       className="h-16 text-xs text-slate-500 pr-2 text-right border-b border-slate-100 pt-1"
-                     >
-                       {String(i).padStart(2, "0")}:00
-                     </div>
-                   ))}
-                 </div>
- 
-                 {/* Days Grid */}
-                 <div
-                   className={`flex-1 grid ${
-                     isMobile ? "grid-cols-1" : "grid-cols-7"
-                   } border-l border-slate-200`}
-                 >
-                   {datesToShow.map((date, index) => {
-                     const isToday =
-                       new Date().toDateString() === date.toDateString();
-                     const dateStr = date.toISOString().split("T")[0];
-                     const dayBookings = bookings.filter(
-                       (b) => b.date === dateStr
-                     );
- 
-                     return (
-                       <div
-                         key={index}
-                         className="border-r border-slate-200 last:border-r-0"
-                       >
-                         {/* Day Header */}
-                         <div
-                           className={`h-14 flex flex-col items-center justify-center border-b border-slate-200 sticky top-0 z-10 ${
-                             isToday ? "bg-blue-50" : "bg-slate-50"
-                           }`}
-                         >
-                           <div className="text-xs text-slate-500">
-                             {date.toLocaleDateString("zh-TW", {
-                               weekday: "short",
-                             })}
-                           </div>
-                           <div
-                             className={`text-sm font-semibold ${
-                               isToday ? "text-blue-600" : "text-slate-700"
-                             }`}
-                           >
-                             {date.getDate()}
-                           </div>
-                         </div>
- 
-                         {/* Timeline Content */}
-                         <div className="relative" style={{ height: "1536px" }}>
-                           {/* Hour Grid Lines */}
-                           {Array.from({ length: 24 }, (_, i) => (
-                             <div
-                               key={i}
-                               className="absolute left-0 right-0 h-16 border-b border-slate-100"
-                               style={{ top: `${i * 64}px` }}
-                             />
-                           ))}
- 
-                           {/* Current Time Indicator */}
-                           {isToday && (
-                             <div
-                               className="absolute left-0 right-0 h-0.5 bg-red-500 z-20"
-                               style={{ top: getCurrentTimePosition() }}
-                             >
-                               <div className="absolute -left-2 -top-1.5 w-3 h-3 bg-red-500 rounded-full" />
-                             </div>
-                           )}
- 
-                           {/* Schedule Blocks */}
-                           {dayBookings.map((booking) => {
-                             const style = getPositionStyle(
-                               booking.time,
-                               booking.time.split(":")[0] +
-                                 ":" +
-                                 (
-                                   parseInt(booking.time.split(":")[1]) + 30
-                                 ).toString()
-                                 .padStart(2, "0")
-                             );
-                             const serviceConfig = getServiceTypeConfig(
-                               booking.serviceType
-                             );
- 
-                             return (
-                               <div
-                                 key={booking.id}
-                                 className={`absolute left-1 right-1 ${serviceConfig.color} border rounded-md p-2 cursor-pointer hover:shadow-lg transition-shadow z-10 overflow-hidden`}
-                                 style={style}
-                                 onClick={() => setEditingBooking(booking)}
-                               >
-                                 <div className="text-xs font-semibold truncate">
-                                   {booking.time}
-                                 </div>
-                                 <div className="text-xs font-medium truncate">
-                                   {booking.passenger}
-                                 </div>
-                                 <div className="text-xs truncate opacity-80">
-                                   {booking.pickup}
-                                 </div>
-                                 <div className="text-xs truncate opacity-80">
-                                   → {booking.dropoff}
-                                 </div>
-                               </div>
-                             );
-                           })}
-                         </div>
-                       </div>
-                     );
-                   })}
-                 </div>
-               </div>
-             )}
-           </div>
+          // ... (請保留原本的 Timeline 程式碼，這裡不重複貼上以節省篇幅，邏輯完全不動) ...
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            {/* Timeline Header */}
+            <div className="bg-slate-50 border-b border-slate-200 p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-slate-900">
+                  {isMobile
+                    ? formatDate(currentDate)
+                    : `${formatDate(datesToShow[0], true)} - ${formatDate(
+                      datesToShow[6],
+                      true
+                    )}`}
+                </h2>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleTimelinePrevious}
+                    className="p-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() => setCurrentDate(new Date())}
+                    className="px-4 py-2 rounded-md border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors text-sm font-medium"
+                  >
+                    今天
+                  </button>
+                  <button
+                    onClick={handleTimelineNext}
+                    className="p-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Timeline Grid */}
+            {loading ? (
+              <div className="py-20 text-center text-slate-500">
+                行程載入中...
+              </div>
+            ) : (
+              <div
+                className="flex overflow-x-auto"
+                style={{ height: "calc(100vh - 280px)" }}
+              >
+                {/* Time Axis */}
+                <div className="flex-none w-14 border-r border-slate-200 bg-slate-50">
+                  {Array.from({ length: 24 }, (_, i) => (
+                    <div
+                      key={i}
+                      className="h-16 text-xs text-slate-500 pr-2 text-right border-b border-slate-100 pt-1"
+                    >
+                      {String(i).padStart(2, "0")}:00
+                    </div>
+                  ))}
+                </div>
+
+                {/* Days Grid */}
+                <div
+                  className={`flex-1 grid ${isMobile ? "grid-cols-1" : "grid-cols-7"
+                    } border-l border-slate-200`}
+                >
+                  {datesToShow.map((date, index) => {
+                    const isToday =
+                      new Date().toDateString() === date.toDateString();
+                    const dateStr = date.toISOString().split("T")[0];
+                    const dayBookings = bookings.filter(
+                      (b) => b.date === dateStr
+                    );
+
+                    return (
+                      <div
+                        key={index}
+                        className="border-r border-slate-200 last:border-r-0"
+                      >
+                        {/* Day Header */}
+                        <div
+                          className={`h-14 flex flex-col items-center justify-center border-b border-slate-200 sticky top-0 z-10 ${isToday ? "bg-blue-50" : "bg-slate-50"
+                            }`}
+                        >
+                          <div className="text-xs text-slate-500">
+                            {date.toLocaleDateString("zh-TW", {
+                              weekday: "short",
+                            })}
+                          </div>
+                          <div
+                            className={`text-sm font-semibold ${isToday ? "text-blue-600" : "text-slate-700"
+                              }`}
+                          >
+                            {date.getDate()}
+                          </div>
+                        </div>
+
+                        {/* Timeline Content */}
+                        <div className="relative" style={{ height: "1536px" }}>
+                          {/* Hour Grid Lines */}
+                          {Array.from({ length: 24 }, (_, i) => (
+                            <div
+                              key={i}
+                              className="absolute left-0 right-0 h-16 border-b border-slate-100"
+                              style={{ top: `${i * 64}px` }}
+                            />
+                          ))}
+
+                          {/* Current Time Indicator */}
+                          {isToday && (
+                            <div
+                              className="absolute left-0 right-0 h-0.5 bg-red-500 z-20"
+                              style={{ top: getCurrentTimePosition() }}
+                            >
+                              <div className="absolute -left-2 -top-1.5 w-3 h-3 bg-red-500 rounded-full" />
+                            </div>
+                          )}
+
+                          {/* Schedule Blocks */}
+                          {dayBookings.map((booking) => {
+                            const style = getPositionStyle(
+                              booking.time,
+                              booking.time.split(":")[0] +
+                              ":" +
+                              (
+                                parseInt(booking.time.split(":")[1]) + 30
+                              ).toString()
+                                .padStart(2, "0")
+                            );
+                            const serviceConfig = getServiceTypeConfig(
+                              booking.serviceType
+                            );
+
+                            return (
+                              <div
+                                key={booking.id}
+                                className={`absolute left-1 right-1 ${serviceConfig.color} border rounded-md p-2 cursor-pointer hover:shadow-lg transition-shadow z-10 overflow-hidden`}
+                                style={style}
+                                onClick={() => setEditingBooking(booking)}
+                              >
+                                <div className="text-xs font-semibold truncate">
+                                  {booking.time}
+                                </div>
+                                <div className="text-xs font-medium truncate">
+                                  {booking.passenger}
+                                </div>
+                                <div className="text-xs truncate opacity-80">
+                                  {booking.pickup}
+                                </div>
+                                <div className="text-xs truncate opacity-80">
+                                  → {booking.dropoff}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </main>
 

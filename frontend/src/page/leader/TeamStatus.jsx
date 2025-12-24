@@ -35,7 +35,7 @@ export default function Dispatch() {
   const [error, setError] = useState(null);
 
   // 假設目前司機 ID = 2 (組長)
-  const CURRENT_DRIVER_ID = 2;
+  const CURRENT_DRIVER_ID = 5; // 🔥 組長 ID = 5
 
   const fetchData = async () => {
     try {
@@ -156,12 +156,12 @@ export default function Dispatch() {
                       defaultValue=""
                       onChange={(e) => {
                         const val = e.target.value;
-                        if(val) {
+                        if (val) {
                           const targetMember = members.find(m => m.id === parseInt(val));
                           // 提示訊息加入該司機的狀態
                           const statusHint = targetMember ? `(目前狀態: ${getDriverStatusText(targetMember.status)})` : "";
-                          
-                          if(window.confirm(`確定要將這筆訂單指派給【${targetMember?.name}】嗎？\n${statusHint}`)) {
+
+                          if (window.confirm(`確定要將這筆訂單指派給【${targetMember?.name}】嗎？\n${statusHint}`)) {
                             handleAssign(order.id, val);
                           } else {
                             e.target.value = "";

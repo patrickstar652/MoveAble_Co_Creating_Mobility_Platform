@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Reservation, DriverProfile, DriverNotifications
+from .models import Reservation, DriverProfile, DriverNotifications, DriverStatus
 class ReservationSerializer(serializers.ModelSerializer):
     """
     這個 Serializer 會自動 "翻譯" Reservation model
@@ -44,9 +44,9 @@ class ReservationSerializer(serializers.ModelSerializer):
 
 class DriverStatusSerializer(serializers.ModelSerializer):
     class Meta:
-        model = DriverProfile
-        # 我們只允許更新 status 欄位，這樣比較安全
-        fields = ['id', 'status']
+        model = DriverStatus
+        # 我們允許更新 status 和 is_available 等欄位
+        fields = ['id', 'status', 'is_available', 'driver_profile']
 
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:

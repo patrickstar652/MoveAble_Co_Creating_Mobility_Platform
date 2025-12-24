@@ -26,16 +26,19 @@ class ServiceAreas(models.Model):
         db_table = 'service_areas'
 
 
+# 🔥 根據資料庫截圖更新
 class Users(models.Model):
     id = models.BigAutoField(primary_key=True)
-    id_card_number = models.CharField(max_length=255, blank=True, null=True)
-    phone_number = models.CharField(unique=True, max_length=255, blank=True, null=True)
+    password = models.CharField(max_length=255, blank=True, null=True)
+    last_login = models.DateTimeField(blank=True, null=True)
+    is_superuser = models.BooleanField(default=False)
     name = models.CharField(max_length=255, blank=True, null=True)
+    id_card_number = models.CharField(max_length=255, blank=True, null=True)
     email = models.CharField(unique=True, max_length=255, blank=True, null=True)
-    password_hash = models.TextField(blank=True, null=True)
-    created_at = models.DateTimeField(blank=True, null=True)
-    updated_at = models.DateTimeField(blank=True, null=True)
-    # --- 修正外鍵為字串 ---
+    phone_number = models.CharField(unique=True, max_length=255, blank=True, null=True)
+    profile_image_url = models.CharField(max_length=255, blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    date_joined = models.DateTimeField(blank=True, null=True)
     role = models.ForeignKey('Roles', models.DO_NOTHING, blank=True, null=True)
 
     class Meta:
@@ -43,37 +46,55 @@ class Users(models.Model):
         db_table = 'users'
 
 
+# 🔥 根據資料庫截圖更新 - 只有 team_id, team_name, area_id
 class Teams(models.Model):
     team_id = models.BigAutoField(primary_key=True)
     team_name = models.TextField()
-    # --- 修正外鍵為字串 ---
     area = models.ForeignKey('ServiceAreas', models.DO_NOTHING, blank=True, null=True)
-    leader_driver_id = models.BooleanField(blank=True, null=True)
-    is_team_leader = models.BooleanField(blank=True, null=True)
-    # --- 修正外鍵為字串 (處理循環依賴) ---
-    lead_driver = models.ForeignKey('DriverProfile', models.DO_NOTHING, blank=True, null=True)
 
     class Meta:
         managed = False
         db_table = 'teams'
 
 
+# 🔥 根據資料庫截圖更新
 class DriverProfile(models.Model):
     id = models.BigAutoField(primary_key=True)
-    # --- 修正外鍵為字串 ---
-    user = models.ForeignKey('Users', models.DO_NOTHING)
-    license_plate = models.CharField(blank=True, null=True)
-    vehicle_model = models.CharField(blank=True, null=True)
+    id_card_number = models.CharField(max_length=255, blank=True, null=True)
+    address = models.TextField(blank=True, null=True)
+    license_number = models.CharField(max_length=255, blank=True, null=True)
+    emergency_contact = models.CharField(max_length=255, blank=True, null=True)
+    license_image = models.CharField(max_length=255, blank=True, null=True)
     driver_license_expiry = models.DateField(blank=True, null=True)
-    is_available = models.BooleanField(blank=True, null=True)
-    # --- 修正外鍵為字串 ---
+    license_plate = models.CharField(max_length=255, blank=True, null=True)
+    vehicle_model = models.CharField(max_length=255, blank=True, null=True)
+    user = models.ForeignKey('Users', models.DO_NOTHING)
+    name = models.TextField(blank=True, null=True)
     team = models.ForeignKey('Teams', models.DO_NOTHING, blank=True, null=True)
     is_team_leader = models.BooleanField(blank=True, null=True)
-    status = models.TextField(blank=True, null=True)
 
     class Meta:
         managed = False
         db_table = 'driver_profile'
+
+
+# 🔥 根據資料庫截圖新增 driver_status 表
+class DriverStatus(models.Model):
+    id = models.UUIDField(primary_key=True)
+    is_available = models.BooleanField(blank=True, null=True)
+    is_team_leader = models.BooleanField(blank=True, null=True)
+    status = models.TextField(blank=True, null=True)
+    current_lat = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
+    current_lng = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
+    last_active_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    # 🔥 方案 A：關聯回司機基本資料
+    driver_profile = models.ForeignKey('DriverProfile', models.DO_NOTHING, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'driver_status'
 
 # 
 # 2. 
@@ -83,7 +104,6 @@ class DriverProfile(models.Model):
 class Reservation(models.Model):
     id = models.BigAutoField(primary_key=True)
     
-    # --- 修正外鍵為字串 ---
     user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)
     driver_profile = models.ForeignKey('DriverProfile', models.DO_NOTHING, blank=True, null=True)
     
@@ -91,26 +111,32 @@ class Reservation(models.Model):
     dropoff_location = models.TextField(blank=True, null=True)
     datetime = models.DateTimeField(blank=True, null=True)
     status = models.TextField(blank=True, null=True)
-    # 這是你 inspectdb 輸出的欄位名稱
     reserve_type = models.TextField(db_column='reserve_type', blank=True, null=True)  
     notes = models.TextField(blank=True, null=True)
-    
-    # --- (重要修正) ---
-    # 修正 inspectdb 的錯誤 (max_digits 必須 > decimal_places)
     actual_fare = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
-    
-    # --- (重要修正) ---
-    # inspectdb 漏掉了 default=now()，用 auto_now_add=True 補上
-    # 這樣 Django 在 .save() 時會自動填入建立時間
     create_at = models.DateTimeField(auto_now_add=True)
-
-    # 給司機刪除行程用的欄位  
     is_driver_hidden = models.BooleanField(default=False)
+
+    # 空間運算
+    pickup_lat = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
+    pickup_lng = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
+    dropoff_lat = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
+    dropoff_lng = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
+
+    # 派單邏輯
+    owner_driver = models.ForeignKey('DriverProfile', models.DO_NOTHING, blank=True, null=True, related_name='owned_reservations')
+    executor_driver = models.ForeignKey('DriverProfile', models.DO_NOTHING, blank=True, null=True, related_name='executed_reservations')
+
+    # 時間運算
+    estimated_duration = models.IntegerField(blank=True, null=True)
+    actual_pickup_time = models.DateTimeField(blank=True, null=True)
+    actual_completion_time = models.DateTimeField(blank=True, null=True)
+
     class Meta:
         managed = False
         db_table = 'reservation'
 
-# 記得匯入 Users 和 Reservation
+
 class DriverNotifications(models.Model):
     user = models.ForeignKey(Users, on_delete=models.DO_NOTHING)
     title = models.CharField(max_length=255)
@@ -118,9 +144,30 @@ class DriverNotifications(models.Model):
     reservation = models.ForeignKey(Reservation, on_delete=models.DO_NOTHING, blank=True, null=True)
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
-    # 🔥 新增這行：關聯到 DriverProfile
     driver = models.ForeignKey(DriverProfile, models.DO_NOTHING, blank=True, null=True)
 
     class Meta:
         managed = False
         db_table = 'driver_notifications'
+
+
+# 🔥 新增：會員資料表 (對應 member_profile)
+class MemberProfile(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    name = models.CharField(max_length=255, blank=True, null=True)
+    id_card_number = models.CharField(max_length=255, blank=True, null=True)
+    address = models.TextField(blank=True, null=True)
+    emergency_contact = models.CharField(max_length=255, blank=True, null=True)
+    emergency_carer = models.CharField(max_length=255, blank=True, null=True)
+    is_longterm_client = models.BooleanField(blank=True, null=True)
+    cert_number = models.CharField(max_length=255, blank=True, null=True)
+    cert_expiry = models.DateField(blank=True, null=True)
+    disability_type = models.CharField(max_length=255, blank=True, null=True)
+    certificate_image_url = models.CharField(max_length=255, blank=True, null=True)
+    user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)
+    # 🔥 關鍵：每位會員有專屬負責的司機
+    assigned_driver = models.ForeignKey(DriverProfile, models.DO_NOTHING, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'member_profile'

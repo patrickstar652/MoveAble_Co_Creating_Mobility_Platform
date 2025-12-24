@@ -59,14 +59,16 @@ export default function Form() {
         const isoDateTime = `${date}T${time}:00`
 
         // (B) 準備要發送給 Django API 的資料 (payload)
+        // 🔥 從 localStorage 讀取當前乘客 ID (預設為 3)
+        const currentUserId = localStorage.getItem('currentPassengerId') || 3;
+
         const apiPayload = {
-            // ⚠️ 使用者 ID (請視情況改為真實登入 ID)
-            user: 1, 
-            
-            // 🔥 修改這裡：指定司機 ID 為 1
-            // 這樣後端的 perform_create 才會去檢查這位司機的時間衝突
-            driver_profile: 1, 
-            
+            // 🔥 使用動態乘客 ID
+            user: parseInt(currentUserId),
+
+            // 🔥 不指定 driver_profile，讓後端自動從 member_profile 查詢負責司機
+            // driver_profile: null, // 移除 - 後端會自動指派
+
             pickup_location: pickup,
             dropoff_location: dropoff,
             datetime: isoDateTime,
@@ -75,7 +77,7 @@ export default function Form() {
             notes: specialRequests,
         }
 
-        setError(null) 
+        setError(null)
 
         // (C) 使用 try...catch 結構來發送 API 請求
         try {
@@ -83,7 +85,7 @@ export default function Form() {
 
             // (D) 請求成功
             console.log('Reservation created:', response.data)
-            
+
             // 根據後端回傳的狀態，給予不同的提示
             if (response.data.status === 'confirmed') {
                 alert('✅ 預約成功！司機已確認接單。')
@@ -92,14 +94,14 @@ export default function Form() {
             }
 
             handleReset()
-            navigate('/history') 
+            navigate('/history')
 
         } catch (err) {
             // (E) 請求失敗
             console.error('Error creating reservation:', err.response ? err.response.data : err.message)
-            
+
             let errorMessage = '預約送出失敗，請稍後再試。'
-            
+
             if (err.response && err.response.data) {
                 try {
                     const errors = err.response.data
@@ -111,7 +113,7 @@ export default function Form() {
                     errorMessage = `發生錯誤：${JSON.stringify(err.response.data)}`
                 }
             }
-            
+
             setError(errorMessage)
             alert(errorMessage)
         }
@@ -214,7 +216,7 @@ export default function Form() {
                             className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500 resize-none"
                         />
                     </div>
-                    
+
                     {error && (
                         <div className="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-700">
                             <strong>錯誤：</strong>

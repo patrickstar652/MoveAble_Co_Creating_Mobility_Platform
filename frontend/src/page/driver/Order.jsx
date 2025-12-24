@@ -5,35 +5,35 @@ import axios from 'axios'
 // 1. 定義狀態對應的顯示文字與顏色
 // 修改重點：簡化流程為兩段 (前往中 -> 行程中 -> 完成)
 const STATUS_CONFIG = {
-  'confirmed': { 
-    text: '進行中', 
-    color: 'bg-blue-100 text-blue-700', 
-    nextAction: '開始前往', 
-    nextStatus: 'heading' 
+  'confirmed': {
+    text: '進行中',
+    color: 'bg-blue-100 text-blue-700',
+    nextAction: '開始前往',
+    nextStatus: 'heading'
   },
-  'heading': { 
-    text: '前往中', 
-    color: 'bg-indigo-100 text-indigo-700', 
+  'heading': {
+    text: '前往中',
+    color: 'bg-indigo-100 text-indigo-700',
     // 🔥 修改處：點擊「我已抵達」後，直接進入「onboard (行程中)」，跳過 arrived 狀態
-    nextAction: '我已抵達', 
-    nextStatus: 'onboard' 
+    nextAction: '我已抵達',
+    nextStatus: 'onboard'
   },
-  'arrived': { 
-    text: '已抵達', 
-    color: 'bg-amber-100 text-amber-700', 
+  'arrived': {
+    text: '已抵達',
+    color: 'bg-amber-100 text-amber-700',
     // 🔥 修改處：保留此設定以防舊資料是 arrived，讓它也能直接結單
-    nextAction: '抵達目的地 (完成訂單)', 
-    nextStatus: 'completed' 
+    nextAction: '抵達目的地 (完成訂單)',
+    nextStatus: 'completed'
   },
-  'onboard': { 
-    text: '行程中', 
-    color: 'bg-purple-100 text-purple-700', 
-    nextAction: '抵達目的地 (完成訂單)', 
-    nextStatus: 'completed' 
+  'onboard': {
+    text: '行程中',
+    color: 'bg-purple-100 text-purple-700',
+    nextAction: '抵達目的地 (完成訂單)',
+    nextStatus: 'completed'
   },
   'completed': { text: '已完成', color: 'bg-green-100 text-green-700', nextAction: null, nextStatus: null },
-  'pending':   { text: '待接',   color: 'bg-gray-100 text-gray-700',   nextAction: null, nextStatus: null },
-  'cancelled': { text: '已取消', color: 'bg-red-100 text-red-700',     nextAction: null, nextStatus: null },
+  'pending': { text: '待接', color: 'bg-gray-100 text-gray-700', nextAction: null, nextStatus: null },
+  'cancelled': { text: '已取消', color: 'bg-red-100 text-red-700', nextAction: null, nextStatus: null },
 }
 
 export default function Order() {
@@ -44,21 +44,22 @@ export default function Order() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // 假設目前司機 ID
-  const currentDriverId = 1 
+  // 🔥 動態決定司機 ID (從 localStorage 讀取角色)
+  const savedRole = localStorage.getItem('currentRoleId');
+  const currentDriverId = savedRole === '4' ? 5 : 4; // 組長=5, 司機=4
 
   // 抓取訂單資料
   const fetchOrders = async () => {
     try {
       setLoading(true)
       const res = await axios.get(`http://127.0.0.1:8000/api/driver-orders/?driver_id=${currentDriverId}`)
-      
+
       const formattedData = res.data.map(item => {
         // 後端回傳的時間已經是台北時區的本地時間（無時區標記）
         // 直接從字串中提取日期和時間，不做時區轉換
         let dateStr = ''
         let timeStr = ''
-        
+
         if (item.start) {
           // item.start 格式範例: "2025-12-22T14:59:00"
           const [datePart, timePart] = item.start.split('T')
@@ -67,7 +68,7 @@ export default function Order() {
         }
 
         const passengerName = item.title ? item.title.split(' - ')[0] : '未知乘客'
-        const statusKey = STATUS_CONFIG[item.status] ? item.status : 'confirmed' 
+        const statusKey = STATUS_CONFIG[item.status] ? item.status : 'confirmed'
 
         return {
           id: `ORD-${item.id}`,
@@ -79,7 +80,7 @@ export default function Order() {
           pickup: item.pickup,
           dropoff: item.dropoff,
           serviceType: '一般',
-          
+
           status: statusKey,
           statusText: STATUS_CONFIG[statusKey].text,
           statusColor: STATUS_CONFIG[statusKey].color,
@@ -106,18 +107,18 @@ export default function Order() {
     // 取得當前操作的顯示文字
     const actionText = STATUS_CONFIG[newStatus]?.text || '新狀態'
     // 這裡稍微修改提示文字，讓確認框更自然
-    const confirmMessage = newStatus === 'completed' 
+    const confirmMessage = newStatus === 'completed'
       ? '確定已抵達目的地並完成訂單嗎？'
       : `確定更新狀態為「${actionText}」嗎？`
 
-    if(!window.confirm(confirmMessage)) return;
+    if (!window.confirm(confirmMessage)) return;
 
     try {
       await axios.patch(`http://127.0.0.1:8000/api/reservation/${bookingId}/`, {
         status: newStatus
       })
       alert("✅ 狀態更新成功")
-      fetchOrders() 
+      fetchOrders()
     } catch (err) {
       console.error("Update failed", err)
       alert("❌ 更新失敗，請稍後再試")
@@ -198,9 +199,8 @@ export default function Order() {
               <button
                 key={btn.id}
                 onClick={() => setFilterStatus(btn.id)}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  filterStatus === btn.id ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${filterStatus === btn.id ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
               >
                 {btn.label}
               </button>
@@ -212,7 +212,7 @@ export default function Order() {
         <div className="space-y-4">
           {filteredBookings.map(b => (
             <div key={b.id} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-              
+
               {/* Header */}
               <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-100">
                 <div className="flex flex-col">

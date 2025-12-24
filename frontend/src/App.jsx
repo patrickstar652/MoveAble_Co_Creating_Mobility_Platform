@@ -4,6 +4,8 @@ import Reservation from "./page/passenger/Reservation.jsx";
 import Form from "./page/passenger/Form.jsx";
 import DriverSelection from "./page/passenger/DriverSelection.jsx";
 import ReservationHistory from "./page/passenger/ReservationHistory.jsx";
+import BookingHome from "./page/passenger/BookingHome.jsx";
+import PlatformHome from "./page/PlatformHome.jsx";
 import Schedule from "./page/driver/Schedule.jsx";
 import SetStatus from "./page/driver/SetStatus.jsx";
 import Order from "./page/driver/Order.jsx";
@@ -23,6 +25,14 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
+        element: <PlatformHome />,
+      },
+      {
+        path: "booking",
+        element: <BookingHome />,
+      },
+      {
+        path: "form",
         element: <Form />,
       },
       // {
@@ -75,7 +85,7 @@ const router = createBrowserRouter([
       },
       {
         path: "leader/team",
-        element: <TeamStatus />,      
+        element: <TeamStatus />,
       },
       {
         path: "leader/team-schedule",

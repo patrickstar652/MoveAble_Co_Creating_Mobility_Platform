@@ -1,11 +1,14 @@
 import React from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './component/Navbar.jsx'
 
 export default function Layout() {
+  const location = useLocation();
+  const isPlatformHome = location.pathname === '/';
+
   return (
     <>
-      <Navbar />
+      {!isPlatformHome && <Navbar />}
       <Outlet />
     </>
   )

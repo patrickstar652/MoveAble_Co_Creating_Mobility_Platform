@@ -37,45 +37,45 @@ const getServiceTypeConfig = (serviceType) => {
 // 3. 🔥 修改狀態對應顏色 (改為實心深色背景，讓提示更顯眼)
 const getStatusStyle = (status) => {
   // 共通樣式：加入 shadow-sm 增加立體感
-  const baseStyle = "shadow-sm text-white"; 
+  const baseStyle = "shadow-sm text-white";
 
   switch (status?.toLowerCase()) {
     case "completed":
     case "已完成":
       // 改為深綠色實心
       return `${baseStyle} bg-green-600`;
-      
+
     case "confirmed":
     case "預約成功":
     case "司機已接單":
       // 改為深藍色實心
       return `${baseStyle} bg-blue-600`;
-      
+
     case "heading":
     case "司機前往中":
       // 改為深靛色實心
       return `${baseStyle} bg-indigo-600`;
-      
+
     case "arrived":
     case "司機已抵達":
       // 改為深橘色實心
       return `${baseStyle} bg-orange-500`;
-      
+
     case "onboard":
     case "行程中":
       // 改為深紫色實心
       return `${baseStyle} bg-purple-600`;
-      
+
     case "pending":
     case "預約中":
       // 預約中維持黃色系，但稍微加深一點確保文字清晰，或用深黃色
       return `${baseStyle} bg-amber-500`;
-      
+
     case "cancelled":
     case "已取消":
       // 改為深紅色實心
       return `${baseStyle} bg-red-500`;
-      
+
     default:
       return "bg-slate-200 text-slate-600";
   }
@@ -85,7 +85,7 @@ const getStatusStyle = (status) => {
 const translateStatus = (status) => {
   const map = {
     pending: "預約中",
-    confirmed: "預約成功", 
+    confirmed: "預約成功",
     heading: "司機前往中",
     arrived: "司機已抵達",
     onboard: "行程中",
@@ -125,9 +125,9 @@ export default function ReservationHistory() {
     const fetchReservations = async () => {
       try {
         setLoading(true);
-        // 假設使用者 ID 為 1
+        // 🔥 乘客 ID = 3
         const response = await axios.get(
-          "http://127.0.0.1:8000/api/reservation/?user_id=1"
+          "http://127.0.0.1:8000/api/reservation/?user_id=3"
         );
 
         const formattedData = response.data.map((item) => {
@@ -170,7 +170,7 @@ export default function ReservationHistory() {
               : "待指派",
             vehicle: "一般車輛",
             rating: null,
-            rawStatus: item.status, 
+            rawStatus: item.status,
             status: translateStatus(item.status),
             statusColor: getStatusStyle(item.status),
           };
@@ -250,11 +250,11 @@ export default function ReservationHistory() {
         prev.map((b) =>
           b.originalId === cancelModal.reservationId
             ? {
-                ...b,
-                rawStatus: "cancelled",
-                status: "已取消",
-                statusColor: getStatusStyle("cancelled"),
-              }
+              ...b,
+              rawStatus: "cancelled",
+              status: "已取消",
+              statusColor: getStatusStyle("cancelled"),
+            }
             : b
         )
       );
@@ -274,11 +274,11 @@ export default function ReservationHistory() {
   }
 
   return (
-    <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
-      <main className="mx-auto max-w-5xl px-6 py-10">
+    <div className="w-full">
+      <div className="mx-auto w-full px-0 py-2">
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            我的叫車紀錄
+            我的行程紀錄
           </h1>
           <p className="mt-2 text-slate-600">檢視和管理您所有的用車行程。</p>
         </div>
@@ -314,11 +314,10 @@ export default function ReservationHistory() {
               <button
                 key={tab.id}
                 onClick={() => setFilterStatus(tab.id)}
-                className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors border ${
-                  filterStatus === tab.id
-                    ? "border-blue-600 bg-blue-600 text-white shadow-sm"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                }`}
+                className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors border ${filterStatus === tab.id
+                  ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
               >
                 {tab.label}
               </button>
@@ -419,9 +418,8 @@ export default function ReservationHistory() {
                       服務類型
                     </div>
                     <span
-                      className={`inline-flex items-center rounded-md px-2 py-1 font-medium text-xs ${
-                        getServiceTypeConfig(b.serviceType).badge
-                      }`}
+                      className={`inline-flex items-center rounded-md px-2 py-1 font-medium text-xs ${getServiceTypeConfig(b.serviceType).badge
+                        }`}
                     >
                       {getServiceTypeConfig(b.serviceType).name}
                     </span>
@@ -499,11 +497,10 @@ export default function ReservationHistory() {
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                      currentPage === page
-                        ? "bg-blue-600 text-white"
-                        : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
+                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${currentPage === page
+                      ? "bg-blue-600 text-white"
+                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
                   >
                     {page}
                   </button>
@@ -576,11 +573,7 @@ export default function ReservationHistory() {
             </div>
           </div>
         )}
-      </main>
-
-      <footer className="mt-12 border-t py-6 text-center text-sm text-slate-500">
-        © {new Date().getFullYear()} CarGo. All rights reserved.
-      </footer>
+      </div>
     </div>
   );
 }

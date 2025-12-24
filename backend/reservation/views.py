@@ -7,7 +7,7 @@ from datetime import timedelta
 from rest_framework.exceptions import ValidationError
 
 # 匯入 Models (請確保 models.py 有這些模型)
-from .models import DriverProfile, Reservation, Users, DriverNotifications
+from .models import DriverProfile, Reservation, Users, DriverNotifications, DriverStatus, MemberProfile
 
 # 匯入 Serializers (請確保 serializers.py 有對應設定)
 from .serializers import ReservationSerializer, DriverStatusSerializer, NotificationSerializer
@@ -67,6 +67,16 @@ class ReservationListCreateView(generics.ListCreateAPIView):
                 print("查無此電話會員，存為路人訂單")
                 target_user = None
 
+        # 🔥 新增：如果沒指定司機，自動從會員資料取得負責司機
+        if not driver and target_user:
+            try:
+                member = MemberProfile.objects.get(user=target_user)
+                if member.assigned_driver:
+                    driver = member.assigned_driver
+                    print(f"🚗 自動指派給會員的負責司機：Driver ID {driver.id}")
+            except MemberProfile.DoesNotExist:
+                print("⚠️ 此用戶沒有 member_profile，無法自動指派司機")
+
         # 4. 決定訂單狀態
         final_status = 'pending' 
 
@@ -88,26 +98,40 @@ class ReservationListCreateView(generics.ListCreateAPIView):
             else:
                 final_status = 'pending'
         
-        # 5. 存檔
+        # 5. 存檔 (🔥 包含自動指派的 driver)
         reservation = serializer.save(
             user=target_user, 
+            driver_profile=driver,  # 🔥 包含自動從 member_profile 取得的司機
             status=final_status
         )
 
         # 6. 發送通知
-        if final_status == 'confirmed' and reservation.driver_profile:
+        # 6. 發送通知
+        # 🔥🔥🔥 修正：確保 driver_profile 存在才發送
+        # 🔥🔥🔥 修正：同時填入 driver (Profile) 和 user (Account) 欄位
+        if reservation.driver_profile:
             try:
                 driver_obj = reservation.driver_profile
+                
+                # 判斷是「新預約」還是「需確認」
+                title_text = "您有一筆新的預約訂單"
+                if final_status == 'pending':
+                    title_text = "您有一筆新的預約請求 (待確認)"
+
                 DriverNotifications.objects.create(
-                    driver=driver_obj,
-                    title="您有一筆新的預約訂單",
+                    driver=driver_obj,       # 對應 DriverProfile
+                    user=driver_obj.user,    # 🔥 關鍵修正：必須填入 User (因為 model 沒設 nullable)
+                    title=title_text,
                     message=f"乘客將於 {reservation.datetime.strftime('%H:%M')} 在 {reservation.pickup_location} 上車，請前往確認。",
                     reservation=reservation,
                     is_read=False
                 )
-                print(f"🔔 [系統通知] 已發送新訂單通知給司機 (Driver ID: {driver_obj.id})")
+                print(f"🔔 [系統通知] 已發送新訂單通知給司機 (Driver ID: {driver_obj.id}, User ID: {driver_obj.user.id})")
             except Exception as e:
-                print(f"❌ 發送通知失敗: {e}")
+                # 印出詳細錯誤以便 Debug
+                print(f"❌ 發送通知失敗: {str(e)}")
+                import traceback
+                traceback.print_exc()
 
 # ==========================================
 # 2. 單筆預約操作 (修改/取消/刪除)
@@ -188,7 +212,7 @@ class TeamDispatchView(APIView):
 
             orders_data = []
             for res in pending_orders:
-                p_name = res.user.name if res.user else (res.guest_name or "未知")
+                p_name = res.user.name if res.user else "未知乘客"
                 current_owner_id = res.driver_profile.id
                 is_assigned_to_leader = (current_owner_id == leader.id)
 
@@ -206,11 +230,18 @@ class TeamDispatchView(APIView):
 
             members_data = []
             for member in team_members:
-                status_emoji = "🟢" if member.status == 'available' else "🟠" if member.status == 'busy' else "⚪"
+                # 🔥 從 driver_status 表取得狀態 (不是 driver_profile)
+                try:
+                    driver_status_obj = DriverStatus.objects.get(driver_profile_id=member.id)
+                    member_status = driver_status_obj.status or 'offline'
+                except DriverStatus.DoesNotExist:
+                    member_status = 'offline'  # 如果沒有狀態記錄，預設離線
+                
+                status_emoji = "🟢" if member_status == 'available' else "🟠" if member_status == 'busy' else "⚪"
                 members_data.append({
                     'id': member.id,
                     'name': f"{status_emoji} 司機 #{member.id} { '(組長)' if member.is_team_leader else ''}",
-                    'status': member.status
+                    'status': member_status
                 })
 
             return Response({
@@ -241,6 +272,7 @@ class TeamDispatchView(APIView):
             
             DriverNotifications.objects.create(
                 driver=target_driver,
+                user=target_driver.user,  # 🔥 關鍵：必須填入 User
                 title="您有一筆新的預約訂單 (組長指派)",
                 message=f"請確認行程：{reservation.datetime}",
                 reservation=reservation,
@@ -259,8 +291,25 @@ class TeamDispatchView(APIView):
 # 5. 司機狀態更新
 # ==========================================
 class DriverStatusUpdateView(generics.RetrieveUpdateAPIView):
-    queryset = DriverProfile.objects.all()
+    queryset = DriverStatus.objects.all()
     serializer_class = DriverStatusSerializer
+    lookup_field = 'driver_profile_id'  # 讓 URL 的 ID 對應到 driver_profile_id
+
+    def get_object(self):
+        import uuid  # 🔥 Import uuid
+        # 取得 URL 中的 ID (或是從 query 參數)
+        driver_id = self.kwargs.get(self.lookup_field)
+        
+        # 嘗試從 DriverStatus 找這名司機的紀錄，沒有就建立一個
+        obj, created = DriverStatus.objects.get_or_create(
+            driver_profile_id=driver_id,
+            defaults={
+                'id': uuid.uuid4,  # 🔥 自動產生 UUID
+                'is_available': True, 
+                'status': 'available'
+            }
+        )
+        return obj
 
 # ==========================================
 # 6. 通知列表
