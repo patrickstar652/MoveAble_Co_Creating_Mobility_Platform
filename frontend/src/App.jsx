@@ -14,9 +14,11 @@ import OrderStatus from "./page/Manager/OrderStatus.jsx";
 import DriverSchedule from "./page/Manager/DriverSchedule.jsx";
 import TeamArrangement from "./page/Manager/TeamArrangement.jsx";
 import ServiceArea from "./page/Manager/ServiceArea.jsx";
+import AdminOrderAssignment from "./page/Manager/AdminOrderAssignment.jsx";
 import OrderDistribute from "./page/leader/OrderDistribute.jsx";
 import TeamStatus from "./page/leader/TeamStatus.jsx";
 import TeamSchedule from "./page/leader/TeamSchedule.jsx";
+
 
 const router = createBrowserRouter([
   {
@@ -78,6 +80,10 @@ const router = createBrowserRouter([
       {
         path: "manager/service-area",
         element: <ServiceArea />,
+      },
+      {
+        path: "manager/assignment",
+        element: <AdminOrderAssignment />,
       },
       {
         path: "leader/dispatch",
