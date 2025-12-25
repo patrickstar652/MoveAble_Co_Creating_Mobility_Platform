@@ -60,7 +60,6 @@ const Navbar = ({ activeNav, setActiveNav }) => {
     2: [
       { label: '首頁', path: '/' },
       { label: '行程表', path: '/driver/schedule' },
-      { label: '我的狀態', path: '/driver/status' },
       { label: '訂單', path: '/driver/orders' },
     ],
     3: [
@@ -70,7 +69,6 @@ const Navbar = ({ activeNav, setActiveNav }) => {
     ],
     4: [
       { label: '行程表', path: '/driver/schedule' },
-      { label: '我的狀態', path: '/driver/status' },
       { label: '訂單', path: '/driver/orders' },
       { label: '訂單分配', path: '/leader/dispatch' },
       { label: '小組行程', path: '/leader/team-schedule' },

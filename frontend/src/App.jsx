@@ -7,7 +7,6 @@ import ReservationHistory from "./page/passenger/ReservationHistory.jsx";
 import BookingHome from "./page/passenger/BookingHome.jsx";
 import PlatformHome from "./page/PlatformHome.jsx";
 import Schedule from "./page/driver/Schedule.jsx";
-import SetStatus from "./page/driver/SetStatus.jsx";
 import Order from "./page/driver/Order.jsx";
 // Manager Pages
 import DispatchCenter from "./page/Manager/DispatchCenter.jsx";
@@ -47,10 +46,6 @@ const router = createBrowserRouter([
       {
         path: "driver/schedule",
         element: <Schedule />,
-      },
-      {
-        path: "driver/status",
-        element: <SetStatus />,
       },
       {
         path: "driver/orders",

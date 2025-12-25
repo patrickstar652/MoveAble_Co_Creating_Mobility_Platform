@@ -48,6 +48,9 @@ export default function Schedule() {
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("calendar"); // "calendar" or "timeline"
 
+  // 🔥 上線/離線狀態
+  const [isOnline, setIsOnline] = useState(true);
+
   const [showAddSchedule, setShowAddSchedule] = useState(false);
   const [editingBooking, setEditingBooking] = useState(null);
   const { isMobile, daysToShow } = useResponsiveView();
@@ -235,15 +238,45 @@ export default function Schedule() {
 
   const weekDayHeaders = ["日", "一", "二", "三", "四", "五", "六"];
 
+  // 🔥 上線/離線切換
+  const handleToggleOnline = () => {
+    setIsOnline(!isOnline);
+    // TODO: 未來串接後端 API 更新司機狀態
+  };
+
   return (
     <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
       <main className="mx-auto max-w-7xl px-6 py-10">
+        {/* 🔥 新增：上線/離線狀態區 */}
+        <div className={`mb-6 rounded-2xl p-4 flex items-center justify-between ${isOnline ? 'bg-emerald-50 border border-emerald-200' : 'bg-slate-100 border border-slate-200'}`}>
+          <div className="flex items-center gap-3">
+            <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+            <div>
+              <span className={`font-bold ${isOnline ? 'text-emerald-700' : 'text-slate-600'}`}>
+                {isOnline ? '上線中' : '離線中'}
+              </span>
+              <span className="text-sm text-slate-500 ml-2">
+                {isOnline ? '可接收新訂單' : '暫停接單'}
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={handleToggleOnline}
+            className={`px-4 py-2 rounded-xl font-bold text-sm transition-all ${isOnline
+                ? 'bg-slate-600 text-white hover:bg-slate-700'
+                : 'bg-emerald-600 text-white hover:bg-emerald-700'
+              }`}
+          >
+            {isOnline ? '切換離線' : '切換上線'}
+          </button>
+        </div>
+
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">
               時程管理
             </h1>
-            <p className="mt-2 text-slate-600">查看您的排班行程 (Driver ID: 4)</p>
+            <p className="mt-2 text-slate-600">查看您的排班行程</p>
           </div>
 
           <div className="flex gap-2 bg-slate-100 p-1 rounded-lg">
