@@ -34,63 +34,59 @@ const getServiceTypeConfig = (serviceType) => {
   return CARS.find((car) => car.id === type) || CARS[0];
 };
 
-// 3. 🔥 修改狀態對應顏色 (改為實心深色背景，讓提示更顯眼)
+// 3. 🔥 狀態對應顏色 (區分訂單狀態與行程狀態)
 const getStatusStyle = (status) => {
-  // 共通樣式：加入 shadow-sm 增加立體感
   const baseStyle = "shadow-sm text-white";
 
   switch (status?.toLowerCase()) {
-    case "completed":
-    case "已完成":
-      // 改為深綠色實心
-      return `${baseStyle} bg-green-600`;
+    // === 訂單狀態 ===
+    case "pending":
+    case "預約中":
+      return `${baseStyle} bg-amber-500`;
 
     case "confirmed":
     case "預約成功":
-    case "司機已接單":
-      // 改為深藍色實心
       return `${baseStyle} bg-blue-600`;
-
-    case "heading":
-    case "司機前往中":
-      // 改為深靛色實心
-      return `${baseStyle} bg-indigo-600`;
-
-    case "arrived":
-    case "司機已抵達":
-      // 改為深橘色實心
-      return `${baseStyle} bg-orange-500`;
-
-    case "onboard":
-    case "行程中":
-      // 改為深紫色實心
-      return `${baseStyle} bg-purple-600`;
-
-    case "pending":
-    case "預約中":
-      // 預約中維持黃色系，但稍微加深一點確保文字清晰，或用深黃色
-      return `${baseStyle} bg-amber-500`;
 
     case "cancelled":
     case "已取消":
-      // 改為深紅色實心
       return `${baseStyle} bg-red-500`;
+
+    // === 行程狀態 ===
+    case "heading":
+    case "司機前往中":
+      return `${baseStyle} bg-indigo-600`;
+
+    case "arrived":
+    case "已抵達上車點":
+      return `${baseStyle} bg-orange-500`;
+
+    // onboard 在乘客 UI 合併顯示為「行程進行中」
+    case "onboard":
+    case "行程進行中":
+      return `${baseStyle} bg-indigo-500`;
+
+    case "completed":
+    case "已抵去程達目的地":
+      return `${baseStyle} bg-emerald-600`;
 
     default:
       return "bg-slate-200 text-slate-600";
   }
 };
 
-// 4. 翻譯狀態
+// 4. 翻譯狀態 (乘客 UI 簡化版)
 const translateStatus = (status) => {
   const map = {
+    // 訂單狀態
     pending: "預約中",
     confirmed: "預約成功",
-    heading: "司機前往中",
-    arrived: "司機已抵達",
-    onboard: "行程中",
-    completed: "已完成",
     cancelled: "已取消",
+    // 行程狀態
+    heading: "司機前往中",
+    arrived: "已抵達上車點",
+    onboard: "行程進行中", // 合併顯示，不特別強調「載客中」
+    completed: "已抵去程達目的地",
   };
   return map[status] || status || "未知";
 };
@@ -99,7 +95,8 @@ const translateStatus = (status) => {
 const FILTER_TABS = [
   { id: "all", label: "全部" },
   { id: "pending", label: "預約中" },
-  { id: "active", label: "進行中" },
+  { id: "active", label: "行程中" },
+  { id: "completed", label: "已完成" },
   { id: "cancelled", label: "已取消" },
 ];
 
@@ -221,9 +218,11 @@ export default function ReservationHistory() {
       if (filterStatus === "pending") {
         matchesFilter = b.rawStatus === "pending";
       } else if (filterStatus === "active") {
+        // 行程中：已接單但還沒抵達目的地
         matchesFilter = ["confirmed", "heading", "arrived", "onboard"].includes(b.rawStatus);
       } else if (filterStatus === "completed") {
-        matchesFilter = b.rawStatus === "completed" || b.rawStatus === "已完成";
+        // 已完成：已抵達目的地
+        matchesFilter = b.rawStatus === "completed" || b.rawStatus === "已抵達目的地";
       } else if (filterStatus === "cancelled") {
         matchesFilter = b.rawStatus === "cancelled" || b.rawStatus === "已取消";
       }
@@ -417,9 +416,9 @@ export default function ReservationHistory() {
                     <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
                       <div className="flex items-center gap-3">
                         <div className={`flex size-10 items-center justify-center rounded-lg ${getServiceTypeConfig(b.serviceType).badge} bg-opacity-10`}>
-                           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                           </svg>
+                          </svg>
                         </div>
                         <div>
                           <div className="text-xs font-medium text-slate-500">服務類型</div>
@@ -428,9 +427,9 @@ export default function ReservationHistory() {
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="flex size-10 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                           </svg>
+                          </svg>
                         </div>
                         <div>
                           <div className="text-xs font-medium text-slate-500">司機</div>
@@ -441,78 +440,88 @@ export default function ReservationHistory() {
                   </div>
 
                   {/* 右側：狀態與操作 (動態) */}
-                  <div className={`p-6 md:w-1/3 flex flex-col justify-between ${
-                    b.rawStatus === 'heading' || b.rawStatus === 'arrived' ? 'bg-indigo-50/50' : 'bg-slate-50/50'
-                  }`}>
+                  <div className={`p-6 md:w-1/3 flex flex-col justify-between ${b.rawStatus === 'heading' || b.rawStatus === 'arrived' ? 'bg-indigo-50/50' : 'bg-slate-50/50'
+                    }`}>
                     <div>
-                        <div className="mb-4 text-center md:text-right">
-                           <span className={`inline-flex items-center rounded-full px-4 py-1.5 text-sm font-bold tracking-wide shadow-sm ${b.statusColor}`}>
-                            {b.status}
-                           </span>
-                        </div>
+                      <div className="mb-4 text-center md:text-right">
+                        <span className={`inline-flex items-center rounded-full px-4 py-1.5 text-sm font-bold tracking-wide shadow-sm ${b.statusColor}`}>
+                          {b.status}
+                        </span>
+                      </div>
 
-                        {/* Status Message / ETA */}
-                        {(b.rawStatus === 'heading') && (
-                          <div className="text-center md:text-right mb-6">
-                            <div className="text-3xl font-bold text-indigo-600 font-mono tracking-tight">
-                              ~{generateMockETA()}
-                              <span className="text-base font-medium text-indigo-400 ml-1">min</span>
-                            </div>
-                            <div className="text-xs font-medium text-indigo-400">預計抵達時間</div>
+                      {/* Status Message / ETA */}
+                      {(b.rawStatus === 'heading') && (
+                        <div className="text-center md:text-right mb-6">
+                          <div className="text-3xl font-bold text-indigo-600 font-mono tracking-tight">
+                            ~{generateMockETA()}
+                            <span className="text-base font-medium text-indigo-400 ml-1">min</span>
                           </div>
-                        )}
-                        {(b.rawStatus === 'arrived') && (
-                          <div className="text-center md:text-right mb-6">
-                            <div className="text-lg font-bold text-orange-500">
-                              司機已抵達
-                            </div>
-                            <div className="text-xs text-orange-400">請前往上車地點</div>
+                          <div className="text-xs font-medium text-indigo-400">預計抵達時間</div>
+                        </div>
+                      )}
+                      {(b.rawStatus === 'arrived') && (
+                        <div className="text-center md:text-right mb-6">
+                          <div className="text-lg font-bold text-orange-500">
+                            司機已抵達
                           </div>
-                        )}
+                          <div className="text-xs text-orange-400">請前往上車地點</div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Actions */}
                     <div className="space-y-2 mt-auto">
-                        {(b.rawStatus === "heading" || b.rawStatus === "arrived") && (
-                            <button
-                                onClick={() => openTrackingModal(b)}
-                                className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2"
-                            >
-                                <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                </svg>
-                                追蹤司機
-                            </button>
-                        )}
-
-                        {(b.rawStatus === "pending" || b.rawStatus === "confirmed") && (
-                            <button
-                                onClick={() => openCancelModal(b.originalId, b.id)}
-                                className="w-full rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 hover:border-red-300 transition-all active:scale-[0.98]"
-                            >
-                                取消預約
-                            </button>
-                        )}
-
+                      {(b.rawStatus === "heading" || b.rawStatus === "arrived") && (
                         <button
-                            onClick={() => {
-                                const newBooking = {
-                                    date: b.date,
-                                    time: b.time,
-                                    pickup: b.dropoff,
-                                    dropoff: b.pickup,
-                                };
-                                navigate("/form", { state: newBooking });
-                            }}
-                            className={`w-full rounded-xl border px-4 py-2.5 text-sm font-bold transition-all active:scale-[0.98] ${
-                                b.rawStatus === "pending" || b.rawStatus === "confirmed" || b.rawStatus === "heading" || b.rawStatus === "arrived"
-                                ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900" 
-                                : "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
-                            }`}
+                          onClick={() => openTrackingModal(b)}
+                          className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2"
                         >
-                            返程呼叫
+                          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                          </svg>
+                          追蹤司機
                         </button>
+                      )}
+
+                      {(b.rawStatus === "pending" || b.rawStatus === "confirmed") && (
+                        <button
+                          onClick={() => openCancelModal(b.originalId, b.id)}
+                          className="w-full rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 hover:border-red-300 transition-all active:scale-[0.98]"
+                        >
+                          取消預約
+                        </button>
+                      )}
+
+                      {/* 返程呼叫按鈕：只有已完成的行程才能呼叫返程 */}
+                      {(b.rawStatus === "completed" || b.rawStatus === "已完成") ? (
+                        <button
+                          onClick={() => {
+                            const newBooking = {
+                              date: b.date,
+                              time: b.time,
+                              pickup: b.dropoff,
+                              dropoff: b.pickup,
+                            };
+                            navigate("/form", { state: newBooking });
+                          }}
+                          className="w-full rounded-xl border border-purple-300 bg-gradient-to-r from-purple-500 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:from-purple-600 hover:to-indigo-700 transition-all active:scale-[0.98]"
+                        >
+                          🚗 返程呼叫
+                        </button>
+                      ) : (b.rawStatus !== "cancelled" && b.rawStatus !== "已取消") && (
+                        <div className="relative group">
+                          <button
+                            disabled
+                            className="w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-400 cursor-not-allowed"
+                          >
+                            返程呼叫
+                          </button>
+                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-slate-800 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                            ⏳ 需等待去程結束後才能呼叫返程
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
