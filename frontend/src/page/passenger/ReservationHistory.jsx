@@ -121,6 +121,25 @@ export default function ReservationHistory() {
   });
   const [canceling, setCanceling] = useState(false);
 
+  // 司機追蹤 Modal
+  const [trackingModal, setTrackingModal] = useState({
+    isOpen: false,
+    reservation: null,
+  });
+
+  // 產生假的預計抵達時間（5~15分鐘後）
+  const generateMockETA = () => {
+    return Math.floor(Math.random() * 11) + 5;
+  };
+
+  function openTrackingModal(reservation) {
+    setTrackingModal({ isOpen: true, reservation });
+  }
+
+  function closeTrackingModal() {
+    setTrackingModal({ isOpen: false, reservation: null });
+  }
+
   useEffect(() => {
     const fetchReservations = async () => {
       try {
@@ -354,128 +373,149 @@ export default function ReservationHistory() {
             paginatedBookings.map((b) => (
               <div
                 key={b.id}
-                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition"
+                className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:shadow-md"
               >
-                <div className="flex items-start justify-between gap-4 mb-4">
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-slate-600 mb-1">
-                      預約編號
+                <div className="flex flex-col md:flex-row">
+                  {/* 左側：詳細資訊 (靜態) */}
+                  <div className="p-6 md:w-2/3 md:border-r md:border-slate-100">
+                    {/* Header */}
+                    <div className="mb-4 flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">預約編號</div>
+                        <div className="font-mono text-lg font-bold text-slate-900">{b.id}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">預約時間</div>
+                        <div className="font-medium text-slate-900">
+                          {b.date} <span className="text-slate-300 mx-1">|</span> {b.time}
+                        </div>
+                      </div>
                     </div>
-                    <div className="font-mono text-lg font-bold text-slate-900">
-                      {b.id}
+
+                    {/* Route Visual */}
+                    <div className="relative mb-6 pl-2">
+                      <div className="absolute left-[7px] top-2 bottom-6 w-0.5 bg-slate-200" />
+                      <div className="space-y-6">
+                        <div className="relative flex items-start gap-4">
+                          <div className="relative z-10 mt-1 size-4 rounded-full border-2 border-white bg-emerald-500 shadow-sm ring-1 ring-emerald-100" />
+                          <div>
+                            <div className="text-xs font-semibold text-slate-400 mb-0.5">上車地點</div>
+                            <div className="font-medium text-slate-900">{b.pickup}</div>
+                          </div>
+                        </div>
+                        <div className="relative flex items-start gap-4">
+                          <div className="relative z-10 mt-1 size-4 rounded-full border-2 border-white bg-rose-500 shadow-sm ring-1 ring-rose-100" />
+                          <div>
+                            <div className="text-xs font-semibold text-slate-400 mb-0.5">下車地點</div>
+                            <div className="font-medium text-slate-900">{b.dropoff}</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Info Grid */}
+                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
+                      <div className="flex items-center gap-3">
+                        <div className={`flex size-10 items-center justify-center rounded-lg ${getServiceTypeConfig(b.serviceType).badge} bg-opacity-10`}>
+                           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                           </svg>
+                        </div>
+                        <div>
+                          <div className="text-xs font-medium text-slate-500">服務類型</div>
+                          <div className="font-semibold text-slate-900">{getServiceTypeConfig(b.serviceType).name}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="flex size-10 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                           </svg>
+                        </div>
+                        <div>
+                          <div className="text-xs font-medium text-slate-500">司機</div>
+                          <div className="font-semibold text-slate-900">{b.driver}</div>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  {/* 🔥 這裡調整了 padding (px-4 py-1.5) 讓按鈕看起來更飽滿 */}
-                  <span
-                    className={`inline-flex items-center rounded-full px-4 py-1.5 text-xs font-bold tracking-wide ${b.statusColor}`}
-                  >
-                    {b.status}
-                  </span>
-                </div>
 
-                {/* 地點 */}
-                <div className="mb-4 space-y-3 pb-4 border-b">
-                  <div className="grid grid-cols-2 gap-4">
+                  {/* 右側：狀態與操作 (動態) */}
+                  <div className={`p-6 md:w-1/3 flex flex-col justify-between ${
+                    b.rawStatus === 'heading' || b.rawStatus === 'arrived' ? 'bg-indigo-50/50' : 'bg-slate-50/50'
+                  }`}>
                     <div>
-                      <div className="text-xs font-semibold text-slate-600 mb-1">
-                        上車地點
-                      </div>
-                      <div className="text-sm font-medium text-slate-900">
-                        {b.pickup}
-                      </div>
+                        <div className="mb-4 text-center md:text-right">
+                           <span className={`inline-flex items-center rounded-full px-4 py-1.5 text-sm font-bold tracking-wide shadow-sm ${b.statusColor}`}>
+                            {b.status}
+                           </span>
+                        </div>
+
+                        {/* Status Message / ETA */}
+                        {(b.rawStatus === 'heading') && (
+                          <div className="text-center md:text-right mb-6">
+                            <div className="text-3xl font-bold text-indigo-600 font-mono tracking-tight">
+                              ~{generateMockETA()}
+                              <span className="text-base font-medium text-indigo-400 ml-1">min</span>
+                            </div>
+                            <div className="text-xs font-medium text-indigo-400">預計抵達時間</div>
+                          </div>
+                        )}
+                        {(b.rawStatus === 'arrived') && (
+                          <div className="text-center md:text-right mb-6">
+                            <div className="text-lg font-bold text-orange-500">
+                              司機已抵達
+                            </div>
+                            <div className="text-xs text-orange-400">請前往上車地點</div>
+                          </div>
+                        )}
                     </div>
-                    <div>
-                      <div className="text-xs font-semibold text-slate-600 mb-1">
-                        下車地點
-                      </div>
-                      <div className="text-sm font-medium text-slate-900">
-                        {b.dropoff}
-                      </div>
+
+                    {/* Actions */}
+                    <div className="space-y-2 mt-auto">
+                        {(b.rawStatus === "heading" || b.rawStatus === "arrived") && (
+                            <button
+                                onClick={() => openTrackingModal(b)}
+                                className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                            >
+                                <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                                追蹤司機
+                            </button>
+                        )}
+
+                        {(b.rawStatus === "pending" || b.rawStatus === "confirmed") && (
+                            <button
+                                onClick={() => openCancelModal(b.originalId, b.id)}
+                                className="w-full rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 hover:border-red-300 transition-all active:scale-[0.98]"
+                            >
+                                取消預約
+                            </button>
+                        )}
+
+                        <button
+                            onClick={() => {
+                                const newBooking = {
+                                    date: b.date,
+                                    time: b.time,
+                                    pickup: b.dropoff,
+                                    dropoff: b.pickup,
+                                };
+                                navigate("/form", { state: newBooking });
+                            }}
+                            className={`w-full rounded-xl border px-4 py-2.5 text-sm font-bold transition-all active:scale-[0.98] ${
+                                b.rawStatus === "pending" || b.rawStatus === "confirmed" || b.rawStatus === "heading" || b.rawStatus === "arrived"
+                                ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900" 
+                                : "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                            }`}
+                        >
+                            返程呼叫
+                        </button>
                     </div>
                   </div>
                 </div>
-
-                {/* 詳細資訊 */}
-                <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                  <div>
-                    <div className="text-xs font-semibold text-slate-600 mb-1">
-                      預約日期
-                    </div>
-                    <div className="text-sm font-medium text-slate-900">
-                      {b.date}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-600 mb-1">
-                      預約時間
-                    </div>
-                    <div className="text-sm font-medium text-slate-900">
-                      {b.time}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-600 mb-1">
-                      服務類型
-                    </div>
-                    <span
-                      className={`inline-flex items-center rounded-md px-2 py-1 font-medium text-xs ${getServiceTypeConfig(b.serviceType).badge
-                        }`}
-                    >
-                      {getServiceTypeConfig(b.serviceType).name}
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-600 mb-1">
-                      司機
-                    </div>
-                    <div className="text-sm font-medium text-slate-900">
-                      {b.driver}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 按鈕區 */}
-                {(b.rawStatus === "pending" || b.rawStatus === "confirmed") && (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => openCancelModal(b.originalId, b.id)}
-                      className="flex-1 rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 transition"
-                    >
-                      取消預約
-                    </button>
-                    <button
-                      onClick={() => {
-                        const newBooking = {
-                          date: b.date,
-                          time: b.time,
-                          pickup: b.dropoff,
-                          dropoff: b.pickup,
-                        };
-                        navigate("/form", { state: newBooking });
-                      }}
-                      className="flex-1 rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
-                    >
-                      返程呼叫
-                    </button>
-                  </div>
-                )}
-
-                {!(b.rawStatus === "pending" || b.rawStatus === "confirmed") && (
-                  <button
-                    onClick={() => {
-                      const newBooking = {
-                        date: b.date,
-                        time: b.time,
-                        pickup: b.dropoff,
-                        dropoff: b.pickup,
-                      };
-                      navigate("/form", { state: newBooking });
-                    }}
-                    className="w-full rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
-                  >
-                    返程呼叫
-                  </button>
-                )}
               </div>
             ))
           )}
@@ -570,6 +610,92 @@ export default function ReservationHistory() {
                   {canceling ? "處理中..." : "確認取消"}
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* 司機追蹤 Modal */}
+        {trackingModal.isOpen && trackingModal.reservation && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur">
+            <div className="mx-4 rounded-2xl bg-white p-6 shadow-xl max-w-md w-full animate-in fade-in zoom-in-95">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xl font-bold text-slate-900">查看狀態</h3>
+                <button
+                  onClick={closeTrackingModal}
+                  className="rounded-full p-1 hover:bg-slate-100 transition"
+                >
+                  <svg className="size-6 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              {/* 司機狀態 */}
+              <div className="text-center mb-6">
+                {trackingModal.reservation.rawStatus === "heading" ? (
+                  <>
+                    <div className="mx-auto mb-4 flex size-20 items-center justify-center rounded-full bg-indigo-100 animate-pulse">
+                      <svg className="size-10 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                        <path d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h6a2 2 0 012 2v10M8 7H6a2 2 0 00-2 2v6a2 2 0 002 2h2" />
+                        <circle cx="7" cy="17" r="2" />
+                        <circle cx="17" cy="17" r="2" />
+                      </svg>
+                    </div>
+                    <div className="text-2xl font-bold text-indigo-600 mb-2">司機前往中</div>
+                    <div className="text-slate-500">司機正在前往您的上車地點</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="mx-auto mb-4 flex size-20 items-center justify-center rounded-full bg-orange-100">
+                      <svg className="size-10 text-orange-500" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                      </svg>
+                    </div>
+                    <div className="text-2xl font-bold text-orange-500 mb-2">司機已抵達</div>
+                    <div className="text-slate-500">司機已在您的上車地點等候</div>
+                  </>
+                )}
+              </div>
+
+              {/* 預計抵達時間 (假資料) */}
+              {trackingModal.reservation.rawStatus === "heading" && (
+                <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50 mb-6">
+                  <div className="text-xs font-semibold text-indigo-600 mb-1">⏱️ 預計抵達時間</div>
+                  <div className="text-3xl font-bold text-indigo-700">
+                    約 {generateMockETA()} 分鐘
+                  </div>
+                  <div className="text-xs text-indigo-500 mt-1">依路況可能有所變動</div>
+                </div>
+              )}
+
+              {/* 司機資訊 */}
+              <div className="p-4 rounded-xl bg-slate-50 mb-6">
+                <div className="text-xs font-semibold text-slate-500 mb-2">司機資訊</div>
+                <div className="flex items-center gap-3">
+                  <div className="flex size-12 items-center justify-center rounded-full bg-slate-200">
+                    <svg className="size-6 text-slate-500" viewBox="0 0 24 24" fill="currentColor">
+                      <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM3.751 20.105a8.25 8.25 0 0116.498 0 .75.75 0 01-.437.695A18.683 18.683 0 0112 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 01-.437-.695z" clipRule="evenodd" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div className="font-medium text-slate-900">{trackingModal.reservation.driver}</div>
+                    <div className="text-sm text-slate-500">車牌號碼：ABC-1234</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 上車地點 */}
+              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 mb-6">
+                <div className="text-xs font-semibold text-emerald-600 mb-1">📍 上車地點</div>
+                <div className="text-sm font-medium text-slate-900">{trackingModal.reservation.pickup}</div>
+              </div>
+
+              <button
+                onClick={closeTrackingModal}
+                className="w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition"
+              >
+                關閉
+              </button>
             </div>
           </div>
         )}
