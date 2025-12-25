@@ -19,13 +19,11 @@ const getIconForLabel = (label) => {
     case '行程表': return <Calendar size={18} />;
     case '我的狀態': return <Activity size={18} />;
     case '訂單': return <ClipboardList size={18} />;
-    case '司機管理': return <Users size={18} />;
-    case '排班表': return <Calendar size={18} />;
-    case '訂單管理': return <ClipboardList size={18} />;
+    case '全域調度中心': return <Activity size={18} />;
+    case '服務區域配置': return <MapPin size={18} />;
+    case '車隊管理': return <Users size={18} />;
     case '訂單分配': return <ClipboardList size={18} />;
     case '小組行程': return <Users size={18} />;
-    case '車隊編組': return <Users size={18} />;
-    case '服務區域': return <MapPin size={18} />;
     default: return <Home size={18} />;
   }
 };
@@ -66,11 +64,9 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       { label: '訂單', path: '/driver/orders' },
     ],
     3: [
-      { label: '司機管理', path: '/manager/drivers' },
-      { label: '排班表', path: '/manager/schedule' },
-      { label: '訂單管理', path: '/manager/orders' },
-      { label: '車隊編組', path: '/manager/team-arrangement' },
-      { label: '服務區域', path: '/manager/service-area' },
+      { label: '全域調度中心', path: '/manager/dispatch' },
+      { label: '服務區域配置', path: '/manager/service-area' },
+      { label: '車隊管理', path: '/manager/fleet' },
     ],
     4: [
       { label: '行程表', path: '/driver/schedule' },
@@ -182,7 +178,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
   const getHomePath = (role) => {
     switch (role) {
       case 2: return '/driver/schedule'; // Driver Home
-      case 3: return '/manager/drivers'; // Manager Home
+      case 3: return '/manager/dispatch'; // Manager Home (全域調度中心)
       case 4: return '/leader/dispatch'; // Leader Home
       default: return '/';               // Passenger Home
     }
@@ -310,7 +306,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       </header>
 
       {/* 🔥 Debug Role Switcher */}
-      <div className="fixed bottom-4 right-4 z-[9999] bg-black/80 text-white p-3 rounded-2xl shadow-2xl backdrop-blur-md border border-white/10 flex flex-col gap-2 hidden">
+      <div className="fixed bottom-4 right-4 z-[9999] bg-black/80 text-white p-3 rounded-2xl shadow-2xl backdrop-blur-md border border-white/10 flex flex-col gap-2 ">
         <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider text-center">Dev Mode: Role</div>
         <div className="flex gap-2 flex-wrap justify-center max-w-[200px]">
           <button

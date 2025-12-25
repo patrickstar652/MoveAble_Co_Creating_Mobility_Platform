@@ -9,16 +9,14 @@ import PlatformHome from "./page/PlatformHome.jsx";
 import Schedule from "./page/driver/Schedule.jsx";
 import SetStatus from "./page/driver/SetStatus.jsx";
 import Order from "./page/driver/Order.jsx";
-import DriverList from "./page/Manager/DriverList.jsx";
-import OrderStatus from "./page/Manager/OrderStatus.jsx";
-import DriverSchedule from "./page/Manager/DriverSchedule.jsx";
-import TeamArrangement from "./page/Manager/TeamArrangement.jsx";
+// Manager Pages
+import DispatchCenter from "./page/Manager/DispatchCenter.jsx";
 import ServiceArea from "./page/Manager/ServiceArea.jsx";
-import AdminOrderAssignment from "./page/Manager/AdminOrderAssignment.jsx";
+import FleetManagement from "./page/Manager/FleetManagement.jsx";
+// Leader Pages
 import OrderDistribute from "./page/leader/OrderDistribute.jsx";
 import TeamStatus from "./page/leader/TeamStatus.jsx";
 import TeamSchedule from "./page/leader/TeamSchedule.jsx";
-
 
 const router = createBrowserRouter([
   {
@@ -37,10 +35,6 @@ const router = createBrowserRouter([
         path: "form",
         element: <Form />,
       },
-      // {
-      //   path: "form",
-      //   element: <Form />,
-      // },
       {
         path: "drivers",
         element: <DriverSelection />,
@@ -49,6 +43,7 @@ const router = createBrowserRouter([
         path: "history",
         element: <ReservationHistory />,
       },
+      // Driver Routes
       {
         path: "driver/schedule",
         element: <Schedule />,
@@ -61,30 +56,20 @@ const router = createBrowserRouter([
         path: "driver/orders",
         element: <Order />,
       },
+      // Manager Routes (New Structure)
       {
-        path: "manager/drivers",
-        element: <DriverList />,
-      },
-      {
-        path: "manager/orders",
-        element: <OrderStatus />,
-      },
-      {
-        path: "manager/schedule",
-        element: <DriverSchedule />,
-      },
-      {
-        path: "manager/team-arrangement",
-        element: <TeamArrangement />,
+        path: "manager/dispatch",
+        element: <DispatchCenter />,
       },
       {
         path: "manager/service-area",
         element: <ServiceArea />,
       },
       {
-        path: "manager/assignment",
-        element: <AdminOrderAssignment />,
+        path: "manager/fleet",
+        element: <FleetManagement />,
       },
+      // Leader Routes
       {
         path: "leader/dispatch",
         element: <OrderDistribute />,
