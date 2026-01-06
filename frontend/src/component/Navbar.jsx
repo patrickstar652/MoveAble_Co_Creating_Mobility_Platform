@@ -38,7 +38,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
   const [roleId, setRoleId] = useState(() => {
     // 初始化時從 localStorage 讀取
     const saved = localStorage.getItem('currentRoleId');
-    return saved ? parseInt(saved) : 2;
+    return saved ? parseInt(saved) : 4;
   });
 
   // 🔥 當 roleId 改變時，同步到 localStorage

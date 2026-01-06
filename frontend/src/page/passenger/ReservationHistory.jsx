@@ -124,6 +124,10 @@ export default function ReservationHistory() {
     reservation: null,
   });
 
+  // 🔥 返程呼叫狀態追蹤 (純前端模擬)
+  const [returnTripStatus, setReturnTripStatus] = useState({});
+  // 格式: { [reservationId]: { called: true, eta: 10 } }
+
   // 產生假的預計抵達時間（5~15分鐘後）
   const generateMockETA = () => {
     return Math.floor(Math.random() * 11) + 5;
@@ -493,20 +497,56 @@ export default function ReservationHistory() {
 
                       {/* 返程呼叫按鈕：只有已完成的行程才能呼叫返程 */}
                       {(b.rawStatus === "completed" || b.rawStatus === "已完成") ? (
-                        <button
-                          onClick={() => {
-                            const newBooking = {
-                              date: b.date,
-                              time: b.time,
-                              pickup: b.dropoff,
-                              dropoff: b.pickup,
-                            };
-                            navigate("/form", { state: newBooking });
-                          }}
-                          className="w-full rounded-xl border border-purple-300 bg-gradient-to-r from-purple-500 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:from-purple-600 hover:to-indigo-700 transition-all active:scale-[0.98]"
-                        >
-                          🚗 返程呼叫
-                        </button>
+                        returnTripStatus[b.originalId]?.called ? (
+                          // 🔥 已呼叫返程：顯示司機前往中的狀態
+                          <div className="space-y-3">
+                            <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-200">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold bg-indigo-600 text-white">
+                                  司機前往中
+                                </span>
+                              </div>
+                              <div className="text-center">
+                                <div className="text-3xl font-bold text-indigo-600 font-mono tracking-tight">
+                                  ~{returnTripStatus[b.originalId]?.eta || 10}
+                                  <span className="text-base font-medium text-indigo-400 ml-1">min</span>
+                                </div>
+                                <div className="text-xs font-medium text-indigo-400">預計抵達時間</div>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => openTrackingModal({
+                                ...b,
+                                rawStatus: 'heading',
+                                status: '司機前往中',
+                                pickup: b.dropoff, // 返程的上車點是原來的下車點
+                                dropoff: b.pickup, // 返程的下車點是原來的上車點
+                              })}
+                              className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                            >
+                              <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                              </svg>
+                              追蹤司機
+                            </button>
+                          </div>
+                        ) : (
+                          // 尚未呼叫返程：顯示返程呼叫按鈕
+                          <button
+                            onClick={() => {
+                              // 🔥 純前端模擬：記錄返程呼叫狀態
+                              const eta = generateMockETA();
+                              setReturnTripStatus(prev => ({
+                                ...prev,
+                                [b.originalId]: { called: true, eta }
+                              }));
+                            }}
+                            className="w-full rounded-xl border border-purple-300 bg-gradient-to-r from-purple-500 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:from-purple-600 hover:to-indigo-700 transition-all active:scale-[0.98]"
+                          >
+                            🚗 返程呼叫
+                          </button>
+                        )
                       ) : (b.rawStatus !== "cancelled" && b.rawStatus !== "已取消") && (
                         <div className="relative group">
                           <button

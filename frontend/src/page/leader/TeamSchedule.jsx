@@ -116,10 +116,20 @@ export default function TeamSchedule() {
     return arr;
   }, [daysInMonth, firstDay]);
 
+  // 🔥 效能優化：預先建立日期 -> 行程的 Map，避免每個格子重複過濾
+  const bookingsByDate = useMemo(() => {
+    const map = {};
+    bookings.forEach(b => {
+      if (!map[b.date]) map[b.date] = [];
+      map[b.date].push(b);
+    });
+    return map;
+  }, [bookings]);
+
   const getBookings = (day) => {
     if (!day) return [];
     const s = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    return bookings.filter(b => b.date === s);
+    return bookingsByDate[s] || [];
   }
   const selectedList = selectedDate ? getBookings(selectedDate) : [];
 
@@ -148,7 +158,7 @@ export default function TeamSchedule() {
                 {driverList.length === 0 && <option value="">載入中...</option>}
                 {driverList.map(driver => (
                   <option key={driver.id} value={driver.id}>
-                    {driver.username || driver.first_name || driver.name || `司機 ${driver.id}`}
+                    {driver.username}
                   </option>
                 ))}
               </select>
@@ -181,25 +191,32 @@ export default function TeamSchedule() {
                 {["日", "一", "二", "三", "四", "五", "六"].map(d => <div key={d} className="py-2">{d}</div>)}
               </div>
 
-              <div className="grid grid-cols-7 gap-1">
-                {calendarDays.map((day, idx) => (
-                  <button key={idx} onClick={() => setSelectedDate(day)} disabled={!day}
-                    className={`rounded-md p-2 text-left text-xs min-h-24 flex flex-col ${selectedDate === day && day ? "ring-2 ring-blue-500 bg-blue-50" : "bg-white border border-slate-200"}`}>
-                    {day && (
-                      <>
-                        <span className="font-semibold mb-1">{day}</span>
-                        <div className="space-y-1 flex-1 overflow-y-auto">
-                          {getBookings(day).map(b => (
-                            <div key={b.id} className={`rounded px-2 py-1 truncate ${getServiceTypeConfig(b.serviceType).color}`}>
-                              {b.time} {b.passenger}
+              {loading ? (
+                <div className="py-20 text-center text-slate-500">行程載入中...</div>
+              ) : (
+                <div className="grid grid-cols-7 gap-1">
+                  {calendarDays.map((day, idx) => {
+                    const dayBookings = getBookings(day);
+                    return (
+                      <button key={idx} onClick={() => setSelectedDate(day)} disabled={!day}
+                        className={`rounded-md p-2 text-left text-xs min-h-24 flex flex-col ${selectedDate === day && day ? "ring-2 ring-blue-500 bg-blue-50" : "bg-white border border-slate-200"}`}>
+                        {day && (
+                          <>
+                            <span className="font-semibold mb-1">{day}</span>
+                            <div className="space-y-1 flex-1 overflow-y-auto">
+                              {dayBookings.map(b => (
+                                <div key={b.id} className={`rounded px-2 py-1 truncate ${getServiceTypeConfig(b.serviceType).color}`}>
+                                  {b.time} {b.passenger}
+                                </div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </button>
-                ))}
-              </div>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* 右側資訊 (保持原樣) */}
