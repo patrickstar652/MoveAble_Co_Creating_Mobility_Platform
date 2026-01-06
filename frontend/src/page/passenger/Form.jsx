@@ -63,11 +63,11 @@ export default function Form() {
         const currentUserId = localStorage.getItem('currentPassengerId') || 3;
 
         const apiPayload = {
-            // 🔥 使用動態乘客 ID
-            user: parseInt(currentUserId),
+            // 🔥 使用動態乘客 ID (後端 Reservation.user_id 是 BigIntegerField)
+            user_id: parseInt(currentUserId),
 
-            // 🔥 不指定 driver_profile，讓後端自動從 member_profile 查詢負責司機
-            // driver_profile: null, // 移除 - 後端會自動指派
+            // 🔥 不指定 owner_driver，讓後端自動從 member_profile 查詢負責司機
+            // owner_driver: null, // 移除 - 後端會自動指派
 
             pickup_location: pickup,
             dropoff_location: dropoff,
@@ -182,7 +182,7 @@ export default function Form() {
                         />
                     </div>
 
-                    <div>
+                    {/* <div>
                         <label className="block text-sm font-medium text-slate-700">服務類型</label>
                         <select
                             value={serviceType}
@@ -192,7 +192,7 @@ export default function Form() {
                             <option value="selfpay">自費</option>
                             <option value="longterm">長照</option>
                         </select>
-                    </div>
+                    </div> */}
 
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-2">特殊需求</label>

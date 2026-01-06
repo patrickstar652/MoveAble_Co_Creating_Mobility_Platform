@@ -1,5 +1,7 @@
 from rest_framework import serializers
-from .models import Reservation, DriverProfile, DriverNotifications, DriverStatus
+from .models import Reservation, DriverProfile, DriverNotifications, DriverStatus, Users
+
+
 class ReservationSerializer(serializers.ModelSerializer):
     """
     這個 Serializer 會自動 "翻譯" Reservation model
@@ -7,8 +9,8 @@ class ReservationSerializer(serializers.ModelSerializer):
     """
     
     # 1. [輸出] 顯示乘客姓名 (Read Only)
-    # 設定 source='user.name'，它會自動去關聯的 User 表抓 name 欄位
-    passenger_name = serializers.ReadOnlyField(source='user.name')
+    # 🔥 user_id 是 BigIntegerField，需要手動查詢 Users
+    passenger_name = serializers.SerializerMethodField()
 
     # 2. [輸入] 接收乘客電話 (Write Only)
     # 這欄位不在 Reservation 資料表裡，但前端會傳過來，我們要用它來找人
@@ -17,15 +19,46 @@ class ReservationSerializer(serializers.ModelSerializer):
         required=False, 
         allow_blank=True
     )
-    user_name = serializers.CharField(source='user.name', read_only=True)
+    
+    # 🔥 user_name 也需要使用 SerializerMethodField
+    user_name = serializers.SerializerMethodField()
+    
+    # 🔥 新增：回傳司機名稱
+    driver_name = serializers.SerializerMethodField()
+
+    def get_passenger_name(self, obj):
+        """根據 user_id 查詢使用者姓名"""
+        if obj.user_id:
+            try:
+                user = Users.objects.get(id=obj.user_id)
+                return user.name
+            except Users.DoesNotExist:
+                return None
+        return None
+
+    def get_user_name(self, obj):
+        """根據 user_id 查詢使用者姓名"""
+        return self.get_passenger_name(obj)
+
+    def get_driver_name(self, obj):
+        """根據 owner_driver 查詢司機名稱"""
+        if obj.owner_driver:
+            # 優先使用 DriverProfile.name，若無則使用關聯的 User.name
+            if obj.owner_driver.name:
+                return obj.owner_driver.name
+            elif obj.owner_driver.user:
+                return obj.owner_driver.user.name
+        return None
+
     class Meta:
         model = Reservation
         
-        # 記得把新加的兩個欄位也放進來
+        # 🔥 更新欄位名稱：user -> user_id, driver_profile -> owner_driver
         fields = [
             'id', 
-            'user', 
-            'driver_profile', 
+            'user_id',           # 🔥 改為 user_id (BigIntegerField)
+            'owner_driver',      # 🔥 改為 owner_driver
+            'executor_driver',   # 🔥 新增 executor_driver
             'pickup_location', 
             'dropoff_location', 
             'datetime', 
@@ -34,19 +67,29 @@ class ReservationSerializer(serializers.ModelSerializer):
             'notes',
             'actual_fare',
             'create_at',
-            'passenger_name',  # <--- 新增：回傳給前端顯示用
-            'passenger_phone',  # <--- 新增：接收前端傳來的電話
+            'passenger_name',    # 回傳給前端顯示用
+            'passenger_phone',   # 接收前端傳來的電話
             'is_driver_hidden',  # 給司機刪除行程用的欄位  
             'user_name',
+            'driver_name',       # 🔥 新增：司機名稱
+            'pickup_lat',
+            'pickup_lng',
+            'dropoff_lat',
+            'dropoff_lng',
+            'estimated_duration',
+            'actual_pickup_time',
+            'actual_completion_time',
         ]
         
         read_only_fields = ['id', 'create_at']
+
 
 class DriverStatusSerializer(serializers.ModelSerializer):
     class Meta:
         model = DriverStatus
         # 我們允許更新 status 和 is_available 等欄位
         fields = ['id', 'status', 'is_available', 'driver_profile']
+
 
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:

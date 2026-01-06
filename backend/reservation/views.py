@@ -20,8 +20,8 @@ class ReservationListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         # 1. 基本查詢：取得所有預約，並預先抓取關聯資料以優化效能
-        # select_related('user') 讓前端能拿到 user.name
-        queryset = Reservation.objects.all().select_related('user', 'driver_profile').order_by('-create_at')
+        # 注意：Reservation.user_id 是 BigIntegerField，不是 ForeignKey，無法 select_related
+        queryset = Reservation.objects.all().select_related('owner_driver', 'executor_driver').order_by('-create_at')
         
         # 2. 取得網址參數
         user_id = self.request.query_params.get('user_id')
@@ -38,9 +38,8 @@ class ReservationListCreateView(generics.ListCreateAPIView):
             # 1. 找出該組的所有司機 ID
             team_member_ids = DriverProfile.objects.filter(team_id=group_id).values_list('id', flat=True)
             
-            # 2. 過濾出這些司機負責的訂單
-            # 注意：如果您是要查「該組 使用者(Users)」的訂單，請將這裡改成 user__group_id=group_id
-            queryset = queryset.filter(driver_profile_id__in=team_member_ids)
+            # 2. 過濾出這些司機負責的訂單 (使用 owner_driver_id)
+            queryset = queryset.filter(owner_driver_id__in=team_member_ids)
 
         return queryset
 
@@ -48,7 +47,7 @@ class ReservationListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         # 1. 取得驗證後的資料
         request_data = serializer.validated_data
-        driver = request_data.get('driver_profile')
+        owner_driver = request_data.get('owner_driver')
         booking_time = request_data.get('datetime')
         
         # 2. 處理電話號碼
@@ -56,39 +55,49 @@ class ReservationListCreateView(generics.ListCreateAPIView):
         if 'passenger_phone' in serializer.validated_data:
             phone_input = serializer.validated_data.pop('passenger_phone')
         
-        target_user = request_data.get('user')
+        # 取得 user_id (現在是 BigIntegerField)
+        target_user_id = request_data.get('user_id')
+        target_user = None
+        
+        if target_user_id:
+            try:
+                target_user = Users.objects.get(id=target_user_id)
+            except Users.DoesNotExist:
+                target_user = None
         
         # 3. 肉搜邏輯
         if not target_user and phone_input:
             try:
                 target_user = Users.objects.get(phone_number=phone_input)
+                target_user_id = target_user.id
                 print(f"🎉 找到對應 APP 用戶：{target_user.name}")
             except Users.DoesNotExist:
                 print("查無此電話會員，存為路人訂單")
                 target_user = None
+                target_user_id = None
 
         # 🔥 新增：如果沒指定司機，自動從會員資料取得負責司機
-        if not driver and target_user:
+        if not owner_driver and target_user:
             try:
                 member = MemberProfile.objects.get(user=target_user)
                 if member.assigned_driver:
-                    driver = member.assigned_driver
-                    print(f"🚗 自動指派給會員的負責司機：Driver ID {driver.id}")
+                    owner_driver = member.assigned_driver
+                    print(f"🚗 自動指派給會員的負責司機：Driver ID {owner_driver.id}")
             except MemberProfile.DoesNotExist:
                 print("⚠️ 此用戶沒有 member_profile，無法自動指派司機")
 
         # 4. 決定訂單狀態
         final_status = 'pending' 
 
-        if driver and not target_user: 
+        if owner_driver and not target_user: 
              final_status = 'confirmed'
-        elif driver and booking_time:
+        elif owner_driver and booking_time:
             buffer_hours = 2
             min_time = booking_time - timedelta(hours=buffer_hours)
             max_time = booking_time + timedelta(hours=buffer_hours)
 
             has_conflict = Reservation.objects.filter(
-                driver_profile=driver,
+                owner_driver=owner_driver,
                 datetime__range=(min_time, max_time),
                 status__in=['confirmed', 'completed', '進行中', '已接受', '預約成功']
             ).exists()
@@ -98,20 +107,20 @@ class ReservationListCreateView(generics.ListCreateAPIView):
             else:
                 final_status = 'pending'
         
-        # 5. 存檔 (🔥 包含自動指派的 driver)
+        # 5. 存檔 (🔥 user_id 是 BigIntegerField，owner_driver 是 ForeignKey)
         reservation = serializer.save(
-            user=target_user, 
-            driver_profile=driver,  # 🔥 包含自動從 member_profile 取得的司機
+            user_id=target_user_id, 
+            owner_driver=owner_driver,
             status=final_status
         )
 
         # 6. 發送通知
         # 6. 發送通知
-        # 🔥🔥🔥 修正：確保 driver_profile 存在才發送
+        # 🔥🔥🔥 修正：確保 owner_driver 存在才發送
         # 🔥🔥🔥 修正：同時填入 driver (Profile) 和 user (Account) 欄位
-        if reservation.driver_profile:
+        if reservation.owner_driver:
             try:
-                driver_obj = reservation.driver_profile
+                driver_obj = reservation.owner_driver
                 
                 # 判斷是「新預約」還是「需確認」
                 title_text = "您有一筆新的預約訂單"
@@ -124,7 +133,8 @@ class ReservationListCreateView(generics.ListCreateAPIView):
                     title=title_text,
                     message=f"乘客將於 {reservation.datetime.strftime('%H:%M')} 在 {reservation.pickup_location} 上車，請前往確認。",
                     reservation=reservation,
-                    is_read=False
+                    is_read=False,
+                    created_at=timezone.now()  # 🔥 修正：手動設定建立時間
                 )
                 print(f"🔔 [系統通知] 已發送新訂單通知給司機 (Driver ID: {driver_obj.id}, User ID: {driver_obj.user.id})")
             except Exception as e:
@@ -149,9 +159,9 @@ class DriverOrdersView(APIView):
         if not driver_id:
             return Response({'error': '請提供 driver_id 參數'}, status=400)
 
-        # 查詢訂單
+        # 查詢訂單 (owner_driver 或 executor_driver)
         reservations = Reservation.objects.filter(
-            driver_profile_id=driver_id,
+            owner_driver_id=driver_id,
             status__in=[
                 'confirmed', '預約成功', '已接受', '進行中',  
                 'heading', '前往中',                       
@@ -161,13 +171,20 @@ class DriverOrdersView(APIView):
             ]
         ).exclude(
             is_driver_hidden=True
-        ).select_related('user')
+        )
 
         events = []
         for res in reservations:
             start_time = res.datetime
             end_time = start_time + timedelta(hours=2)
-            passenger_name = res.user.name if res.user else (res.guest_name or "未知乘客")
+            # 🔥 user_id 是 BigIntegerField，需手動查詢 Users
+            passenger_name = "未知乘客"
+            if res.user_id:
+                try:
+                    user = Users.objects.get(id=res.user_id)
+                    passenger_name = user.name or "未知乘客"
+                except Users.DoesNotExist:
+                    pass
 
             events.append({
                 'id': res.id,
@@ -206,26 +223,34 @@ class TeamDispatchView(APIView):
             member_ids = [m.id for m in team_members]
 
             pending_orders = Reservation.objects.filter(
-                driver_profile_id__in=member_ids,
+                owner_driver_id__in=member_ids,
                 status__in=['pending', '預約中', '待接'] 
-            ).select_related('user', 'driver_profile')
+            ).select_related('owner_driver')
 
             orders_data = []
             for res in pending_orders:
-                p_name = res.user.name if res.user else "未知乘客"
-                current_owner_id = res.driver_profile.id
+                # 🔥 user_id 是 BigIntegerField，需手動查詢
+                p_name = "未知乘客"
+                if res.user_id:
+                    try:
+                        user = Users.objects.get(id=res.user_id)
+                        p_name = user.name or "未知乘客"
+                    except Users.DoesNotExist:
+                        pass
+                
+                current_owner_id = res.owner_driver.id if res.owner_driver else None
                 is_assigned_to_leader = (current_owner_id == leader.id)
 
                 orders_data.append({
                     'id': res.id,
-                    'date': res.datetime.date(),
-                    'time': res.datetime.time(),
+                    'date': res.datetime.date() if res.datetime else None,
+                    'time': res.datetime.time() if res.datetime else None,
                     'pickup': res.pickup_location,
                     'dropoff': res.dropoff_location,
                     'passenger': p_name,
                     'status': res.status,
                     'current_driver_id': current_owner_id, 
-                    'assigned_to': f"司機 #{current_owner_id} {'(我)' if is_assigned_to_leader else ''}"
+                    'assigned_to': f"司機 #{current_owner_id} {'(我)' if is_assigned_to_leader else ''}" if current_owner_id else "未指派"
                 })
 
             members_data = []
@@ -264,7 +289,7 @@ class TeamDispatchView(APIView):
 
         try:
             reservation = Reservation.objects.get(id=res_id)
-            reservation.driver_profile_id = target_driver_id
+            reservation.owner_driver_id = target_driver_id
             reservation.status = 'confirmed'
             reservation.save()
             
@@ -276,7 +301,8 @@ class TeamDispatchView(APIView):
                 title="您有一筆新的預約訂單 (組長指派)",
                 message=f"請確認行程：{reservation.datetime}",
                 reservation=reservation,
-                is_read=False
+                is_read=False,
+                created_at=timezone.now()  # 🔥 修正：手動設定建立時間
             )
             print(f"🔔 已發送派單通知給司機 (Driver ID: {target_driver.id})")
 
@@ -296,15 +322,14 @@ class DriverStatusUpdateView(generics.RetrieveUpdateAPIView):
     lookup_field = 'driver_profile_id'  # 讓 URL 的 ID 對應到 driver_profile_id
 
     def get_object(self):
-        import uuid  # 🔥 Import uuid
         # 取得 URL 中的 ID (或是從 query 參數)
         driver_id = self.kwargs.get(self.lookup_field)
         
         # 嘗試從 DriverStatus 找這名司機的紀錄，沒有就建立一個
+        # 🔥 id 是 BigAutoField，會自動產生，不需要手動指定
         obj, created = DriverStatus.objects.get_or_create(
             driver_profile_id=driver_id,
             defaults={
-                'id': uuid.uuid4,  # 🔥 自動產生 UUID
                 'is_available': True, 
                 'status': 'available'
             }

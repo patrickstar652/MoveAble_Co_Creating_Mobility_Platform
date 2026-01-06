@@ -209,10 +209,6 @@ export default function SetStatus() {
           </div>
         </div>
       )}
-
-      <footer className="mt-12 border-t py-6 text-center text-sm text-slate-500">
-        © {new Date().getFullYear()} CarGo. All rights reserved.
-      </footer>
     </div>
   );
 }

@@ -48,7 +48,6 @@ const Navbar = ({ activeNav, setActiveNav }) => {
 
   // 🔥 根據角色動態決定 Driver ID: 司機=4, 組長=5
   const currentDriverId = roleId === 4 ? 5 : 4;
-
   // --- Navigation Config ---
   const navItems = {
     1: [
@@ -303,7 +302,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
         </div>
       </header>
 
-      {/* 🔥 Debug Role Switcher */}
+      {/* 🔥 Debug Role Switcher
       <div className="fixed bottom-4 right-4 z-[9999] bg-black/80 text-white p-3 rounded-2xl shadow-2xl backdrop-blur-md border border-white/10 flex flex-col gap-2 ">
         <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider text-center">Dev Mode: Role</div>
         <div className="flex gap-2 flex-wrap justify-center max-w-[200px]">
@@ -332,7 +331,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
             管理員
           </button>
         </div>
-      </div>
+      </div> */}
     </>
   );
 };

@@ -181,9 +181,7 @@ export default function ReservationHistory() {
             time: timeStr,
             pickup: item.pickup_location,
             dropoff: item.dropoff_location,
-            driver: item.driver_profile
-              ? `司機 #${item.driver_profile}`
-              : "待指派",
+            driver: item.driver_name || "待指派",
             vehicle: "一般車輛",
             rating: null,
             rawStatus: item.status,
@@ -292,8 +290,8 @@ export default function ReservationHistory() {
   }
 
   return (
-    <div className="w-full">
-      <div className="mx-auto w-full px-0 py-2">
+    <div className="min-h-dvh bg-gradient-to-b from-slate-50 to-white">
+      <div className="mx-auto max-w-4xl px-6 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">
             我的行程紀錄

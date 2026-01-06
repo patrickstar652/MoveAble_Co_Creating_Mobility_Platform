@@ -48,8 +48,9 @@ export default function Schedule() {
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("calendar"); // "calendar" or "timeline"
 
-  // 🔥 上線/離線狀態
+  // 🔥 上線/離線狀態 (從後端取得)
   const [isOnline, setIsOnline] = useState(true);
+  const [statusLoading, setStatusLoading] = useState(false); // 狀態切換中的 loading
 
   const [showAddSchedule, setShowAddSchedule] = useState(false);
   const [editingBooking, setEditingBooking] = useState(null);
@@ -58,6 +59,22 @@ export default function Schedule() {
   // 🔥 動態決定司機 ID (從 localStorage 讀取角色)
   const savedRole = localStorage.getItem('currentRoleId');
   const currentDriverId = savedRole === '4' ? 5 : 4; // 組長=5, 司機=4
+
+  // 🔥 載入司機的上線/離線狀態
+  const fetchDriverStatus = async () => {
+    try {
+      const response = await axios.get(
+        `http://127.0.0.1:8000/api/driver-status/${currentDriverId}/`
+      );
+      // 後端 status 可能是 'available' 或 'busy'，我們用 'available' 代表上線
+      const statusFromBackend = response.data.status || 'available';
+      setIsOnline(statusFromBackend === 'available');
+    } catch (err) {
+      console.error("無法取得司機狀態", err);
+      // 如果取得失敗，預設顯示上線
+      setIsOnline(true);
+    }
+  };
 
   const fetchDriverOrders = async () => {
     try {
@@ -145,6 +162,7 @@ export default function Schedule() {
 
   useEffect(() => {
     fetchDriverOrders();
+    fetchDriverStatus(); // 🔥 載入時也取得司機狀態
   }, []);
 
   const handleHideBooking = async (originalId) => {
@@ -238,10 +256,26 @@ export default function Schedule() {
 
   const weekDayHeaders = ["日", "一", "二", "三", "四", "五", "六"];
 
-  // 🔥 上線/離線切換
-  const handleToggleOnline = () => {
-    setIsOnline(!isOnline);
-    // TODO: 未來串接後端 API 更新司機狀態
+  // 🔥 上線/離線切換 - 真正呼叫 API 更新資料庫
+  const handleToggleOnline = async () => {
+    const newStatus = isOnline ? 'busy' : 'available'; // 切換狀態
+    
+    try {
+      setStatusLoading(true);
+      
+      // 發送 PATCH 請求更新資料庫
+      await axios.patch(`http://127.0.0.1:8000/api/driver-status/${currentDriverId}/`, {
+        status: newStatus
+      });
+      
+      // 更新成功後，才改前端畫面
+      setIsOnline(!isOnline);
+    } catch (err) {
+      console.error("狀態更新失敗", err);
+      alert("狀態更新失敗，請稍後再試");
+    } finally {
+      setStatusLoading(false);
+    }
   };
 
   return (
@@ -262,12 +296,13 @@ export default function Schedule() {
           </div>
           <button
             onClick={handleToggleOnline}
-            className={`px-4 py-2 rounded-xl font-bold text-sm transition-all ${isOnline
+            disabled={statusLoading}
+            className={`px-4 py-2 rounded-xl font-bold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed ${isOnline
                 ? 'bg-slate-600 text-white hover:bg-slate-700'
                 : 'bg-emerald-600 text-white hover:bg-emerald-700'
               }`}
           >
-            {isOnline ? '切換離線' : '切換上線'}
+            {statusLoading ? '切換中...' : (isOnline ? '切換離線' : '切換上線')}
           </button>
         </div>
 
