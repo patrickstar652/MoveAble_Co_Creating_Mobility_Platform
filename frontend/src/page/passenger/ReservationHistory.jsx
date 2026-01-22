@@ -34,7 +34,8 @@ const getServiceTypeConfig = (serviceType) => {
   return CARS.find((car) => car.id === type) || CARS[0];
 };
 
-// 3. 🔥 狀態對應顏色 (區分訂單狀態與行程狀態)
+// 3. 狀態對應顏色 (區分訂單狀態與行程狀態)
+// 狀態流程: confirmed -> heading(前往載客中) -> arrived(已抵達上車點) -> onboard(去程進行中) -> completed(已抵達目的地)
 const getStatusStyle = (status) => {
   const baseStyle = "shadow-sm text-white";
 
@@ -54,6 +55,7 @@ const getStatusStyle = (status) => {
 
     // === 行程狀態 ===
     case "heading":
+    case "前往載客中":
     case "司機前往中":
       return `${baseStyle} bg-indigo-600`;
 
@@ -61,13 +63,13 @@ const getStatusStyle = (status) => {
     case "已抵達上車點":
       return `${baseStyle} bg-orange-500`;
 
-    // onboard 在乘客 UI 合併顯示為「行程進行中」
     case "onboard":
+    case "去程進行中":
     case "行程進行中":
-      return `${baseStyle} bg-indigo-500`;
+      return `${baseStyle} bg-purple-500`;
 
     case "completed":
-    case "已抵去程達目的地":
+    case "已抵達目的地":
       return `${baseStyle} bg-emerald-600`;
 
     default:
@@ -75,7 +77,7 @@ const getStatusStyle = (status) => {
   }
 };
 
-// 4. 翻譯狀態 (乘客 UI 簡化版)
+// 4. 翻譯狀態 (乘客 UI 顯示)
 const translateStatus = (status) => {
   const map = {
     // 訂單狀態
@@ -84,9 +86,9 @@ const translateStatus = (status) => {
     cancelled: "已取消",
     // 行程狀態
     heading: "司機前往中",
-    arrived: "已抵達上車點",
-    onboard: "行程進行中", // 合併顯示，不特別強調「載客中」
-    completed: "已抵去程達目的地",
+    arrived: "司機已抵達",
+    onboard: "進行中",
+    completed: "司機已抵達",
   };
   return map[status] || status || "未知";
 };
@@ -147,12 +149,12 @@ export default function ReservationHistory() {
         setLoading(true);
         // 🔥 乘客 ID = 3
         const response = await axios.get(
-          "http://127.0.0.1:8000/api/reservation/?user_id=3"
+          "http://127.0.0.1:8000/api/reservation/?user_id=3",
         );
 
         const formattedData = response.data.map((item) => {
           const match = item.datetime?.match(
-            /(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/
+            /(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/,
           );
 
           let dateStr = "";
@@ -221,10 +223,13 @@ export default function ReservationHistory() {
         matchesFilter = b.rawStatus === "pending";
       } else if (filterStatus === "active") {
         // 行程中：已接單但還沒抵達目的地
-        matchesFilter = ["confirmed", "heading", "arrived", "onboard"].includes(b.rawStatus);
+        matchesFilter = ["confirmed", "heading", "arrived", "onboard"].includes(
+          b.rawStatus,
+        );
       } else if (filterStatus === "completed") {
         // 已完成：已抵達目的地
-        matchesFilter = b.rawStatus === "completed" || b.rawStatus === "已抵達目的地";
+        matchesFilter =
+          b.rawStatus === "completed" || b.rawStatus === "已抵達目的地";
       } else if (filterStatus === "cancelled") {
         matchesFilter = b.rawStatus === "cancelled" || b.rawStatus === "已取消";
       }
@@ -263,20 +268,20 @@ export default function ReservationHistory() {
       setCanceling(true);
       await axios.patch(
         `http://127.0.0.1:8000/api/reservation/${cancelModal.reservationId}/`,
-        { status: "cancelled" }
+        { status: "cancelled" },
       );
 
       setBookings((prev) =>
         prev.map((b) =>
           b.originalId === cancelModal.reservationId
             ? {
-              ...b,
-              rawStatus: "cancelled",
-              status: "已取消",
-              statusColor: getStatusStyle("cancelled"),
-            }
-            : b
-        )
+                ...b,
+                rawStatus: "cancelled",
+                status: "已取消",
+                statusColor: getStatusStyle("cancelled"),
+              }
+            : b,
+        ),
       );
 
       closeCancelModal();
@@ -334,10 +339,11 @@ export default function ReservationHistory() {
               <button
                 key={tab.id}
                 onClick={() => setFilterStatus(tab.id)}
-                className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors border ${filterStatus === tab.id
-                  ? "border-blue-600 bg-blue-600 text-white shadow-sm"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
+                className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors border ${
+                  filterStatus === tab.id
+                    ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                }`}
               >
                 {tab.label}
               </button>
@@ -382,13 +388,21 @@ export default function ReservationHistory() {
                     {/* Header */}
                     <div className="mb-4 flex items-center justify-between">
                       <div>
-                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">預約編號</div>
-                        <div className="font-mono text-lg font-bold text-slate-900">{b.id}</div>
+                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                          預約編號
+                        </div>
+                        <div className="font-mono text-lg font-bold text-slate-900">
+                          {b.id}
+                        </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">預約時間</div>
+                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                          預約時間
+                        </div>
                         <div className="font-medium text-slate-900">
-                          {b.date} <span className="text-slate-300 mx-1">|</span> {b.time}
+                          {b.date}{" "}
+                          <span className="text-slate-300 mx-1">|</span>{" "}
+                          {b.time}
                         </div>
                       </div>
                     </div>
@@ -400,15 +414,23 @@ export default function ReservationHistory() {
                         <div className="relative flex items-start gap-4">
                           <div className="relative z-10 mt-1 size-4 rounded-full border-2 border-white bg-emerald-500 shadow-sm ring-1 ring-emerald-100" />
                           <div>
-                            <div className="text-xs font-semibold text-slate-400 mb-0.5">上車地點</div>
-                            <div className="font-medium text-slate-900">{b.pickup}</div>
+                            <div className="text-xs font-semibold text-slate-400 mb-0.5">
+                              上車地點
+                            </div>
+                            <div className="font-medium text-slate-900">
+                              {b.pickup}
+                            </div>
                           </div>
                         </div>
                         <div className="relative flex items-start gap-4">
                           <div className="relative z-10 mt-1 size-4 rounded-full border-2 border-white bg-rose-500 shadow-sm ring-1 ring-rose-100" />
                           <div>
-                            <div className="text-xs font-semibold text-slate-400 mb-0.5">下車地點</div>
-                            <div className="font-medium text-slate-900">{b.dropoff}</div>
+                            <div className="text-xs font-semibold text-slate-400 mb-0.5">
+                              下車地點
+                            </div>
+                            <div className="font-medium text-slate-900">
+                              {b.dropoff}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -417,76 +439,152 @@ export default function ReservationHistory() {
                     {/* Info Grid */}
                     <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
                       <div className="flex items-center gap-3">
-                        <div className={`flex size-10 items-center justify-center rounded-lg ${getServiceTypeConfig(b.serviceType).badge} bg-opacity-10`}>
-                          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        <div
+                          className={`flex size-10 items-center justify-center rounded-lg ${getServiceTypeConfig(b.serviceType).badge} bg-opacity-10`}
+                        >
+                          <svg
+                            className="size-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M13 10V3L4 14h7v7l9-11h-7z"
+                            />
                           </svg>
                         </div>
                         <div>
-                          <div className="text-xs font-medium text-slate-500">服務類型</div>
-                          <div className="font-semibold text-slate-900">{getServiceTypeConfig(b.serviceType).name}</div>
+                          <div className="text-xs font-medium text-slate-500">
+                            服務類型
+                          </div>
+                          <div className="font-semibold text-slate-900">
+                            {getServiceTypeConfig(b.serviceType).name}
+                          </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="flex size-10 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                          <svg
+                            className="size-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                            />
                           </svg>
                         </div>
                         <div>
-                          <div className="text-xs font-medium text-slate-500">司機</div>
-                          <div className="font-semibold text-slate-900">{b.driver}</div>
+                          <div className="text-xs font-medium text-slate-500">
+                            司機
+                          </div>
+                          <div className="font-semibold text-slate-900">
+                            {b.driver}
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
 
                   {/* 右側：狀態與操作 (動態) */}
-                  <div className={`p-6 md:w-1/3 flex flex-col justify-between ${b.rawStatus === 'heading' || b.rawStatus === 'arrived' ? 'bg-indigo-50/50' : 'bg-slate-50/50'
-                    }`}>
+                  <div
+                    className={`p-6 md:w-1/3 flex flex-col justify-between ${
+                      b.rawStatus === "heading" ||
+                      b.rawStatus === "arrived" ||
+                      b.rawStatus === "onboard"
+                        ? "bg-indigo-50/50"
+                        : "bg-slate-50/50"
+                    }`}
+                  >
                     <div>
                       <div className="mb-4 text-center md:text-right">
-                        <span className={`inline-flex items-center rounded-full px-4 py-1.5 text-sm font-bold tracking-wide shadow-sm ${b.statusColor}`}>
+                        <span
+                          className={`inline-flex items-center rounded-full px-4 py-1.5 text-sm font-bold tracking-wide shadow-sm ${b.statusColor}`}
+                        >
                           {b.status}
                         </span>
                       </div>
 
                       {/* Status Message / ETA */}
-                      {(b.rawStatus === 'heading') && (
+                      {b.rawStatus === "heading" && (
                         <div className="text-center md:text-right mb-6">
                           <div className="text-3xl font-bold text-indigo-600 font-mono tracking-tight">
                             ~{generateMockETA()}
-                            <span className="text-base font-medium text-indigo-400 ml-1">min</span>
+                            <span className="text-base font-medium text-indigo-400 ml-1">
+                              min
+                            </span>
                           </div>
-                          <div className="text-xs font-medium text-indigo-400">預計抵達時間</div>
+                          <div className="text-xs font-medium text-indigo-400">
+                            預計抵達時間
+                          </div>
                         </div>
                       )}
-                      {(b.rawStatus === 'arrived') && (
+                      {b.rawStatus === "arrived" && (
                         <div className="text-center md:text-right mb-6">
                           <div className="text-lg font-bold text-orange-500">
                             司機已抵達
                           </div>
-                          <div className="text-xs text-orange-400">請前往上車地點</div>
+                          <div className="text-xs text-orange-400">
+                            請前往上車地點
+                          </div>
+                        </div>
+                      )}
+                      {b.rawStatus === "onboard" && (
+                        <div className="text-center md:text-right mb-6">
+                          <div className="text-3xl font-bold text-purple-600 font-mono tracking-tight">
+                            ~{generateMockETA() + 5}
+                            <span className="text-base font-medium text-purple-400 ml-1">
+                              min
+                            </span>
+                          </div>
+                          <div className="text-xs font-medium text-purple-400">
+                            預計抵達目的地
+                          </div>
                         </div>
                       )}
                     </div>
 
                     {/* Actions */}
                     <div className="space-y-2 mt-auto">
-                      {(b.rawStatus === "heading" || b.rawStatus === "arrived") && (
+                      {(b.rawStatus === "heading" ||
+                        b.rawStatus === "arrived" ||
+                        b.rawStatus === "onboard") && (
                         <button
                           onClick={() => openTrackingModal(b)}
                           className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2"
                         >
-                          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                          <svg
+                            className="size-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                            />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+                            />
                           </svg>
                           追蹤司機
                         </button>
                       )}
 
-                      {(b.rawStatus === "pending" || b.rawStatus === "confirmed") && (
+                      {(b.rawStatus === "pending" ||
+                        b.rawStatus === "confirmed") && (
                         <button
                           onClick={() => openCancelModal(b.originalId, b.id)}
                           className="w-full rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 hover:border-red-300 transition-all active:scale-[0.98]"
@@ -496,7 +594,8 @@ export default function ReservationHistory() {
                       )}
 
                       {/* 返程呼叫按鈕：只有已完成的行程才能呼叫返程 */}
-                      {(b.rawStatus === "completed" || b.rawStatus === "已完成") ? (
+                      {b.rawStatus === "completed" ||
+                      b.rawStatus === "已完成" ? (
                         returnTripStatus[b.originalId]?.called ? (
                           // 🔥 已呼叫返程：顯示司機前往中的狀態
                           <div className="space-y-3">
@@ -509,24 +608,45 @@ export default function ReservationHistory() {
                               <div className="text-center">
                                 <div className="text-3xl font-bold text-indigo-600 font-mono tracking-tight">
                                   ~{returnTripStatus[b.originalId]?.eta || 10}
-                                  <span className="text-base font-medium text-indigo-400 ml-1">min</span>
+                                  <span className="text-base font-medium text-indigo-400 ml-1">
+                                    min
+                                  </span>
                                 </div>
-                                <div className="text-xs font-medium text-indigo-400">預計抵達時間</div>
+                                <div className="text-xs font-medium text-indigo-400">
+                                  預計抵達時間
+                                </div>
                               </div>
                             </div>
                             <button
-                              onClick={() => openTrackingModal({
-                                ...b,
-                                rawStatus: 'heading',
-                                status: '司機前往中',
-                                pickup: b.dropoff, // 返程的上車點是原來的下車點
-                                dropoff: b.pickup, // 返程的下車點是原來的上車點
-                              })}
+                              onClick={() =>
+                                openTrackingModal({
+                                  ...b,
+                                  rawStatus: "heading",
+                                  status: "司機前往中",
+                                  pickup: b.dropoff, // 返程的上車點是原來的下車點
+                                  dropoff: b.pickup, // 返程的下車點是原來的上車點
+                                })
+                              }
                               className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2"
                             >
-                              <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                              <svg
+                                className="size-5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                                />
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+                                />
                               </svg>
                               追蹤司機
                             </button>
@@ -537,9 +657,9 @@ export default function ReservationHistory() {
                             onClick={() => {
                               // 🔥 純前端模擬：記錄返程呼叫狀態
                               const eta = generateMockETA();
-                              setReturnTripStatus(prev => ({
+                              setReturnTripStatus((prev) => ({
                                 ...prev,
-                                [b.originalId]: { called: true, eta }
+                                [b.originalId]: { called: true, eta },
                               }));
                             }}
                             className="w-full rounded-xl border border-purple-300 bg-gradient-to-r from-purple-500 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:from-purple-600 hover:to-indigo-700 transition-all active:scale-[0.98]"
@@ -547,18 +667,21 @@ export default function ReservationHistory() {
                             🚗 返程呼叫
                           </button>
                         )
-                      ) : (b.rawStatus !== "cancelled" && b.rawStatus !== "已取消") && (
-                        <div className="relative group">
-                          <button
-                            disabled
-                            className="w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-400 cursor-not-allowed"
-                          >
-                            返程呼叫
-                          </button>
-                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-slate-800 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                            ⏳ 需等待去程結束後才能呼叫返程
+                      ) : (
+                        b.rawStatus !== "cancelled" &&
+                        b.rawStatus !== "已取消" && (
+                          <div className="relative group">
+                            <button
+                              disabled
+                              className="w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-400 cursor-not-allowed"
+                            >
+                              返程呼叫
+                            </button>
+                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-slate-800 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                              ⏳ 需等待去程結束後才能呼叫返程
+                            </div>
                           </div>
-                        </div>
+                        )
                       )}
                     </div>
                   </div>
@@ -584,14 +707,15 @@ export default function ReservationHistory() {
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${currentPage === page
-                      ? "bg-blue-600 text-white"
-                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
+                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                      currentPage === page
+                        ? "bg-blue-600 text-white"
+                        : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
                   >
                     {page}
                   </button>
-                )
+                ),
               )}
               <button
                 onClick={() =>
@@ -671,7 +795,13 @@ export default function ReservationHistory() {
                   onClick={closeTrackingModal}
                   className="rounded-full p-1 hover:bg-slate-100 transition"
                 >
-                  <svg className="size-6 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <svg
+                    className="size-6 text-slate-500"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
                     <path d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 </button>
@@ -682,24 +812,42 @@ export default function ReservationHistory() {
                 {trackingModal.reservation.rawStatus === "heading" ? (
                   <>
                     <div className="mx-auto mb-4 flex size-20 items-center justify-center rounded-full bg-indigo-100 animate-pulse">
-                      <svg className="size-10 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <svg
+                        className="size-10 text-indigo-600"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      >
                         <path d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h6a2 2 0 012 2v10M8 7H6a2 2 0 00-2 2v6a2 2 0 002 2h2" />
                         <circle cx="7" cy="17" r="2" />
                         <circle cx="17" cy="17" r="2" />
                       </svg>
                     </div>
-                    <div className="text-2xl font-bold text-indigo-600 mb-2">司機前往中</div>
-                    <div className="text-slate-500">司機正在前往您的上車地點</div>
+                    <div className="text-2xl font-bold text-indigo-600 mb-2">
+                      司機前往中
+                    </div>
+                    <div className="text-slate-500">
+                      司機正在前往您的上車地點
+                    </div>
                   </>
                 ) : (
                   <>
                     <div className="mx-auto mb-4 flex size-20 items-center justify-center rounded-full bg-orange-100">
-                      <svg className="size-10 text-orange-500" viewBox="0 0 24 24" fill="currentColor">
+                      <svg
+                        className="size-10 text-orange-500"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                      >
                         <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
                       </svg>
                     </div>
-                    <div className="text-2xl font-bold text-orange-500 mb-2">司機已抵達</div>
-                    <div className="text-slate-500">司機已在您的上車地點等候</div>
+                    <div className="text-2xl font-bold text-orange-500 mb-2">
+                      司機已抵達
+                    </div>
+                    <div className="text-slate-500">
+                      司機已在您的上車地點等候
+                    </div>
                   </>
                 )}
               </div>
@@ -707,34 +855,56 @@ export default function ReservationHistory() {
               {/* 預計抵達時間 (假資料) */}
               {trackingModal.reservation.rawStatus === "heading" && (
                 <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50 mb-6">
-                  <div className="text-xs font-semibold text-indigo-600 mb-1">⏱️ 預計抵達時間</div>
+                  <div className="text-xs font-semibold text-indigo-600 mb-1">
+                    ⏱️ 預計抵達時間
+                  </div>
                   <div className="text-3xl font-bold text-indigo-700">
                     約 {generateMockETA()} 分鐘
                   </div>
-                  <div className="text-xs text-indigo-500 mt-1">依路況可能有所變動</div>
+                  <div className="text-xs text-indigo-500 mt-1">
+                    依路況可能有所變動
+                  </div>
                 </div>
               )}
 
               {/* 司機資訊 */}
               <div className="p-4 rounded-xl bg-slate-50 mb-6">
-                <div className="text-xs font-semibold text-slate-500 mb-2">司機資訊</div>
+                <div className="text-xs font-semibold text-slate-500 mb-2">
+                  司機資訊
+                </div>
                 <div className="flex items-center gap-3">
                   <div className="flex size-12 items-center justify-center rounded-full bg-slate-200">
-                    <svg className="size-6 text-slate-500" viewBox="0 0 24 24" fill="currentColor">
-                      <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM3.751 20.105a8.25 8.25 0 0116.498 0 .75.75 0 01-.437.695A18.683 18.683 0 0112 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 01-.437-.695z" clipRule="evenodd" />
+                    <svg
+                      className="size-6 text-slate-500"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M7.5 6a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM3.751 20.105a8.25 8.25 0 0116.498 0 .75.75 0 01-.437.695A18.683 18.683 0 0112 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 01-.437-.695z"
+                        clipRule="evenodd"
+                      />
                     </svg>
                   </div>
                   <div>
-                    <div className="font-medium text-slate-900">{trackingModal.reservation.driver}</div>
-                    <div className="text-sm text-slate-500">車牌號碼：ABC-1234</div>
+                    <div className="font-medium text-slate-900">
+                      {trackingModal.reservation.driver}
+                    </div>
+                    <div className="text-sm text-slate-500">
+                      車牌號碼：ABC-1234
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* 上車地點 */}
               <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 mb-6">
-                <div className="text-xs font-semibold text-emerald-600 mb-1">📍 上車地點</div>
-                <div className="text-sm font-medium text-slate-900">{trackingModal.reservation.pickup}</div>
+                <div className="text-xs font-semibold text-emerald-600 mb-1">
+                  📍 上車地點
+                </div>
+                <div className="text-sm font-medium text-slate-900">
+                  {trackingModal.reservation.pickup}
+                </div>
               </div>
 
               <button

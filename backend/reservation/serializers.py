@@ -23,6 +23,9 @@ class ReservationSerializer(serializers.ModelSerializer):
     # 🔥 user_name 也需要使用 SerializerMethodField
     user_name = serializers.SerializerMethodField()
     
+    # 🔥 新增：回傳乘客電話號碼 (Read Only)
+    passenger_phone_display = serializers.SerializerMethodField()
+    
     # 🔥 新增：回傳司機名稱
     driver_name = serializers.SerializerMethodField()
 
@@ -39,6 +42,16 @@ class ReservationSerializer(serializers.ModelSerializer):
     def get_user_name(self, obj):
         """根據 user_id 查詢使用者姓名"""
         return self.get_passenger_name(obj)
+
+    def get_passenger_phone_display(self, obj):
+        """根據 user_id 查詢使用者電話號碼"""
+        if obj.user_id:
+            try:
+                user = Users.objects.get(id=obj.user_id)
+                return user.phone_number
+            except Users.DoesNotExist:
+                return None
+        return None
 
     def get_driver_name(self, obj):
         """根據 owner_driver 查詢司機名稱"""
@@ -72,6 +85,7 @@ class ReservationSerializer(serializers.ModelSerializer):
             'is_driver_hidden',  # 給司機刪除行程用的欄位  
             'user_name',
             'driver_name',       # 🔥 新增：司機名稱
+            'passenger_phone_display',  # 🔥 新增：乘客電話
             'pickup_lat',
             'pickup_lng',
             'dropoff_lat',

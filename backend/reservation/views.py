@@ -179,10 +179,12 @@ class DriverOrdersView(APIView):
             end_time = start_time + timedelta(hours=2)
             # 🔥 user_id 是 BigIntegerField，需手動查詢 Users
             passenger_name = "未知乘客"
+            passenger_phone = None
             if res.user_id:
                 try:
                     user = Users.objects.get(id=res.user_id)
                     passenger_name = user.name or "未知乘客"
+                    passenger_phone = user.phone_number  # 🔥 取得乘客電話
                 except Users.DoesNotExist:
                     pass
 
@@ -194,6 +196,7 @@ class DriverOrdersView(APIView):
                 'status': res.status,
                 'pickup': res.pickup_location,
                 'dropoff': res.dropoff_location,
+                'phone': passenger_phone,  # 🔥 回傳乘客電話
                 'color': '#10b981' if res.status in ['completed', '已完成'] else '#3b82f6' 
             })
 
