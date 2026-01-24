@@ -893,6 +893,12 @@ export default function ReservationHistory() {
                     <div className="text-sm text-slate-500">
                       車牌號碼：ABC-1234
                     </div>
+                    <div className="text-sm text-slate-500">
+                      車型：Toyota Camry
+                    </div>
+                    <div className="text-sm text-slate-500">
+                      連絡電話：0912-345-678
+                    </div>
                   </div>
                 </div>
               </div>
