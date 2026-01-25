@@ -10,6 +10,7 @@ import {
   MapPin,
   Car,
 } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 
 // 1. 定義狀態對應的顯示文字與顏色
 // 狀態流程: confirmed -> heading(前往載客中) -> arrived(已抵達) -> onboard(去程進行中) -> completed(已抵達)
@@ -66,9 +67,13 @@ export default function Order() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // 🔥 動態決定司機 ID (從 localStorage 讀取角色)
-  const savedRole = localStorage.getItem("currentRoleId");
-  const currentDriverId = savedRole === "4" ? 5 : 4; // 組長=5, 司機=4
+  // 🔥 使用 AuthContext 取得登入用戶資訊
+  const { user, isLoggedIn } = useAuth();
+  
+  // 🔥 動態決定司機 ID - 使用登入用戶的 ID
+  // 如果已登入且有 user.id，使用該 ID；否則使用預設值
+  const currentDriverId = isLoggedIn && user?.id ? user.id : 4;
+  const currentDriverName = isLoggedIn && user?.name ? user.name : "司機";
 
   // 抓取訂單資料
   const fetchOrders = async () => {

@@ -6,33 +6,16 @@ import MiniActionButtons from '../component/Home/actions/MiniActionButtons';
 import DiscoverySection from '../component/Home/discovery/DiscoverySection';
 import Header from '../component/Home/navigation/Header';
 import BottomNav from '../component/Home/navigation/BottomNav';
+import { useAuth } from '../context/AuthContext';
 
 
 export default function PlatformHome() {
     // 狀態管理
     const [appState, setAppState] = useState('none');
     const [activeNav, setActiveNav] = useState('home');
-    const [isLoggedIn, setIsLoggedIn] = useState(false); // 預設未登入，展示新功能
-
-    // 模擬 API 檢查狀態
-    const checkUserStatus = async () => {
-        // TODO: 這裡之後要換成真正的 API 呼叫
-        // const response = await fetch('/api/user/status');
-        // const data = await response.json();
-
-        // 目前先預設為【未登入】(Guest)，方便展示首頁
-        // 如果要測試登入後的效果，可以把這裡改成 true
-        const mockIsLoggedIn = false;
-        const mockAppState = 'none'; // 'none' | 'ride' | 'event' | 'mixed'
-
-        setIsLoggedIn(mockIsLoggedIn);
-        setAppState(mockAppState);
-    };
-
-    // 當 App 啟動時，檢查使用者狀態
-    React.useEffect(() => {
-        checkUserStatus();
-    }, []);
+    
+    // 使用 AuthContext 取得登入狀態
+    const { isLoggedIn } = useAuth();
 
     // 邏輯判斷：如果未登入，強制視為 'none' (無狀態)
     const currentVisualState = isLoggedIn ? appState : 'none';
@@ -48,7 +31,6 @@ export default function PlatformHome() {
             <Header
                 activeNav={activeNav}
                 setActiveNav={setActiveNav}
-                isLoggedIn={isLoggedIn}
             />
 
             {/* 主要內容區域 */}

@@ -109,3 +109,17 @@ class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = DriverNotifications
         fields = '__all__'
+
+
+class UserSerializer(serializers.ModelSerializer):
+    """用於登入回應的用戶序列化器"""
+    role_name = serializers.SerializerMethodField()
+    
+    def get_role_name(self, obj):
+        if obj.role:
+            return obj.role.name
+        return None
+    
+    class Meta:
+        model = Users
+        fields = ['id', 'name', 'email', 'phone_number', 'role', 'role_name', 'profile_image_url']

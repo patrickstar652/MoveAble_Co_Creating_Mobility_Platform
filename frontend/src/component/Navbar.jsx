@@ -3,9 +3,11 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import {
   MapPin, Home, Car, Tent, User, Calendar,
-  ClipboardList, Activity, Users, FileText, Bell
+  ClipboardList, Activity, Users, FileText, Bell, LogIn, LogOut
 } from 'lucide-react';
 import InclusiveIcon from './Home/icons/InclusiveIcon';
+import { useAuth } from '../context/AuthContext';
+import LoginModal from './LoginModal';
 
 // Helper to map labels to Icons
 const getIconForLabel = (label) => {
@@ -28,26 +30,33 @@ const getIconForLabel = (label) => {
   }
 };
 
+// 根據角色 ID 取得角色名稱
+const getRoleName = (roleId) => {
+  switch (roleId) {
+    case 1: return '乘客';
+    case 2: return '司機';
+    case 3: return '管理員';
+    case 4: return '組長';
+    default: return '用戶';
+  }
+};
+
 const Navbar = ({ activeNav, setActiveNav }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  
+  // 🔥 使用 AuthContext 取得用戶資訊
+  const { user, isLoggedIn, logout } = useAuth();
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
 
   // --- Role & User Config ---
-  // 1: 乘客, 2: 司機, 3: 管理者 4:組長
-  // 🔥 [開發模式] 改為 State 以便點擊按鈕切換
-  const [roleId, setRoleId] = useState(() => {
-    // 初始化時從 localStorage 讀取
-    const saved = localStorage.getItem('currentRoleId');
-    return saved ? parseInt(saved) : 4;
-  });
+  // 根據登入用戶的 role 決定顯示內容，未登入時預設為乘客 (1)
+  const roleId = isLoggedIn && user?.role ? user.role : 1;
 
-  // 🔥 當 roleId 改變時，同步到 localStorage
-  useEffect(() => {
-    localStorage.setItem('currentRoleId', roleId.toString());
-  }, [roleId]);
-
-  // 🔥 根據角色動態決定 Driver ID: 司機=4, 組長=5
-  const currentDriverId = roleId === 4 ? 5 : 4;
+  // 根據角色動態決定 Driver ID (用於通知查詢)
+  const currentDriverId = user?.id || null;
+  
   // --- Navigation Config ---
   const navItems = {
     1: [
@@ -84,13 +93,13 @@ const Navbar = ({ activeNav, setActiveNav }) => {
   const [notifications, setNotifications] = useState([]);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
   const notifRef = useRef(null);
+  const userMenuRef = useRef(null);
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
-  /* Debug/Fix Logic */
   const fetchNotifications = async () => {
-    // Only fetch if Driver (2) or Leader (3/4)
-    if (![2, 3, 4].includes(roleId)) return;
+    // Only fetch if logged in and has Driver/Leader/Manager role
+    if (!isLoggedIn || ![2, 3, 4].includes(roleId) || !currentDriverId) return;
 
     try {
       console.log(`[Navbar] Fetching notifs for driverId=${currentDriverId}`);
@@ -104,59 +113,27 @@ const Navbar = ({ activeNav, setActiveNav }) => {
 
   useEffect(() => {
     // Fetch immediately when switching to Driver/Leader roles
-    if ([2, 3, 4].includes(roleId)) {
+    if (isLoggedIn && [2, 3, 4].includes(roleId)) {
       fetchNotifications();
       const interval = setInterval(fetchNotifications, 30000);
       return () => clearInterval(interval);
     } else {
       setNotifications([]);
     }
-  }, [roleId]);
-
-  // ... (handleClickOutside, handleNotificationClick... no changes needed)
-
-  // ... (Render...)
-
-  {/* 🔥 Debug Role Switcher */ }
-  <div className="fixed bottom-4 right-4 z-[9999] bg-black/80 text-white p-3 rounded-2xl shadow-2xl backdrop-blur-md border border-white/10 flex flex-col gap-2">
-    <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider text-center">Dev Mode: Role</div>
-    <div className="flex gap-2 flex-wrap justify-center max-w-[200px]">
-      <button
-        onClick={() => setRoleId(1)}
-        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${roleId === 1 ? 'bg-blue-500 text-white shadow-lg' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
-      >
-        乘客
-      </button>
-      <button
-        onClick={() => setRoleId(2)}
-        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${roleId === 2 ? 'bg-green-500 text-white shadow-lg' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
-      >
-        司機
-      </button>
-      <button
-        onClick={() => setRoleId(4)}
-        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${roleId === 4 ? 'bg-purple-500 text-white shadow-lg' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
-      >
-        組長
-      </button>
-      <button
-        onClick={() => setRoleId(3)}
-        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${roleId === 3 ? 'bg-orange-500 text-white shadow-lg' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
-      >
-        管理員
-      </button>
-    </div>
-  </div>
+  }, [roleId, isLoggedIn]);
 
   useEffect(() => {
     function handleClickOutside(event) {
       if (notifRef.current && !notifRef.current.contains(event.target)) {
         setShowNotifDropdown(false);
       }
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setShowUserMenu(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [notifRef]);
+  }, []);
 
   const handleNotificationClick = async (notif) => {
     try {
@@ -185,12 +162,18 @@ const Navbar = ({ activeNav, setActiveNav }) => {
     navigate(getHomePath(roleId));
   };
 
+  const handleLogout = async () => {
+    await logout();
+    setShowUserMenu(false);
+    navigate('/');
+  };
+
   // Redirect Driver to Schedule if they land on root '/'
   useEffect(() => {
-    if (roleId === 2 && location.pathname === '/') {
+    if (isLoggedIn && roleId === 2 && location.pathname === '/') {
       navigate('/driver/schedule', { replace: true });
     }
-  }, [roleId, location.pathname, navigate]);
+  }, [roleId, location.pathname, navigate, isLoggedIn]);
 
   return (
     <>
@@ -226,8 +209,8 @@ const Navbar = ({ activeNav, setActiveNav }) => {
         {/* Right Side: Notifications & Profile */}
         <div className="flex items-center gap-4">
 
-          {/* Notification Bell (Only for Driver/Leader/Manager) */}
-          {[2, 3, 4].includes(roleId) && (
+          {/* Notification Bell (Only for Driver/Leader/Manager when logged in) */}
+          {isLoggedIn && [2, 3, 4].includes(roleId) && (
             <div className="relative" ref={notifRef}>
               <button
                 onClick={() => setShowNotifDropdown(!showNotifDropdown)}
@@ -287,51 +270,59 @@ const Navbar = ({ activeNav, setActiveNav }) => {
             </div>
           )}
 
-          {/* User Profile */}
-          <div className="flex items-center gap-3 pl-2 border-l border-gray-200">
-            <span className="hidden md:block text-sm font-bold text-gray-700 cursor-pointer">
-              {roleId === 1 ? "王小明" :
-                roleId === 2 ? "王大明 (司機)" :
-                  roleId === 4 ? "李隊長 (組長)" :
-                    "陳管理 (管理員)"}
-            </span>
-            <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-100 bg-gray-200 cursor-pointer flex items-center justify-center">
-              <User size={20} className="text-gray-500" />
+          {/* User Profile / Login Button */}
+          {isLoggedIn ? (
+            <div className="relative" ref={userMenuRef}>
+              <div 
+                className="flex items-center gap-3 pl-2 border-l border-gray-200 cursor-pointer"
+                onClick={() => setShowUserMenu(!showUserMenu)}
+              >
+                <span className="hidden md:block text-sm font-bold text-gray-700">
+                  {user?.name || '用戶'} 
+                  <span className="text-xs font-normal text-gray-500 ml-1">
+                    ({getRoleName(roleId)})
+                  </span>
+                </span>
+                <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-100 bg-gray-200 flex items-center justify-center">
+                  <User size={20} className="text-gray-500" />
+                </div>
+              </div>
+              
+              {/* User Dropdown Menu */}
+              {showUserMenu && (
+                <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
+                  <div className="px-4 py-2 border-b border-gray-100">
+                    <p className="text-sm font-bold text-gray-900">{user?.name}</p>
+                    <p className="text-xs text-gray-500">{user?.email}</p>
+                    <p className="text-xs text-blue-600 font-medium mt-1">{getRoleName(roleId)}</p>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
+                  >
+                    <LogOut size={16} />
+                    <span>登出</span>
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
+          ) : (
+            <button 
+              onClick={() => setShowLoginModal(true)}
+              className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-sm hover:bg-blue-700 transition-colors"
+            >
+              <LogIn size={14} />
+              <span>登入</span>
+            </button>
+          )}
         </div>
       </header>
 
-      {/* 🔥 Debug Role Switcher
-      <div className="fixed bottom-4 right-4 z-[9999] bg-black/80 text-white p-3 rounded-2xl shadow-2xl backdrop-blur-md border border-white/10 flex flex-col gap-2 ">
-        <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider text-center">Dev Mode: Role</div>
-        <div className="flex gap-2 flex-wrap justify-center max-w-[200px]">
-          <button
-            onClick={() => setRoleId(1)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${roleId === 1 ? 'bg-blue-500 text-white shadow-lg' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
-          >
-            乘客
-          </button>
-          <button
-            onClick={() => setRoleId(2)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${roleId === 2 ? 'bg-green-500 text-white shadow-lg' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
-          >
-            司機
-          </button>
-          <button
-            onClick={() => setRoleId(4)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${roleId === 4 ? 'bg-purple-500 text-white shadow-lg' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
-          >
-            組長
-          </button>
-          <button
-            onClick={() => setRoleId(3)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${roleId === 3 ? 'bg-orange-500 text-white shadow-lg' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
-          >
-            管理員
-          </button>
-        </div>
-      </div> */}
+      {/* Login Modal */}
+      <LoginModal 
+        isOpen={showLoginModal} 
+        onClose={() => setShowLoginModal(false)} 
+      />
     </>
   );
 };

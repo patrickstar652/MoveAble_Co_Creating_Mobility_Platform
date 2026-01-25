@@ -4,6 +4,7 @@ import { Calendar, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 import AddSchedule from "./AddSchedule";
 import EditSchedule from "./EditSchedule";
 import { useResponsiveView } from "../../hooks/useResponsiveView";
+import { useAuth } from "../../context/AuthContext";
 import {
   getPositionStyle,
   getCurrentTimePosition,
@@ -56,9 +57,13 @@ export default function Schedule() {
   const [editingBooking, setEditingBooking] = useState(null);
   const { isMobile, daysToShow } = useResponsiveView();
 
-  // 🔥 動態決定司機 ID (從 localStorage 讀取角色)
-  const savedRole = localStorage.getItem("currentRoleId");
-  const currentDriverId = savedRole === "4" ? 5 : 4; // 組長=5, 司機=4
+  // 🔥 使用 AuthContext 取得登入用戶資訊
+  const { user, isLoggedIn } = useAuth();
+  
+  // 🔥 動態決定司機 ID - 使用登入用戶的 ID
+  // 如果已登入且有 user.id，使用該 ID；否則使用預設值
+  const currentDriverId = isLoggedIn && user?.id ? user.id : 4;
+  const currentDriverName = isLoggedIn && user?.name ? user.name : "司機";
 
   // 🔥 載入司機的上線/離線狀態
   const fetchDriverStatus = async () => {

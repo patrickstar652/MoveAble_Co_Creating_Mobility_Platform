@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import DriverListView, NotificationListView, ReservationListCreateView, ReservationDetailView, DriverOrdersView, TeamDispatchView, DriverStatusUpdateView
+from .views import DriverListView, NotificationListView, ReservationListCreateView, ReservationDetailView, DriverOrdersView, TeamDispatchView, DriverStatusUpdateView, LoginView, LogoutView
 
 urlpatterns = [
     # 設定這隻 API 的路徑為 'reservation/'
@@ -12,4 +12,7 @@ urlpatterns = [
     path('driver-status/<int:driver_profile_id>/', DriverStatusUpdateView.as_view(), name='driver-status-update'),
     path('notifications/', NotificationListView.as_view(), name='notifications'),
     path('drivers/', DriverListView.as_view(), name='driver-list'),
+    # Authentication routes
+    path('login/', LoginView.as_view(), name='login'),
+    path('logout/', LogoutView.as_view(), name='logout'),
 ]

@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 from .models import DriverProfile, Reservation, Users, DriverNotifications, DriverStatus, MemberProfile
 
 # 匯入 Serializers (請確保 serializers.py 有對應設定)
-from .serializers import ReservationSerializer, DriverStatusSerializer, NotificationSerializer
+from .serializers import ReservationSerializer, DriverStatusSerializer, NotificationSerializer, UserSerializer
 
 # ==========================================
 # 1. 預約列表與新增 (整合組長查詢功能)
@@ -421,3 +421,59 @@ class DriverListView(generics.ListAPIView):
             })
             
         return Response(data)
+
+
+# ==========================================
+# 8. 登入 API
+# ==========================================
+class LoginView(APIView):
+    """簡易登入 API - 驗證 email + password"""
+    
+    def post(self, request):
+        email = request.data.get('email')
+        password = request.data.get('password')
+        
+        if not email or not password:
+            return Response({
+                'status': 'error',
+                'message': '請輸入 Email 和密碼'
+            }, status=400)
+        
+        try:
+            # 查詢用戶
+            user = Users.objects.get(email=email)
+            
+            # 簡易密碼驗證 (注意：實際生產環境應使用加密比對)
+            if user.password == password:
+                # 登入成功，回傳用戶資料
+                serializer = UserSerializer(user)
+                return Response({
+                    'status': 'success',
+                    'message': '登入成功',
+                    'user': serializer.data
+                })
+            else:
+                return Response({
+                    'status': 'error',
+                    'message': '密碼錯誤'
+                }, status=401)
+                
+        except Users.DoesNotExist:
+            return Response({
+                'status': 'error',
+                'message': '查無此用戶'
+            }, status=404)
+
+
+# ==========================================
+# 9. 登出 API
+# ==========================================
+class LogoutView(APIView):
+    """簡易登出 API"""
+    
+    def post(self, request):
+        # 簡易版本，只回傳成功 (前端處理 localStorage 清除)
+        return Response({
+            'status': 'success',
+            'message': '已成功登出'
+        })
