@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import {
   MapPin, Home, Car, Tent, User, Calendar,
-  ClipboardList, Activity, Users, FileText, Bell, LogIn, LogOut
+  ClipboardList, Activity, Users, FileText, Bell, LogIn, LogOut, UserPlus
 } from 'lucide-react';
 import InclusiveIcon from './Home/icons/InclusiveIcon';
 import { useAuth } from '../context/AuthContext';
@@ -21,9 +21,12 @@ const getIconForLabel = (label) => {
     case '行程表': return <Calendar size={18} />;
     case '我的狀態': return <Activity size={18} />;
     case '訂單': return <ClipboardList size={18} />;
+    case '乘客管理': return <Users size={18} />;
+    case '申請司機': return <UserPlus size={18} />;
     case '全域調度中心': return <Activity size={18} />;
     case '服務區域配置': return <MapPin size={18} />;
     case '車隊管理': return <Users size={18} />;
+    case '申請審核': return <UserPlus size={18} />;
     case '訂單分配': return <ClipboardList size={18} />;
     case '小組行程': return <Users size={18} />;
     default: return <Home size={18} />;
@@ -69,15 +72,19 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       { label: '首頁', path: '/' },
       { label: '行程表', path: '/driver/schedule' },
       { label: '訂單', path: '/driver/orders' },
+      { label: '乘客管理', path: '/driver/passengers' },
     ],
     3: [
       { label: '全域調度中心', path: '/manager/dispatch' },
       { label: '服務區域配置', path: '/manager/service-area' },
       { label: '車隊管理', path: '/manager/fleet' },
+      { label: '申請審核', path: '/manager/driver-requests' },
     ],
     4: [
       { label: '行程表', path: '/driver/schedule' },
       { label: '訂單', path: '/driver/orders' },
+      { label: '乘客管理', path: '/leader/passengers' },
+      { label: '申請司機', path: '/leader/driver-request' },
       { label: '訂單分配', path: '/leader/dispatch' },
       { label: '小組行程', path: '/leader/team-schedule' },
     ],

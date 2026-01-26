@@ -155,7 +155,7 @@ export default function Schedule() {
       );
 
       const reservationResponse = await axios.get(
-        `http://127.0.0.1:8000/api/reservation/?driver_id=${currentDriverId}`,
+        `http://127.0.0.1:8000/api/reservations/?driver_id=${currentDriverId}`,
       );
 
       const reservationMap = {};
@@ -246,7 +246,7 @@ export default function Schedule() {
 
     try {
       await axios.patch(
-        `http://127.0.0.1:8000/api/reservation/${originalId}/`,
+        `http://127.0.0.1:8000/api/reservations/${originalId}/`,
         {
           is_driver_hidden: true,
         },

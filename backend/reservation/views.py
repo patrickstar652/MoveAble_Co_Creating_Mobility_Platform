@@ -427,21 +427,21 @@ class DriverListView(generics.ListAPIView):
 # 8. 登入 API
 # ==========================================
 class LoginView(APIView):
-    """簡易登入 API - 驗證 email + password"""
+    """簡易登入 API - 驗證 id_card_number + password"""
     
     def post(self, request):
-        email = request.data.get('email')
+        id_card_number = request.data.get('email')  # 前端仍用 'email' key，但實際是身分證字號
         password = request.data.get('password')
         
-        if not email or not password:
+        if not id_card_number or not password:
             return Response({
                 'status': 'error',
-                'message': '請輸入 Email 和密碼'
+                'message': '請輸入身分證字號和密碼'
             }, status=400)
         
         try:
-            # 查詢用戶
-            user = Users.objects.get(email=email)
+            # 查詢用戶 (使用身分證字號)
+            user = Users.objects.get(id_card_number=id_card_number)
             
             # 簡易密碼驗證 (注意：實際生產環境應使用加密比對)
             if user.password == password:

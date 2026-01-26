@@ -69,7 +69,7 @@ export default function TeamSchedule() {
       try {
         setLoading(true);
         const ordersRes = await axios.get(`http://127.0.0.1:8000/api/driver-orders/?driver_id=${selectedDriverId}`);
-        const reserveRes = await axios.get(`http://127.0.0.1:8000/api/reservation/?driver_id=${selectedDriverId}`);
+        const reserveRes = await axios.get(`http://127.0.0.1:8000/api/reservations/?driver_id=${selectedDriverId}`);
 
         const reserveMap = {};
         reserveRes.data.forEach(r => reserveMap[r.id] = r);

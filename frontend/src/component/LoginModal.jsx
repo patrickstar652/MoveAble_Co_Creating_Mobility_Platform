@@ -63,7 +63,7 @@ const LoginModal = ({ isOpen, onClose }) => {
                     {/* Email Field */}
                     <div className="space-y-2">
                         <label className="block text-sm font-medium text-gray-700">
-                            電子郵件
+                            身分證字號
                         </label>
                         <div className="relative">
                             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -71,7 +71,7 @@ const LoginModal = ({ isOpen, onClose }) => {
                                 type="text"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="請輸入 Email"
+                                placeholder="請輸入身分證字號"
                                 className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
                             />
                         </div>

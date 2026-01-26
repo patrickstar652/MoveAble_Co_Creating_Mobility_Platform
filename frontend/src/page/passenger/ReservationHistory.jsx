@@ -149,7 +149,7 @@ export default function ReservationHistory() {
         setLoading(true);
         // 🔥 乘客 ID = 3
         const response = await axios.get(
-          "http://127.0.0.1:8000/api/reservation/?user_id=3",
+          "http://127.0.0.1:8000/api/reservations/?user_id=3",
         );
 
         const formattedData = response.data.map((item) => {
@@ -267,7 +267,7 @@ export default function ReservationHistory() {
     try {
       setCanceling(true);
       await axios.patch(
-        `http://127.0.0.1:8000/api/reservation/${cancelModal.reservationId}/`,
+        `http://127.0.0.1:8000/api/reservations/${cancelModal.reservationId}/`,
         { status: "cancelled" },
       );
 

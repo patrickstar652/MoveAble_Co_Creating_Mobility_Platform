@@ -50,7 +50,7 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
         notes: formData.notes,
       }
 
-      const response = await axios.post('http://127.0.0.1:8000/api/reservation/', payload)
+      const response = await axios.post('http://127.0.0.1:8000/api/reservations/', payload)
 
       if (response.status === 201) {
         setError(null)

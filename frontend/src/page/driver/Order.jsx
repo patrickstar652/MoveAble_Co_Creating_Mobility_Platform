@@ -86,7 +86,7 @@ export default function Order() {
           `http://127.0.0.1:8000/api/driver-orders/?driver_id=${currentDriverId}`,
         ),
         axios.get(
-          `http://127.0.0.1:8000/api/reservation/?driver_id=${currentDriverId}`,
+          `http://127.0.0.1:8000/api/reservations/?driver_id=${currentDriverId}`,
         ),
       ]);
 
@@ -181,7 +181,7 @@ export default function Order() {
     if (!window.confirm(confirmMessage)) return;
 
     try {
-      await axios.patch(`http://127.0.0.1:8000/api/reservation/${bookingId}/`, {
+      await axios.patch(`http://127.0.0.1:8000/api/reservations/${bookingId}/`, {
         status: newStatus,
       });
       alert("✅ 狀態更新成功");

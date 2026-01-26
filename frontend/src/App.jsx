@@ -8,14 +8,18 @@ import BookingHome from "./page/passenger/BookingHome.jsx";
 import PlatformHome from "./page/PlatformHome.jsx";
 import Schedule from "./page/driver/Schedule.jsx";
 import Order from "./page/driver/Order.jsx";
+import PassengerManagementDriver from "./page/driver/PassengerManagement.jsx";
 // Manager Pages
 import DispatchCenter from "./page/Manager/DispatchCenter.jsx";
 import ServiceArea from "./page/Manager/ServiceArea.jsx";
 import FleetManagement from "./page/Manager/FleetManagement.jsx";
+import DriverRequestReview from "./page/Manager/DriverRequestReview.jsx";
 // Leader Pages
 import OrderDistribute from "./page/leader/OrderDistribute.jsx";
 import TeamStatus from "./page/leader/TeamStatus.jsx";
 import TeamSchedule from "./page/leader/TeamSchedule.jsx";
+import PassengerManagementLeader from "./page/leader/PassengerManagement.jsx";
+import DriverRequest from "./page/leader/DriverRequest.jsx";
 
 const router = createBrowserRouter([
   {
@@ -51,6 +55,10 @@ const router = createBrowserRouter([
         path: "driver/orders",
         element: <Order />,
       },
+      {
+        path: "driver/passengers",
+        element: <PassengerManagementDriver />,
+      },
       // Manager Routes (New Structure)
       {
         path: "manager/dispatch",
@@ -64,6 +72,10 @@ const router = createBrowserRouter([
         path: "manager/fleet",
         element: <FleetManagement />,
       },
+      {
+        path: "manager/driver-requests",
+        element: <DriverRequestReview />,
+      },
       // Leader Routes
       {
         path: "leader/dispatch",
@@ -76,6 +88,14 @@ const router = createBrowserRouter([
       {
         path: "leader/team-schedule",
         element: <TeamSchedule />,
+      },
+      {
+        path: "leader/passengers",
+        element: <PassengerManagementLeader />,
+      },
+      {
+        path: "leader/driver-request",
+        element: <DriverRequest />,
       },
     ],
   },

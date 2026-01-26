@@ -43,7 +43,7 @@ export default function BookingHome() {
 
             try {
                 const response = await axios.get(
-                    "http://127.0.0.1:8000/api/reservation/?user_id=3"
+                    "http://127.0.0.1:8000/api/reservations/?user_id=3"
                 );
                 const data = response.data;
                 const sorted = data.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));

@@ -58,7 +58,7 @@ export default function EditSchedule({ booking, onClose, onSuccess }) {
 
       // 3. 發送 PATCH 請求 (使用 originalId)
       await axios.patch(
-        `http://127.0.0.1:8000/api/reservation/${booking.originalId}/`,
+        `http://127.0.0.1:8000/api/reservations/${booking.originalId}/`,
         payload
       );
 
