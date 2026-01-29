@@ -21,6 +21,9 @@ import TeamSchedule from "./page/leader/TeamSchedule.jsx";
 import PassengerManagementLeader from "./page/leader/PassengerManagement.jsx";
 import DriverRequest from "./page/leader/DriverRequest.jsx";
 
+import Member from './component/Member';
+import AdminPanel from './component/AdminPanel';
+
 const router = createBrowserRouter([
   {
     path: "/",
@@ -98,6 +101,20 @@ const router = createBrowserRouter([
         element: <DriverRequest />,
       },
     ],
+  },
+  // 會員登入相關頁面 (獨立佈局)
+  {
+    path: "/member",
+    element: <Member />,
+  },
+  {
+    path: "/login",
+    element: <Member />,
+  },
+  // 後台管理頁面 (獨立佈局)
+  {
+    path: "/admin",
+    element: <AdminPanel />,
   },
 ]);
 

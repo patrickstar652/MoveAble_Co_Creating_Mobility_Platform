@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import InclusiveIcon from './Home/icons/InclusiveIcon';
 import { useAuth } from '../context/AuthContext';
-import LoginModal from './LoginModal';
 
 // Helper to map labels to Icons
 const getIconForLabel = (label) => {
@@ -47,19 +46,34 @@ const getRoleName = (roleId) => {
 const Navbar = ({ activeNav, setActiveNav }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  
+
   // 🔥 使用 AuthContext 取得用戶資訊
   const { user, isLoggedIn, logout } = useAuth();
-  const [showLoginModal, setShowLoginModal] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
   // --- Role & User Config ---
-  // 根據登入用戶的 role 決定顯示內容，未登入時預設為乘客 (1)
-  const roleId = isLoggedIn && user?.role ? user.role : 1;
+  // 根據登入用戶的 role_id 決定顯示內容，未登入時預設為乘客 (1)
+  // 優先使用 role_id (數字)，如果沒有則根據 role (字串) 判斷
+  const getRoleIdFromUser = () => {
+    if (!isLoggedIn || !user) return 1;
+
+    // 優先使用 role_id (數字)
+    if (user.role_id) return user.role_id;
+
+    // 如果沒有 role_id，根據 role 字串判斷
+    switch (user.role) {
+      case 'driver': return user.is_team_leader ? 4 : 2;
+      case 'admin': return 3;
+      case 'member': return 1;
+      default: return 1;
+    }
+  };
+
+  const roleId = getRoleIdFromUser();
 
   // 根據角色動態決定 Driver ID (用於通知查詢)
-  const currentDriverId = user?.id || null;
-  
+  const currentDriverId = user?.driver_profile_id || user?.id || null;
+
   // --- Navigation Config ---
   const navItems = {
     1: [
@@ -69,7 +83,6 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       { label: '無障礙體驗', path: '/inclusive' },
     ],
     2: [
-      { label: '首頁', path: '/' },
       { label: '行程表', path: '/driver/schedule' },
       { label: '訂單', path: '/driver/orders' },
       { label: '乘客管理', path: '/driver/passengers' },
@@ -172,7 +185,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
   const handleLogout = async () => {
     await logout();
     setShowUserMenu(false);
-    navigate('/');
+    navigate('/login');
   };
 
   // Redirect Driver to Schedule if they land on root '/'
@@ -280,12 +293,12 @@ const Navbar = ({ activeNav, setActiveNav }) => {
           {/* User Profile / Login Button */}
           {isLoggedIn ? (
             <div className="relative" ref={userMenuRef}>
-              <div 
+              <div
                 className="flex items-center gap-3 pl-2 border-l border-gray-200 cursor-pointer"
                 onClick={() => setShowUserMenu(!showUserMenu)}
               >
                 <span className="hidden md:block text-sm font-bold text-gray-700">
-                  {user?.name || '用戶'} 
+                  {user?.name || '用戶'}
                   <span className="text-xs font-normal text-gray-500 ml-1">
                     ({getRoleName(roleId)})
                   </span>
@@ -294,7 +307,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
                   <User size={20} className="text-gray-500" />
                 </div>
               </div>
-              
+
               {/* User Dropdown Menu */}
               {showUserMenu && (
                 <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
@@ -314,8 +327,8 @@ const Navbar = ({ activeNav, setActiveNav }) => {
               )}
             </div>
           ) : (
-            <button 
-              onClick={() => setShowLoginModal(true)}
+            <button
+              onClick={() => navigate('/login')}
               className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-sm hover:bg-blue-700 transition-colors"
             >
               <LogIn size={14} />
@@ -324,12 +337,6 @@ const Navbar = ({ activeNav, setActiveNav }) => {
           )}
         </div>
       </header>
-
-      {/* Login Modal */}
-      <LoginModal 
-        isOpen={showLoginModal} 
-        onClose={() => setShowLoginModal(false)} 
-      />
     </>
   );
 };

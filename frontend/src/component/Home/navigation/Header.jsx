@@ -3,17 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { MapPin, Home, Car, Tent, User, LogIn, LogOut } from 'lucide-react';
 import InclusiveIcon from '../icons/InclusiveIcon';
 import { useAuth } from '../../../context/AuthContext';
-import LoginModal from '../../LoginModal';
 
 const Header = ({ activeNav, setActiveNav }) => {
     const navigate = useNavigate();
     const { user, isLoggedIn, logout } = useAuth();
-    const [showLoginModal, setShowLoginModal] = useState(false);
     const [showUserMenu, setShowUserMenu] = useState(false);
 
     const handleLogout = async () => {
         await logout();
         setShowUserMenu(false);
+        navigate('/login');
     };
 
     return (
@@ -47,7 +46,7 @@ const Header = ({ activeNav, setActiveNav }) => {
                 <div className="flex items-center gap-4">
                     {isLoggedIn ? (
                         <div className="relative">
-                            <div 
+                            <div
                                 className="flex items-center gap-2 cursor-pointer"
                                 onClick={() => setShowUserMenu(!showUserMenu)}
                             >
@@ -58,7 +57,7 @@ const Header = ({ activeNav, setActiveNav }) => {
                                     <User size={32} className="text-gray-400 mt-1.5 ml-0.5" />
                                 </div>
                             </div>
-                            
+
                             {/* User Dropdown Menu */}
                             {showUserMenu && (
                                 <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
@@ -66,6 +65,22 @@ const Header = ({ activeNav, setActiveNav }) => {
                                         <p className="text-sm font-bold text-gray-900">{user?.name}</p>
                                         <p className="text-xs text-gray-500">{user?.email}</p>
                                     </div>
+                                    <button
+                                        onClick={() => { navigate('/member'); setShowUserMenu(false); }}
+                                        className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2 transition-colors"
+                                    >
+                                        <User size={16} />
+                                        <span>個人中心</span>
+                                    </button>
+                                    {user?.role === 'admin' && (
+                                        <button
+                                            onClick={() => { navigate('/admin'); setShowUserMenu(false); }}
+                                            className="w-full px-4 py-2 text-left text-sm text-blue-600 hover:bg-blue-50 flex items-center gap-2 transition-colors"
+                                        >
+                                            <span>🔧</span>
+                                            <span>後台管理</span>
+                                        </button>
+                                    )}
                                     <button
                                         onClick={handleLogout}
                                         className="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
@@ -77,8 +92,8 @@ const Header = ({ activeNav, setActiveNav }) => {
                             )}
                         </div>
                     ) : (
-                        <button 
-                            onClick={() => setShowLoginModal(true)}
+                        <button
+                            onClick={() => navigate('/login')}
                             className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-sm hover:bg-blue-700 transition-colors"
                         >
                             <LogIn size={14} />
@@ -87,12 +102,6 @@ const Header = ({ activeNav, setActiveNav }) => {
                     )}
                 </div>
             </header>
-
-            {/* Login Modal */}
-            <LoginModal 
-                isOpen={showLoginModal} 
-                onClose={() => setShowLoginModal(false)} 
-            />
         </>
     );
 };

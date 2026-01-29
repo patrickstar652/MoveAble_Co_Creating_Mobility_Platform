@@ -27,14 +27,25 @@ export function AuthProvider({ children }) {
         setLoading(false);
     }, []);
 
-    // 登入函數
-    const login = async (email, password) => {
+    // 登入函數 - 可接受 userData 直接設置，或 email+password 呼叫 API
+    const login = async (emailOrUserData, password) => {
+        // 如果傳入的是物件（已從 Member.jsx 取得的用戶資料），直接設置狀態
+        if (typeof emailOrUserData === 'object' && emailOrUserData !== null) {
+            const userData = emailOrUserData;
+            setUser(userData);
+            setIsLoggedIn(true);
+            localStorage.setItem('user', JSON.stringify(userData));
+            return { success: true, user: userData };
+        }
+
+        // 否則視為 email 和 password，呼叫 API 登入
+        const email = emailOrUserData;
         try {
             const response = await axios.post(`${API_BASE_URL}/login/`, {
-                email,
+                id_card_number: email,
                 password
             });
-            
+
             if (response.data.status === 'success') {
                 const userData = response.data.user;
                 setUser(userData);
@@ -57,7 +68,7 @@ export function AuthProvider({ children }) {
         } catch (error) {
             console.error('登出 API 錯誤:', error);
         }
-        
+
         // 無論 API 是否成功，都清除本地狀態
         setUser(null);
         setIsLoggedIn(false);
