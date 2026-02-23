@@ -30,14 +30,14 @@ const Member = () => {
     const [member, setMember] = useState(INITIAL_MEMBER_DATA);
     const [activeTab, setActiveTab] = useState('profile');
     const [resetStep, setResetStep] = useState(1);
-    const [loginData, setLoginData] = useState({ id_number: '', password: '' });
+    const [loginData, setLoginData] = useState({ phone_number: '', password: '' });
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
     // 處理登入 - 連接後端 API
     const handleLogin = async () => {
-        if (!loginData.id_number || !loginData.password) {
-            setErrorMessage('請輸入身分證字號和密碼');
+        if (!loginData.phone_number || !loginData.password) {
+            setErrorMessage('請輸入手機號碼和密碼');
             return;
         }
 
@@ -52,7 +52,7 @@ const Member = () => {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    id_card_number: loginData.id_number,
+                    phone_number: loginData.phone_number,
                     password: loginData.password
                 })
             });
@@ -120,12 +120,12 @@ const Member = () => {
 
                 <div className="space-y-4 text-left">
                     <div className="space-y-1">
-                        <label className="text-sm font-medium text-gray-700">身分證字號</label>
+                        <label className="text-sm font-medium text-gray-700">手機號碼</label>
                         <input
-                            type="text"
-                            placeholder="請輸入身分證字號"
-                            value={loginData.id_number}
-                            onChange={(e) => setLoginData(prev => ({ ...prev, id_number: e.target.value }))}
+                            type="tel"
+                            placeholder="請輸入手機號碼（例：0912345678）"
+                            value={loginData.phone_number}
+                            onChange={(e) => setLoginData(prev => ({ ...prev, phone_number: e.target.value }))}
                             onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
                             className="w-full border p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                         />
@@ -152,7 +152,16 @@ const Member = () => {
                         <button onClick={() => setCurrentPage('activation')} className="text-blue-600 hover:underline font-medium">帳號啟用</button>
                         <button onClick={() => { setCurrentPage('forgotPassword'); setResetStep(1); }} className="text-gray-500 hover:underline">忘記密碼？</button>
                     </div>
-                    <div className="mt-4 text-center">
+                    <div className="mt-3 pt-4 border-t border-gray-100">
+                        <p className="text-center text-sm text-gray-500 mb-2">還沒有帳號？</p>
+                        <button
+                            onClick={() => navigate('/register')}
+                            className="w-full bg-emerald-50 text-emerald-700 py-2.5 rounded-lg font-semibold hover:bg-emerald-100 transition border border-emerald-200"
+                        >
+                            我要加入
+                        </button>
+                    </div>
+                    <div className="mt-3 text-center">
                         <button
                             onClick={() => navigate('/')}
                             className="text-sm text-gray-400 hover:text-gray-600"

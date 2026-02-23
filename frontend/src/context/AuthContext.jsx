@@ -38,11 +38,11 @@ export function AuthProvider({ children }) {
             return { success: true, user: userData };
         }
 
-        // 否則視為 email 和 password，呼叫 API 登入
-        const email = emailOrUserData;
+        // 否則視為手機號碼和密碼，呼叫 API 登入
+        const phoneNumber = emailOrUserData;
         try {
             const response = await axios.post(`${API_BASE_URL}/login/`, {
-                id_card_number: email,
+                phone_number: phoneNumber,
                 password
             });
 

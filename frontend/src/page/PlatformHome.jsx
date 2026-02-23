@@ -3,17 +3,13 @@ import DriverStatusCard from '../component/Home/status/DriverStatusCard';
 import EventStatusCard from '../component/Home/status/EventStatusCard';
 import HugeActionButtons from '../component/Home/actions/HugeActionButtons';
 import MiniActionButtons from '../component/Home/actions/MiniActionButtons';
-import DiscoverySection from '../component/Home/discovery/DiscoverySection';
-import Header from '../component/Home/navigation/Header';
-import BottomNav from '../component/Home/navigation/BottomNav';
 import { useAuth } from '../context/AuthContext';
 
 
 export default function PlatformHome() {
     // 狀態管理
     const [appState, setAppState] = useState('none');
-    const [activeNav, setActiveNav] = useState('home');
-    
+
     // 使用 AuthContext 取得登入狀態
     const { isLoggedIn } = useAuth();
 
@@ -26,15 +22,8 @@ export default function PlatformHome() {
 
     return (
         <div className="min-h-screen bg-gray-50 font-sans text-gray-900 relative selection:bg-blue-100 pb-20">
-
-            {/* 頂部導覽 */}
-            <Header
-                activeNav={activeNav}
-                setActiveNav={setActiveNav}
-            />
-
             {/* 主要內容區域 */}
-            <main className="px-5 pt-4 md:pb-10 w-full max-w-7xl mx-auto">
+            <main className="px-5 pt-8 md:pb-10 w-full max-w-7xl mx-auto">
 
                 {/* 動態權重堆疊區域 */}
                 <section className="mb-8 transition-all duration-300 ease-in-out">
@@ -57,16 +46,7 @@ export default function PlatformHome() {
                         {isDefaultView ? <HugeActionButtons /> : <MiniActionButtons />}
                     </div>
                 </section>
-
-                {/* 探索區域 */}
-                <DiscoverySection />
             </main>
-
-            {/* 底部導覽 (Mobile) */}
-            <BottomNav activeNav={activeNav} setActiveNav={setActiveNav} />
-
-            {/* iPhone Home Indicator Spacer */}
-            <div className="md:hidden fixed bottom-0 left-0 right-0 h-[20px] bg-transparent pointer-events-none z-[60]"></div>
         </div>
     );
 }

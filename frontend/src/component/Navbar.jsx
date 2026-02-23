@@ -79,8 +79,6 @@ const Navbar = ({ activeNav, setActiveNav }) => {
     1: [
       { label: '首頁', path: '/' },
       { label: '安心搭車行', path: '/booking' },
-      { label: '活動服務站', path: '/events' },
-      { label: '無障礙體驗', path: '/inclusive' },
     ],
     2: [
       { label: '行程表', path: '/driver/schedule' },
@@ -332,7 +330,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
               className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-sm hover:bg-blue-700 transition-colors"
             >
               <LogIn size={14} />
-              <span>登入</span>
+              <span>登入/註冊</span>
             </button>
           )}
         </div>

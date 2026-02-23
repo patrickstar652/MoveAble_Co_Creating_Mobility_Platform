@@ -1,7 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Home, Car, Tent } from 'lucide-react';
-import InclusiveIcon from '../icons/InclusiveIcon';
+import { Home, Car } from 'lucide-react';
 
 const BottomNav = ({ activeNav, setActiveNav }) => {
     const navigate = useNavigate();
@@ -14,14 +13,6 @@ const BottomNav = ({ activeNav, setActiveNav }) => {
             <button onClick={() => navigate('/booking')} className={`flex flex-col items-center gap-1 w-20 transition-all ${activeNav === 'ride' ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <Car size={24} strokeWidth={activeNav === 'ride' ? 2.5 : 2} />
                 <span className={`text-[10px] ${activeNav === 'ride' ? 'font-bold' : 'font-medium'}`}>安心搭車行</span>
-            </button>
-            <button onClick={() => setActiveNav('service')} className={`flex flex-col items-center gap-1 w-20 transition-all ${activeNav === 'service' ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}>
-                <Tent size={24} strokeWidth={activeNav === 'service' ? 2.5 : 2} />
-                <span className={`text-[10px] ${activeNav === 'service' ? 'font-bold' : 'font-medium'}`}>活動服務站</span>
-            </button>
-            <button onClick={() => setActiveNav('accessibility')} className={`flex flex-col items-center gap-1 w-20 transition-all ${activeNav === 'accessibility' ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}>
-                <InclusiveIcon size={24} strokeWidth={activeNav === 'accessibility' ? 2.5 : 2} />
-                <span className={`text-[10px] ${activeNav === 'accessibility' ? 'font-bold' : 'font-medium'}`}>無障礙體驗</span>
             </button>
         </nav>
     );

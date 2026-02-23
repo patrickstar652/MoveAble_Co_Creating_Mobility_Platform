@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Home, Car, Tent, User, LogIn, LogOut } from 'lucide-react';
-import InclusiveIcon from '../icons/InclusiveIcon';
+import { MapPin, Home, Car, User, LogIn, LogOut } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 
 const Header = ({ activeNav, setActiveNav }) => {
@@ -33,12 +32,6 @@ const Header = ({ activeNav, setActiveNav }) => {
                     </button>
                     <button onClick={() => navigate('/booking')} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${activeNav === 'ride' ? 'text-blue-600 bg-blue-50 font-bold' : 'text-gray-500 hover:text-gray-900'}`}>
                         <Car size={18} /><span>安心搭車行</span>
-                    </button>
-                    <button onClick={() => setActiveNav('service')} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${activeNav === 'service' ? 'text-blue-600 bg-blue-50 font-bold' : 'text-gray-500 hover:text-gray-900'}`}>
-                        <Tent size={18} /><span>活動服務站</span>
-                    </button>
-                    <button onClick={() => setActiveNav('accessibility')} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${activeNav === 'accessibility' ? 'text-blue-600 bg-blue-50 font-bold' : 'text-gray-500 hover:text-gray-900'}`}>
-                        <InclusiveIcon size={18} /><span>無障礙體驗</span>
                     </button>
                 </div>
 
