@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from django.utils import timezone
 from datetime import timedelta
 
-from ..models import DriverProfile, Reservation, Users, DriverNotifications, DriverStatus
+from ..models import Drivers, Rides, Notifications, DriverStatus
 from ..serializers import DriverStatusSerializer
 
 
@@ -20,44 +20,27 @@ class DriverOrdersView(APIView):
         if not driver_id:
             return Response({'error': '請提供 driver_id 參數'}, status=400)
 
-        # 查詢訂單 (owner_driver 或 executor_driver)
-        reservations = Reservation.objects.filter(
-            owner_driver_id=driver_id,
-            status__in=[
-                'confirmed', '預約成功', '已接受', '進行中',
-                'heading', '前往中',
-                'arrived', '已抵達',
-                'onboard', '行程中',
-                'completed', '已完成'
-            ]
-        ).exclude(
-            is_driver_hidden=True
-        )
+        rides = Rides.objects.filter(
+            driver_id=driver_id,
+            status__in=['scheduled', 'ongoing', 'completed']
+        ).select_related('passenger')
 
         events = []
-        for res in reservations:
-            start_time = res.datetime
+        for ride in rides:
+            start_time = ride.ride_date
             end_time = start_time + timedelta(hours=2)
-            passenger_name = "未知乘客"
-            passenger_phone = None
-            if res.user_id:
-                try:
-                    user = Users.objects.get(id=res.user_id)
-                    passenger_name = user.name or "未知乘客"
-                    passenger_phone = user.phone_number
-                except Users.DoesNotExist:
-                    pass
+
+            passenger_name = ride.passenger.passenger_name if ride.passenger else "未知乘客"
 
             events.append({
-                'id': res.id,
-                'title': f'{passenger_name} - {res.pickup_location}',
+                'id': ride.ride_id,
+                'title': f'{passenger_name} - {ride.pickup_address}',
                 'start': start_time,
                 'end': end_time,
-                'status': res.status,
-                'pickup': res.pickup_location,
-                'dropoff': res.dropoff_location,
-                'phone': passenger_phone,
-                'color': '#10b981' if res.status in ['completed', '已完成'] else '#3b82f6'
+                'status': ride.status,
+                'pickup': ride.pickup_address,
+                'dropoff': ride.dropoff_address,
+                'color': '#10b981' if ride.status == 'completed' else '#3b82f6'
             })
 
         return Response(events)
@@ -74,59 +57,52 @@ class TeamDispatchView(APIView):
             return Response({'error': 'Missing driver_id'}, status=400)
 
         try:
-            leader = DriverProfile.objects.get(id=current_driver_id)
+            leader = Drivers.objects.get(driver_id=current_driver_id)
             if not leader.is_team_leader:
                 return Response({'error': '權限不足：您不是組長'}, status=403)
 
             if leader.team_id:
-                team_members = DriverProfile.objects.filter(team_id=leader.team_id)
+                team_members = Drivers.objects.filter(team_id=leader.team_id)
             else:
-                team_members = DriverProfile.objects.filter(id=leader.id)
+                team_members = Drivers.objects.filter(driver_id=leader.driver_id)
 
-            member_ids = [m.id for m in team_members]
+            member_ids = [m.driver_id for m in team_members]
 
-            pending_orders = Reservation.objects.filter(
-                owner_driver_id__in=member_ids,
-                status__in=['pending', '預約中', '待接']
-            ).select_related('owner_driver')
+            pending_rides = Rides.objects.filter(
+                driver_id__in=member_ids,
+                status='scheduled'
+            ).select_related('driver', 'passenger')
 
             orders_data = []
-            for res in pending_orders:
-                p_name = "未知乘客"
-                if res.user_id:
-                    try:
-                        user = Users.objects.get(id=res.user_id)
-                        p_name = user.name or "未知乘客"
-                    except Users.DoesNotExist:
-                        pass
-
-                current_owner_id = res.owner_driver.id if res.owner_driver else None
-                is_assigned_to_leader = (current_owner_id == leader.id)
+            for ride in pending_rides:
+                p_name = ride.passenger.passenger_name if ride.passenger else "未知乘客"
+                current_driver_pk = ride.driver.driver_id if ride.driver else None
+                is_assigned_to_leader = (current_driver_pk == leader.driver_id)
 
                 orders_data.append({
-                    'id': res.id,
-                    'date': res.datetime.date() if res.datetime else None,
-                    'time': res.datetime.time() if res.datetime else None,
-                    'pickup': res.pickup_location,
-                    'dropoff': res.dropoff_location,
+                    'id': ride.ride_id,
+                    'date': ride.ride_date.date() if ride.ride_date else None,
+                    'time': ride.ride_date.time() if ride.ride_date else None,
+                    'pickup': ride.pickup_address,
+                    'dropoff': ride.dropoff_address,
                     'passenger': p_name,
-                    'status': res.status,
-                    'current_driver_id': current_owner_id,
-                    'assigned_to': f"司機 #{current_owner_id} {'(我)' if is_assigned_to_leader else ''}" if current_owner_id else "未指派"
+                    'status': ride.status,
+                    'current_driver_id': current_driver_pk,
+                    'assigned_to': f"司機 #{current_driver_pk} {'(我)' if is_assigned_to_leader else ''}" if current_driver_pk else "未指派"
                 })
 
             members_data = []
             for member in team_members:
                 try:
-                    driver_status_obj = DriverStatus.objects.get(driver_profile_id=member.id)
-                    member_status = driver_status_obj.status or 'offline'
+                    ds = DriverStatus.objects.get(driver_id=member.driver_id)
+                    member_status = 'online' if ds.is_online else 'offline'
                 except DriverStatus.DoesNotExist:
                     member_status = 'offline'
 
-                status_emoji = "🟢" if member_status == 'available' else "🟠" if member_status == 'busy' else "⚪"
+                status_emoji = "🟢" if member_status == 'online' else "⚪"
                 members_data.append({
-                    'id': member.id,
-                    'name': f"{status_emoji} 司機 #{member.id} { '(組長)' if member.is_team_leader else ''}",
+                    'id': member.driver_id,
+                    'name': f"{status_emoji} {member.driver_name} {'(組長)' if member.is_team_leader else ''}",
                     'status': member_status
                 })
 
@@ -137,41 +113,43 @@ class TeamDispatchView(APIView):
                 'members': members_data
             })
 
-        except DriverProfile.DoesNotExist:
+        except Drivers.DoesNotExist:
             return Response({'error': 'Driver not found'}, status=404)
 
     # PATCH (派單功能)
     def patch(self, request):
-        res_id = request.data.get('reservation_id')
+        ride_id = request.data.get('ride_id')
         target_driver_id = request.data.get('driver_id')
 
-        if not res_id or not target_driver_id:
+        if not ride_id or not target_driver_id:
             return Response({'error': '缺少參數'}, status=400)
 
         try:
-            reservation = Reservation.objects.get(id=res_id)
-            reservation.owner_driver_id = target_driver_id
-            reservation.status = 'confirmed'
-            reservation.save()
+            ride = Rides.objects.get(ride_id=ride_id)
+            ride.driver_id = target_driver_id
+            ride.status = 'scheduled'
+            ride.assigned_driver_at = timezone.now()
+            ride.save()
 
-            target_driver = DriverProfile.objects.get(id=target_driver_id)
+            target_driver = Drivers.objects.get(driver_id=target_driver_id)
 
-            DriverNotifications.objects.create(
-                driver=target_driver,
-                user=target_driver.user,
-                title="您有一筆新的預約訂單 (組長指派)",
-                message=f"請確認行程：{reservation.datetime}",
-                reservation=reservation,
-                is_read=False,
-                created_at=timezone.now()
-            )
-            print(f"🔔 已發送派單通知給司機 (Driver ID: {target_driver.id})")
+            if target_driver.user:
+                Notifications.objects.create(
+                    user=target_driver.user,
+                    ride=ride,
+                    type='dispatch',
+                    title='您有一筆新的行程 (組長指派)',
+                    message=f"請確認行程：{ride.ride_date}",
+                    is_read=False,
+                    created_at=timezone.now()
+                )
+                print(f"🔔 已發送派單通知給司機 (Driver ID: {target_driver.driver_id})")
 
             return Response({'status': 'success', 'message': '派單成功'})
 
-        except Reservation.DoesNotExist:
-            return Response({'error': '訂單不存在'}, status=404)
-        except DriverProfile.DoesNotExist:
+        except Rides.DoesNotExist:
+            return Response({'error': '行程不存在'}, status=404)
+        except Drivers.DoesNotExist:
             return Response({'error': '司機不存在'}, status=404)
 
 
@@ -181,16 +159,13 @@ class TeamDispatchView(APIView):
 class DriverStatusUpdateView(generics.RetrieveUpdateAPIView):
     queryset = DriverStatus.objects.all()
     serializer_class = DriverStatusSerializer
-    lookup_field = 'driver_profile_id'
+    lookup_field = 'driver_id'
 
     def get_object(self):
         driver_id = self.kwargs.get(self.lookup_field)
         obj, created = DriverStatus.objects.get_or_create(
-            driver_profile_id=driver_id,
-            defaults={
-                'is_available': True,
-                'status': 'available'
-            }
+            driver_id=driver_id,
+            defaults={'is_online': True}
         )
         return obj
 
@@ -202,34 +177,28 @@ class DriverListView(generics.ListAPIView):
     def get(self, request):
         leader_id = request.query_params.get('leader_id')
 
-        queryset = DriverProfile.objects.select_related('user')
+        queryset = Drivers.objects.select_related('user')
 
         if leader_id:
             try:
-                leader = DriverProfile.objects.get(id=leader_id)
+                leader = Drivers.objects.get(driver_id=leader_id)
                 if leader.team_id:
                     queryset = queryset.filter(team_id=leader.team_id)
-                    print(f"🔍 查詢同組司機: Leader ID={leader_id}, Team ID={leader.team_id}")
                 else:
-                    queryset = queryset.filter(id=leader_id)
-            except DriverProfile.DoesNotExist:
+                    queryset = queryset.filter(driver_id=leader_id)
+            except Drivers.DoesNotExist:
                 return Response({'error': 'Leader ID not found'}, status=404)
 
         drivers = queryset.all()
 
         data = []
         for driver in drivers:
-            user_name = "未知司機"
-            if driver.user:
-                if driver.user.name:
-                    user_name = driver.user.name
-                elif driver.user.phone_number:
-                    user_name = driver.user.phone_number
+            display_name = driver.driver_name or "未知司機"
 
             data.append({
-                "id": driver.id,
-                "username": user_name,
-                "name": f"{user_name} (ID: {driver.id})",
+                "id": driver.driver_id,
+                "username": display_name,
+                "name": f"{display_name} (ID: {driver.driver_id})",
                 "team_id": driver.team_id
             })
 

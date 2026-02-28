@@ -4,7 +4,7 @@
 from rest_framework import generics
 from rest_framework.response import Response
 
-from ..models import DriverNotifications
+from ..models import Notifications
 from ..serializers import NotificationSerializer
 
 
@@ -15,25 +15,22 @@ class NotificationListView(generics.ListAPIView):
     serializer_class = NotificationSerializer
 
     def get_queryset(self):
-        driver_id = self.request.query_params.get('driver_id')
         user_id = self.request.query_params.get('user_id')
 
-        if driver_id:
-            return DriverNotifications.objects.filter(driver_id=driver_id).order_by('-created_at')
-        elif user_id:
-            return DriverNotifications.objects.filter(user_id=user_id).order_by('-created_at')
+        if user_id:
+            return Notifications.objects.filter(user_id=user_id).order_by('-created_at')
 
-        return DriverNotifications.objects.none()
+        return Notifications.objects.none()
 
     def patch(self, request):
         notif_id = request.data.get('id')
         if notif_id:
             try:
-                notif = DriverNotifications.objects.get(id=notif_id)
+                notif = Notifications.objects.get(notification_id=notif_id)
                 notif.is_read = True
                 notif.save()
                 return Response({'status': 'success'})
-            except DriverNotifications.DoesNotExist:
+            except Notifications.DoesNotExist:
                 return Response({'error': 'Not found'}, status=404)
         return Response({'error': 'Missing id'}, status=400)
 

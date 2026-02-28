@@ -1,149 +1,385 @@
+from django.contrib.gis.db import models as gis_models
 from django.db import models
 
 
-class Roles(models.Model):
-    id = models.BigAutoField(primary_key=True)
-    name = models.CharField(max_length=50)
+# ============================================================
+# ENUM choices (對應 SQL 的 ENUM 類型)
+# ============================================================
+
+class UserRoleEnum(models.TextChoices):
+    PASSENGER = 'passenger', '乘客'
+    DRIVER = 'driver', '司機'
+    ADMIN = 'admin', '管理員'
+
+
+class RidePurposeEnum(models.TextChoices):
+    MEDICAL = 'medical', '就醫'
+    NON_MEDICAL = 'non_medical', '非就醫'
+
+
+class RideStatusEnum(models.TextChoices):
+    SCHEDULED = 'scheduled', '已排程'
+    ONGOING = 'ongoing', '進行中'
+    COMPLETED = 'completed', '已完成'
+    CANCELLED = 'cancelled', '已取消'
+
+
+class OrderStatusEnum(models.TextChoices):
+    CONFIRMED = 'confirmed', '已確認'
+    SHIPPED = 'shipped', '已出貨'
+    COMPLETED = 'completed', '已完成'
+    FAILED = 'failed', '失敗'
+
+
+class AssignmentStatusEnum(models.TextChoices):
+    PENDING = 'pending', '待處理'
+    ACCEPTED = 'accepted', '已接受'
+    REJECTED = 'rejected', '已拒絕'
+    TIMEOUT = 'timeout', '已逾時'
+
+
+class SplitRequestStatusEnum(models.TextChoices):
+    APPLIED = 'applied', '已申請'
+    REVIEWING = 'reviewing', '審核中'
+    APPROVED = 'approved', '已通過'
+    REJECTED = 'rejected', '已駁回'
+
+
+# ============================================================
+# 2. 行政區管理 (基礎表)
+# ============================================================
+
+class Cities(models.Model):
+    city_id = models.BigAutoField(primary_key=True)
+    city_name = models.CharField(max_length=50)
+    city_code = models.CharField(max_length=20)
+
+    class Meta:
+        managed = False
+        db_table = 'cities'
+
+    def __str__(self):
+        return self.city_name
+
+
+class Districts(models.Model):
+    district_id = models.BigAutoField(primary_key=True)
+    city = models.ForeignKey(Cities, models.DO_NOTHING, blank=True, null=True)
+    district_name = models.CharField(max_length=50)
     created_at = models.DateTimeField(blank=True, null=True)
-    updated_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         managed = False
-        db_table = 'roles'
+        db_table = 'districts'
+
+    def __str__(self):
+        return self.district_name
 
 
-class ServiceAreas(models.Model):
-    id = models.BigAutoField(primary_key=True)
-    city = models.CharField(max_length=255)
-    district = models.CharField(max_length=255, blank=True, null=True)
-
-    class Meta:
-        managed = False
-        db_table = 'service_areas'
-
+# ============================================================
+# 3. 使用者與角色基礎
+# ============================================================
 
 class Users(models.Model):
-    password = models.CharField(max_length=255)
-    id = models.BigAutoField(primary_key=True)
-    name = models.CharField(max_length=50)
-    id_card_number = models.CharField(unique=True, max_length=50)
-    email = models.CharField(unique=True, max_length=50)
-    phone_number = models.CharField(unique=True, max_length=50, blank=True, null=True)
-    profile_image_url = models.TextField(blank=True, null=True)
-    is_active = models.BooleanField()
-    date_joined = models.DateTimeField()
-    role = models.ForeignKey(Roles, models.DO_NOTHING, blank=True, null=True)
+    user_id = models.BigAutoField(primary_key=True)
+    phone_number = models.CharField(unique=True, max_length=20)
+    password_hash = models.CharField(max_length=255)
+    user_role = models.CharField(
+        max_length=20,
+        choices=UserRoleEnum.choices,
+        default=UserRoleEnum.PASSENGER,
+    )
     created_at = models.DateTimeField(blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         managed = False
         db_table = 'users'
 
+    def __str__(self):
+        return f'{self.phone_number} ({self.user_role})'
+
+
+# ============================================================
+# 4. 小組與司機
+# ============================================================
 
 class Teams(models.Model):
     team_id = models.BigAutoField(primary_key=True)
-    team_name = models.CharField(max_length=50)
-    area = models.ForeignKey(ServiceAreas, models.DO_NOTHING, blank=True, null=True)
+    team_code = models.CharField(max_length=20)
+    district = models.ForeignKey(Districts, models.DO_NOTHING, blank=True, null=True)
+    status = models.CharField(max_length=20, blank=True, null=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         managed = False
         db_table = 'teams'
 
+    def __str__(self):
+        return self.team_code
 
-class DriverProfile(models.Model):
-    id = models.BigAutoField(primary_key=True)
-    id_card_number = models.CharField(unique=True, max_length=50)
-    address = models.CharField(max_length=255)
-    license_number = models.CharField(unique=True, max_length=50)
-    emergency_contact = models.CharField(max_length=50, blank=True, null=True)
-    license_image = models.TextField(blank=True, null=True)
-    driver_license_expiry = models.DateTimeField()
-    license_plate = models.CharField(max_length=50)
-    vehicle_model = models.CharField(max_length=50)
-    user = models.OneToOneField('Users', models.DO_NOTHING)
-    name = models.CharField(max_length=50, blank=True, null=True)
-    team = models.ForeignKey('Teams', models.DO_NOTHING, blank=True, null=True)
-    is_team_leader = models.BooleanField(blank=True, null=True)
+
+class Drivers(models.Model):
+    driver_id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='driver_profile')
+    driver_name = models.CharField(max_length=50)
+    id_number = models.CharField(max_length=20, blank=True, null=True)
+    gender = models.CharField(max_length=10, blank=True, null=True)
+    license_photo_url = models.TextField(blank=True, null=True)
+    vehicle_registration_url = models.TextField(blank=True, null=True)
+    id_card_photo_url = models.TextField(blank=True, null=True)
+    plate_number = models.CharField(max_length=20)
+    is_team_leader = models.BooleanField(default=False)
+    team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
+    has_stair_climber = models.BooleanField(default=False)
+    notes = models.TextField(blank=True, null=True)
+    created_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='drivers_created')
+    created_at = models.DateTimeField(blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         managed = False
-        db_table = 'driver_profile'
+        db_table = 'drivers'
+
+    def __str__(self):
+        return self.driver_name
 
 
-class DriverStatus(models.Model):
-    is_available = models.BooleanField(blank=True, null=True)
-    status = models.CharField(max_length=50, blank=True, null=True)
-    current_lat = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
-    current_lng = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
-    last_active_at = models.DateTimeField(blank=True, null=True)
+# ============================================================
+# 5. 乘客與陪同者
+# ============================================================
+
+class Passengers(models.Model):
+    passenger_id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='passenger_profile')
+    passenger_name = models.CharField(max_length=50)
+    id_number = models.CharField(max_length=20, blank=True, null=True)
+    is_ltc_eligible = models.BooleanField(default=False)
+    ltc_subsidy_type = models.TextField(default='none', blank=True, null=True)
+    home_address = models.TextField(blank=True, null=True)
+    contact_address = models.TextField(blank=True, null=True)
+    health_condition = models.TextField(blank=True, null=True)
+    preferred_driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
+    notes = models.TextField(blank=True, null=True)
+    created_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='passengers_created')
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
-    driver_profile = models.ForeignKey(DriverProfile, models.DO_NOTHING, blank=True, null=True)
-    id = models.BigAutoField(primary_key=True)
+
+    class Meta:
+        managed = False
+        db_table = 'passengers'
+
+    def __str__(self):
+        return self.passenger_name
+
+
+class Companions(models.Model):
+    companion_id = models.BigAutoField(primary_key=True)
+    passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
+    companion_phone_number = models.CharField(max_length=20, blank=True, null=True)
+    relationship = models.TextField(blank=True, null=True)
+    is_primary_contactor = models.BooleanField(default=False)
+
+    class Meta:
+        managed = False
+        db_table = 'companions'
+
+
+# ============================================================
+# 6. 行程表 (核心)
+# ============================================================
+
+class Rides(models.Model):
+    ride_id = models.BigAutoField(primary_key=True)
+    passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
+    is_subsidized = models.BooleanField(default=False)
+    driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
+    ride_purpose = models.CharField(max_length=20, choices=RidePurposeEnum.choices)
+    ride_date = models.DateTimeField()
+    companion = models.ForeignKey(Companions, models.DO_NOTHING, blank=True, null=True)
+    pickup_address = models.TextField()
+    dropoff_address = models.TextField()
+    pickup_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
+    dropoff_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
+    pickup_description = models.CharField(max_length=255, blank=True, null=True)
+    dropoff_description = models.CharField(max_length=255, blank=True, null=True)
+    special_demand = models.TextField(blank=True, null=True)
+    status = models.CharField(
+        max_length=20,
+        choices=RideStatusEnum.choices,
+        default=RideStatusEnum.SCHEDULED,
+    )
+    ride_type = models.CharField(max_length=10, blank=True, null=True)  # 'go' / 'return'
+    team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
+    assigned_driver_at = models.DateTimeField(blank=True, null=True)
+    completed_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'rides'
+
+    def __str__(self):
+        return f'Ride #{self.ride_id} - {self.status}'
+
+
+class RideCompanions(models.Model):
+    ride_companions_id = models.BigAutoField(primary_key=True)
+    ride = models.ForeignKey(Rides, models.DO_NOTHING, blank=True, null=True)
+    companion = models.ForeignKey(Companions, models.DO_NOTHING, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'ride_companions'
+
+
+# ============================================================
+# 7. 派遣記錄
+# ============================================================
+
+class RideAssignments(models.Model):
+    assignment_id = models.BigAutoField(primary_key=True)
+    ride = models.ForeignKey(Rides, models.DO_NOTHING, blank=True, null=True)
+    team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
+    driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
+    assignment_type = models.CharField(max_length=20, blank=True, null=True)  # 'new_match', 'team_assist', 'return_trip'
+    priority_level = models.SmallIntegerField(blank=True, null=True)
+    status = models.CharField(
+        max_length=20,
+        choices=AssignmentStatusEnum.choices,
+        default=AssignmentStatusEnum.PENDING,
+    )
+    created_at = models.DateTimeField(blank=True, null=True)
+    responded_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'ride_assignments'
+
+
+# ============================================================
+# 8. 加值服務 (產品與購買)
+# ============================================================
+
+class Products(models.Model):
+    product_id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)
+    product_name = models.TextField()
+    target_quantity = models.IntegerField(default=0)
+    product_image_url = models.TextField(blank=True, null=True)
+    product_description = models.TextField(blank=True, null=True)
+    notes = models.TextField(blank=True, null=True)
+    price = models.DecimalField(max_digits=19, decimal_places=2, default=0)
+    estimated_cycle_days = models.IntegerField(blank=True, null=True)
+    end_time = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'products'
+
+    def __str__(self):
+        return self.product_name
+
+
+class BuyRecord(models.Model):
+    buy_record_id = models.BigAutoField(primary_key=True)
+    passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
+    product = models.ForeignKey(Products, models.DO_NOTHING, blank=True, null=True)
+    total_price = models.DecimalField(max_digits=19, decimal_places=2, default=0)
+    amount = models.IntegerField(default=1)
+    estimated_cycle_days = models.IntegerField(blank=True, null=True)
+    delivery_address = models.TextField(blank=True, null=True)
+    notes = models.TextField(blank=True, null=True)
+    order_status = models.CharField(
+        max_length=20,
+        choices=OrderStatusEnum.choices,
+        default=OrderStatusEnum.CONFIRMED,
+    )
+    created_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'buy_record'
+
+
+class WishItems(models.Model):
+    wish_item_id = models.BigAutoField(primary_key=True)
+    passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
+    wish_title = models.CharField(max_length=255)
+    wish_description = models.TextField(blank=True, null=True)
+    preferred_product = models.ForeignKey(Products, models.DO_NOTHING, blank=True, null=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'wish_items'
+
+    def __str__(self):
+        return self.wish_title
+
+
+# ============================================================
+# 9. 系統狀態與通知
+# ============================================================
+
+class DriverStatus(models.Model):
+    status_id = models.BigAutoField(primary_key=True)
+    driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
+    is_online = models.BooleanField(default=False)
+    current_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         managed = False
         db_table = 'driver_status'
 
 
-class Reservation(models.Model):
-    id = models.BigAutoField(primary_key=True)
-    user_id = models.BigIntegerField(blank=True, null=True)
-    pickup_location = models.CharField(max_length=255, blank=True, null=True)
-    dropoff_location = models.CharField(max_length=255, blank=True, null=True)
-    datetime = models.DateTimeField(blank=True, null=True)
-    status = models.CharField(max_length=50, blank=True, null=True)
-    reserve_type = models.CharField(max_length=50, blank=True, null=True)
-    notes = models.CharField(max_length=255, blank=True, null=True)
-    actual_fare = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
-    create_at = models.DateTimeField(blank=True, null=True)
-    is_driver_hidden = models.BooleanField(blank=True, null=True)
-    pickup_lat = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
-    pickup_lng = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
-    dropoff_lat = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
-    dropoff_lng = models.DecimalField(max_digits=10, decimal_places=6, blank=True, null=True)
-    owner_driver = models.ForeignKey(DriverProfile, models.DO_NOTHING, blank=True, null=True)
-    executor_driver = models.ForeignKey(DriverProfile, models.DO_NOTHING, related_name='reservation_executor_driver_set', blank=True, null=True)
-    estimated_duration = models.BigIntegerField(blank=True, null=True)
-    actual_pickup_time = models.DateTimeField(blank=True, null=True)
-    actual_completion_time = models.DateTimeField(blank=True, null=True)
-
-    class Meta:
-        managed = False
-        db_table = 'reservation'
-
-
-class DriverNotifications(models.Model):
-    id = models.BigAutoField(primary_key=True)
-    user = models.ForeignKey('Users', models.DO_NOTHING, blank=True, null=True)
-    title = models.CharField(max_length=255, blank=True, null=True)
+class Notifications(models.Model):
+    notification_id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)
+    ride = models.ForeignKey(Rides, models.DO_NOTHING, blank=True, null=True)
+    type = models.CharField(max_length=30)
+    title = models.CharField(max_length=100)
     message = models.TextField(blank=True, null=True)
-    reservation = models.ForeignKey('Reservation', models.DO_NOTHING, blank=True, null=True)
-    is_read = models.BooleanField(blank=True, null=True)
+    metadata = models.JSONField(blank=True, null=True)
+    is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(blank=True, null=True)
-    driver = models.ForeignKey('DriverProfile', models.DO_NOTHING, blank=True, null=True)
 
     class Meta:
         managed = False
-        db_table = 'driver_notifications'
+        db_table = 'notifications'
+
+    def __str__(self):
+        return self.title
 
 
-class MemberProfile(models.Model):
-    id = models.BigAutoField(primary_key=True)
-    name = models.CharField(max_length=50)
-    id_card_number = models.CharField(unique=True, max_length=50)
-    address = models.CharField(max_length=255)
-    emergency_contact = models.CharField(max_length=50)
-    emergency_carer = models.CharField(max_length=50, blank=True, null=True)
-    is_longterm_client = models.BooleanField()
-    cert_number = models.CharField(max_length=50, blank=True, null=True)
-    cert_expiry = models.DateTimeField(blank=True, null=True)
-    disability_type = models.CharField(max_length=50, blank=True, null=True)
-    certificate_image_url = models.CharField(max_length=500, blank=True, null=True)
-    user = models.OneToOneField('Users', models.DO_NOTHING)
-    assigned_driver = models.ForeignKey(DriverProfile, models.DO_NOTHING, blank=True, null=True)
-    longterm_address = models.CharField(max_length=255, blank=True, null=True)
+# ============================================================
+# 10. 管理功能 (拆組申請)
+# ============================================================
+
+class TeamSplitRequests(models.Model):
+    request_id = models.BigAutoField(primary_key=True)
+    team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
+    request_type = models.CharField(max_length=20, blank=True, null=True)
+    current_member_count = models.SmallIntegerField(blank=True, null=True)
+    current_passenger_count = models.SmallIntegerField(blank=True, null=True)
+    reason = models.TextField(blank=True, null=True)
+    split = models.CharField(max_length=20, blank=True, null=True)
+    applicant_user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='split_requests_applied')
+    status = models.CharField(
+        max_length=20,
+        choices=SplitRequestStatusEnum.choices,
+        default=SplitRequestStatusEnum.APPLIED,
+    )
+    rejection_reason = models.TextField(blank=True, null=True)
+    reviewed_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='split_requests_reviewed')
+    created_at = models.DateTimeField(blank=True, null=True)
+    reviewed_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         managed = False
-        db_table = 'member_profile'
+        db_table = 'team_split_requests'
