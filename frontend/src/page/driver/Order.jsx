@@ -9,12 +9,29 @@ import {
   ChevronRight,
   MapPin,
   Car,
+  CheckCircle,
+  XCircle,
+  AlertTriangle,
+  Stethoscope,
+  Shield,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
 // 1. 定義狀態對應的顯示文字與顏色
-// 狀態流程: confirmed -> heading(前往載客中) -> arrived(已抵達) -> onboard(去程進行中) -> completed(已抵達)
+// 狀態流程: pending_accept -> confirmed -> heading -> arrived -> onboard -> completed
 const STATUS_CONFIG = {
+  pending_accept: {
+    text: "待接單",
+    color: "bg-yellow-100 text-yellow-700",
+    nextAction: null,
+    nextStatus: null,
+  },
+  scheduled: {
+    text: "已排程",
+    color: "bg-blue-100 text-blue-700",
+    nextAction: "前往載客中",
+    nextStatus: "heading",
+  },
   confirmed: {
     text: "預約成功",
     color: "bg-blue-100 text-blue-700",
@@ -40,10 +57,16 @@ const STATUS_CONFIG = {
     nextStatus: "completed",
   },
   completed: {
-    text: "已抵達",
+    text: "已完成",
     color: "bg-green-100 text-green-700",
     nextAction: null,
     nextStatus: null,
+  },
+  ongoing: {
+    text: "進行中",
+    color: "bg-purple-100 text-purple-700",
+    nextAction: "完成行程",
+    nextStatus: "completed",
   },
   pending: {
     text: "待接",
@@ -66,71 +89,52 @@ export default function Order() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [actionLoading, setActionLoading] = useState(null); // 追蹤哪個訂單正在操作
 
   // 🔥 使用 AuthContext 取得登入用戶資訊
   const { user, isLoggedIn } = useAuth();
-  
-  // 🔥 動態決定司機 ID - 使用登入用戶的 ID
-  // 如果已登入且有 user.id，使用該 ID；否則使用預設值
-  const currentDriverId = isLoggedIn && user?.id ? user.id : 4;
+
+  // 🔥 使用 driver_profile_id（Drivers 表的 PK）而非 user.id
+  const currentDriverId =
+    isLoggedIn && user?.driver_profile_id ? user.driver_profile_id : 4;
   const currentDriverName = isLoggedIn && user?.name ? user.name : "司機";
+
+  // 用途對照表
+  const purposeMap = {
+    medical: "就醫",
+    non_medical: "非就醫",
+  };
 
   // 抓取訂單資料
   const fetchOrders = async () => {
     try {
       setLoading(true);
 
-      // 同時取得訂單列表與預約詳情，以正確顯示服務類型
-      const [ordersRes, reservationsRes] = await Promise.all([
-        axios.get(
-          `http://127.0.0.1:8000/api/driver-orders/?driver_id=${currentDriverId}`,
-        ),
-        axios.get(
-          `http://127.0.0.1:8000/api/reservations/?driver_id=${currentDriverId}`,
-        ),
-      ]);
-
-      // 建立預約對照表 (ID -> Reservation Data)
-      const reservationMap = {};
-      reservationsRes.data.forEach((r) => {
-        reservationMap[r.id] = r;
-      });
-
-      // 服務類型對照表
-      const serviceTypeMap = {
-        rehabilitation: "復康",
-        longterm: "長照",
-        selfpay: "自費",
-        standard: "一般",
-      };
+      const ordersRes = await axios.get(
+        `http://127.0.0.1:8000/api/driver-orders/?driver_id=${currentDriverId}`,
+      );
 
       const formattedData = ordersRes.data.map((item) => {
         // 後端回傳的時間已經是台北時區的本地時間（無時區標記）
-        // 直接從字串中提取日期和時間，不做時區轉換
         let dateStr = "";
         let timeStr = "";
 
         if (item.start) {
-          // item.start 格式範例: "2025-12-22T14:59:00"
           const [datePart, timePart] = item.start.split("T");
-          dateStr = datePart; // "2025-12-22"
-          timeStr = timePart ? timePart.slice(0, 5) : ""; // "14:59"
+          dateStr = datePart;
+          timeStr = timePart ? timePart.slice(0, 5) : "";
         }
 
-        const passengerName = item.title
-          ? item.title.split(" - ")[0]
-          : "未知乘客";
-        const statusKey = STATUS_CONFIG[item.status]
-          ? item.status
-          : "confirmed";
+        const passengerName = item.passenger_name || "未知乘客";
 
-        // 從 reservationMap 獲取真實服務類型
-        const reservation = reservationMap[item.id];
-        const rawType = reservation?.reserve_type || "standard";
-        const serviceTypeName = serviceTypeMap[rawType] || "一般";
-        
-        // 🔥 從 reservationMap 獲取乘客電話
-        const passengerPhone = reservation?.passenger_phone_display || item.phone || "無電話資料";
+        // 判斷是否為待接單（已排程但尚未確認接單）
+        const isPendingAccept =
+          item.status === "scheduled" && !item.assigned_driver_at;
+        const statusKey = isPendingAccept
+          ? "pending_accept"
+          : STATUS_CONFIG[item.status]
+            ? item.status
+            : "confirmed";
 
         return {
           id: `ORD-${item.id}`,
@@ -138,10 +142,14 @@ export default function Order() {
           date: dateStr,
           time: timeStr,
           passengerName: passengerName,
-          phone: passengerPhone,
+          phone: item.passenger_phone || "無電話資料",
           pickup: item.pickup,
           dropoff: item.dropoff,
-          serviceType: serviceTypeName,
+          serviceType: purposeMap[item.ride_purpose] || "一般",
+          ridePurpose: item.ride_purpose,
+          specialDemand: item.special_demand,
+          isSubsidized: item.is_subsidized,
+          isPendingAccept: isPendingAccept,
 
           status: statusKey,
           statusText: STATUS_CONFIG[statusKey].text,
@@ -166,9 +174,7 @@ export default function Order() {
 
   // 處理狀態更新按鈕
   const handleUpdateStatus = async (bookingId, newStatus) => {
-    // 取得當前操作的顯示文字
     const actionText = STATUS_CONFIG[newStatus]?.text || "新狀態";
-    // 根據狀態提供適當的確認訊息
     let confirmMessage = `確定更新狀態為「${actionText}」嗎？`;
     if (newStatus === "completed") {
       confirmMessage = "確定已抵達目的地並完成訂單嗎？";
@@ -181,7 +187,7 @@ export default function Order() {
     if (!window.confirm(confirmMessage)) return;
 
     try {
-      await axios.patch(`http://127.0.0.1:8000/api/reservations/${bookingId}/`, {
+      await axios.patch(`http://127.0.0.1:8000/api/rides/${bookingId}/`, {
         status: newStatus,
       });
       alert("✅ 狀態更新成功");
@@ -192,14 +198,61 @@ export default function Order() {
     }
   };
 
+  // §3.3 處理接單
+  const handleAccept = async (bookingId) => {
+    if (!window.confirm("確定要接受此訂單嗎？")) return;
+
+    setActionLoading(bookingId);
+    try {
+      await axios.post(`http://127.0.0.1:8000/api/rides/${bookingId}/accept/`, {
+        driver_id: currentDriverId,
+      });
+      alert("✅ 接單成功");
+      fetchOrders();
+    } catch (err) {
+      console.error("Accept failed", err);
+      alert("❌ 接單失敗，請稍後再試");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // §3.3 處理拒單
+  const handleReject = async (bookingId) => {
+    if (!window.confirm("確定要拒絕此訂單嗎？將通知組長重新分配。")) return;
+
+    setActionLoading(bookingId);
+    try {
+      await axios.post(`http://127.0.0.1:8000/api/rides/${bookingId}/reject/`, {
+        driver_id: currentDriverId,
+      });
+      alert("✅ 已拒絕接單，已通知組長");
+      fetchOrders();
+    } catch (err) {
+      console.error("Reject failed", err);
+      alert("❌ 操作失敗，請稍後再試");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   // 篩選邏輯
   const filteredBookings = useMemo(() => {
     let result = bookings;
     if (filterStatus !== "all") {
       if (filterStatus === "active") {
         result = result.filter((b) =>
-          ["confirmed", "heading", "arrived", "onboard"].includes(b.status),
+          [
+            "confirmed",
+            "scheduled",
+            "heading",
+            "arrived",
+            "onboard",
+            "ongoing",
+          ].includes(b.status),
         );
+      } else if (filterStatus === "pending_accept") {
+        result = result.filter((b) => b.status === "pending_accept");
       } else {
         result = result.filter((b) => b.status === filterStatus);
       }
@@ -222,9 +275,17 @@ export default function Order() {
       total: bookings.length,
       completed: bookings.filter((b) => b.status === "completed").length,
       active: bookings.filter((b) =>
-        ["confirmed", "heading", "arrived", "onboard"].includes(b.status),
+        [
+          "confirmed",
+          "scheduled",
+          "heading",
+          "arrived",
+          "onboard",
+          "ongoing",
+        ].includes(b.status),
       ).length,
-      upcoming: bookings.filter((b) => b.status === "pending").length,
+      pendingAccept: bookings.filter((b) => b.status === "pending_accept")
+        .length,
     };
   }, [bookings]);
 
@@ -253,10 +314,10 @@ export default function Order() {
               {stats.active}
             </div>
           </div>
-          <div className="bg-amber-50 p-4 rounded-xl border border-amber-200">
-            <div className="text-xs text-amber-700">待接/其他</div>
-            <div className="text-2xl font-bold text-amber-700">
-              {stats.upcoming}
+          <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-200">
+            <div className="text-xs text-yellow-700">待接單</div>
+            <div className="text-2xl font-bold text-yellow-700">
+              {stats.pendingAccept}
             </div>
           </div>
         </div>
@@ -273,6 +334,7 @@ export default function Order() {
           <div className="flex gap-2">
             {[
               { id: "all", label: "全部" },
+              { id: "pending_accept", label: "待接" },
               { id: "active", label: "進行中" },
               { id: "completed", label: "已完成" },
             ].map((btn) => (
@@ -334,7 +396,7 @@ export default function Order() {
                   </div>
 
                   {/* Info Grid - 欄位名稱更清楚 */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-4">
                     <div className="space-y-1">
                       <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
                         <User className="w-3.5 h-3.5" /> 乘客姓名
@@ -355,7 +417,7 @@ export default function Order() {
 
                     <div className="space-y-1">
                       <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                        <Car className="w-3.5 h-3.5" /> 服務類型
+                        <Stethoscope className="w-3.5 h-3.5" /> 乘車用途
                       </div>
                       <div className="text-base font-bold text-slate-900">
                         {b.serviceType}
@@ -379,6 +441,27 @@ export default function Order() {
                         {b.time}
                       </div>
                     </div>
+                  </div>
+
+                  {/* 標籤列：補助/自費 + 特殊需求 */}
+                  <div className="flex flex-wrap items-center gap-3 mb-5">
+                    {b.isSubsidized && (
+                      <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-black bg-emerald-50 text-emerald-700 border-2 border-emerald-400 shadow-sm transform hover:-translate-y-0.5 transition-transform">
+                        <Shield className="w-4 h-4 text-emerald-500" />
+                        長照補助
+                      </span>
+                    )}
+                    {!b.isSubsidized && (
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-bold bg-slate-50 text-slate-500 border border-slate-300">
+                        自費
+                      </span>
+                    )}
+                    {b.specialDemand && (
+                      <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-black bg-orange-50 text-orange-700 border-2 border-orange-400 shadow-sm transform hover:-translate-y-0.5 transition-transform">
+                        <AlertTriangle className="w-4 h-4 text-orange-500" />
+                        ⚠️ 特殊需求：{b.specialDemand}
+                      </span>
+                    )}
                   </div>
 
                   {/* Route Section - 強調地點顯示 */}
@@ -422,7 +505,30 @@ export default function Order() {
                   </div>
 
                   {/* Footer / Actions */}
-                  {b.nextAction && (
+                  {/* §3.3 接單/不接按鈕（待接單訂單） */}
+                  {b.isPendingAccept && (
+                    <div className="mt-6 pt-5 border-t border-slate-100 flex justify-end gap-3">
+                      <button
+                        onClick={() => handleReject(b.originalId)}
+                        disabled={actionLoading === b.originalId}
+                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-red-700 font-bold border-2 border-red-300 bg-red-50 hover:bg-red-100 shadow-sm hover:shadow-md transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        <span>不接</span>
+                      </button>
+                      <button
+                        onClick={() => handleAccept(b.originalId)}
+                        disabled={actionLoading === b.originalId}
+                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-white font-bold bg-emerald-600 hover:bg-emerald-700 shadow-sm hover:shadow-md transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                        <span>接單</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* 狀態流程按鈕（已接單訂單） */}
+                  {!b.isPendingAccept && b.nextAction && (
                     <div className="mt-6 pt-5 border-t border-slate-100 flex justify-end">
                       <button
                         onClick={() =>

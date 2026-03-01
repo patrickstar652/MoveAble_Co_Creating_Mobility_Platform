@@ -59,7 +59,7 @@ export default function Schedule() {
 
   // 🔥 使用 AuthContext 取得登入用戶資訊
   const { user, isLoggedIn } = useAuth();
-  
+
   // 🔥 動態決定司機 ID - 使用登入用戶的 ID
   // 如果已登入且有 user.id，使用該 ID；否則使用預設值
   const currentDriverId = isLoggedIn && user?.id ? user.id : 4;
@@ -85,7 +85,7 @@ export default function Schedule() {
   const generateTodayMockData = () => {
     const today = new Date();
     const todayStr = today.toISOString().split("T")[0];
-    
+
     return [
       {
         id: "MOCK-1",
@@ -392,11 +392,12 @@ export default function Schedule() {
           const realTodayBookings = bookings
             .filter((b) => b.date === todayStr)
             .sort((a, b) => a.time.localeCompare(b.time));
-          
+
           // 🎭 合併真實數據和示例數據（僅用於今日行程展示）
           const mockData = generateTodayMockData();
-          const todayBookings = [...mockData, ...realTodayBookings]
-            .sort((a, b) => a.time.localeCompare(b.time));
+          const todayBookings = [...mockData, ...realTodayBookings].sort(
+            (a, b) => a.time.localeCompare(b.time),
+          );
 
           return (
             <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -443,7 +444,10 @@ export default function Schedule() {
                     const now = new Date();
                     // 🎭 Mock 數據永遠不標記為已完成
                     const isMockData = booking.id.startsWith("MOCK-");
-                    const isCompleted = !isMockData && booking.fullDateTime && booking.fullDateTime < now;
+                    const isCompleted =
+                      !isMockData &&
+                      booking.fullDateTime &&
+                      booking.fullDateTime < now;
                     const serviceConfig = getServiceTypeConfig(
                       booking.serviceType,
                     );

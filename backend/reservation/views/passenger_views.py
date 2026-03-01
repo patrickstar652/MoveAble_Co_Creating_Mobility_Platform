@@ -17,7 +17,7 @@ class RideListCreateView(generics.ListCreateAPIView):
     serializer_class = RideSerializer
 
     def get_queryset(self):
-        queryset = Rides.objects.all().select_related('driver', 'passenger').order_by('-created_at')
+        queryset = Rides.objects.all().select_related('driver', 'passenger').defer('pickup_location', 'dropoff_location').order_by('-created_at')
 
         user_id = self.request.query_params.get('user_id')
         team_id = self.request.query_params.get('team_id')

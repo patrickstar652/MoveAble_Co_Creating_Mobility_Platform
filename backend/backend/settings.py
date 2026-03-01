@@ -94,6 +94,9 @@ DATABASES = {
         'PASSWORD': env('DB_PASSWORD'),
         'HOST': env('DB_HOST'),
         'PORT': env('DB_PORT'),
+        'OPTIONS': {
+            'options': '-c timezone=Asia/Taipei',
+        },
         'pool_mode':'session'
     }
 }
@@ -123,11 +126,11 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Taipei'
 
 USE_I18N = True
 
-USE_TZ = True
+USE_TZ = False
 
 
 # Static files (CSS, JavaScript, Images)
@@ -163,3 +166,11 @@ REST_FRAMEWORK = {
     # 但因為我們把 auth app 關了，所以必須設為 None，否則會報錯
     'UNAUTHENTICATED_USER': None,
 }
+
+# 1. 授權 Python 讀取資料夾 (這段絕對不能刪！)
+if os.name == 'nt':
+    os.add_dll_directory(r'C:\Program Files\PostgreSQL\17\bin')
+
+# 2. 指定正確的 DLL 檔名 (請依資料夾實際看到的數字修改，很可能是 35)
+GDAL_LIBRARY_PATH = r'C:\Program Files\PostgreSQL\17\bin\libgdal-35.dll'
+GEOS_LIBRARY_PATH = r'C:\Program Files\PostgreSQL\17\bin\libgeos_c.dll'

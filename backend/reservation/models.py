@@ -134,7 +134,7 @@ class Drivers(models.Model):
     team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
     has_stair_climber = models.BooleanField(default=False)
     notes = models.TextField(blank=True, null=True)
-    created_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='drivers_created')
+    created_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='drivers_created', db_column='created_by')
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
 
@@ -162,7 +162,7 @@ class Passengers(models.Model):
     health_condition = models.TextField(blank=True, null=True)
     preferred_driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
     notes = models.TextField(blank=True, null=True)
-    created_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='passengers_created')
+    created_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='passengers_created', db_column='created_by')
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
 

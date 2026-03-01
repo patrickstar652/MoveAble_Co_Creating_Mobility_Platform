@@ -25,24 +25,46 @@ class LoginView(APIView):
 
             # 簡易密碼驗證 (注意：實際生產環境應使用加密比對)
             if user.password_hash == password:
-                response_data = {
-                    'user_id': user.user_id,
-                    'phone_number': user.phone_number,
-                    'user_role': user.user_role,
-                    'driver_id': None,
-                    'is_team_leader': False,
-                    'team_id': None
+                # 角色對應 role_id: 1=乘客, 2=司機, 3=管理員
+                role_id_map = {
+                    'passenger': 1,
+                    'driver': 2,
+                    'admin': 3,
                 }
+
+                driver_profile_id = None
+                is_team_leader = False
+                team_id = None
+                driver_name = None
 
                 # 如果是司機或管理員，查詢 driver 資料
                 if user.user_role in ['driver', 'admin']:
                     try:
                         driver = Drivers.objects.get(user=user)
-                        response_data['driver_id'] = driver.driver_id
-                        response_data['team_id'] = driver.team_id
-                        response_data['is_team_leader'] = driver.is_team_leader
+                        driver_profile_id = driver.driver_id
+                        team_id = driver.team_id
+                        is_team_leader = driver.is_team_leader
+                        driver_name = driver.driver_name
+                        # 司機且為組長 → role_id 設為 4
+                        if is_team_leader:
+                            role_id_map[user.user_role] = 4
                     except Drivers.DoesNotExist:
                         pass
+
+                role_id = role_id_map.get(user.user_role, 1)
+
+                response_data = {
+                    'id': user.user_id,
+                    'phone_number': user.phone_number,
+                    'name': driver_name or user.phone_number,
+                    'email': None,
+                    'role': user.user_role,
+                    'role_id': role_id,
+                    'driver_profile_id': driver_profile_id,
+                    'is_team_leader': is_team_leader,
+                    'team_id': team_id,
+                    'profile_image_url': None,
+                }
 
                 return Response({
                     'status': 'success',
