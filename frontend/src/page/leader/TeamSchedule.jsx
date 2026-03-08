@@ -14,6 +14,7 @@ import {
   getWeekDates,
   formatDate,
 } from "../../utils/scheduleHelpers";
+import { useAuth } from "../../context/AuthContext";
 
 // 服務類型配置 (保持原樣)
 const SERVICE_TYPES = {
@@ -53,19 +54,19 @@ export default function TeamSchedule() {
   const [viewMode, setViewMode] = useState("calendar");
   const { isMobile, daysToShow } = useResponsiveView();
 
-  // ★★★ 模擬目前登入的組長 ID (實務上應從登入資訊取得) ★★★
-  // 請確保這個 ID 在資料庫中是「組長」且有「team_id」
-  const CURRENT_LEADER_ID = 5; // 🔥 組長 ID = 5
+  // 使用 AuthContext 取得登入用戶的 driver_id
+  const { user, isLoggedIn } = useAuth();
+  const CURRENT_LEADER_ID =
+    isLoggedIn && user?.driver_id ? user.driver_id : null;
 
   const [driverList, setDriverList] = useState([]);
   const [selectedDriverId, setSelectedDriverId] = useState("");
 
   // 1. 初始化：抓取「同組」的所有司機
   useEffect(() => {
+    if (!CURRENT_LEADER_ID) return;
     const fetchTeamDrivers = async () => {
       try {
-        // ★★★ 修改這裡：傳送 leader_id 給後端 ★★★
-        // 後端會根據這個 ID 去查 Team ID，只回傳同組的人
         const response = await axios.get(
           `http://127.0.0.1:8000/api/drivers/?leader_id=${CURRENT_LEADER_ID}`,
         );
@@ -75,7 +76,6 @@ export default function TeamSchedule() {
 
         // 預設選取列表中的第一位
         if (drivers && drivers.length > 0) {
-          // 如果列表裡有自己，預設選自己；否則選第一個
           const myself = drivers.find((d) => d.id === CURRENT_LEADER_ID);
           setSelectedDriverId(myself ? myself.id : drivers[0].id);
         }
@@ -84,7 +84,7 @@ export default function TeamSchedule() {
       }
     };
     fetchTeamDrivers();
-  }, []);
+  }, [CURRENT_LEADER_ID]);
 
   // 2. 當選取的司機 ID 改變，去抓該司機的行程
   useEffect(() => {
@@ -96,31 +96,40 @@ export default function TeamSchedule() {
         const ordersRes = await axios.get(
           `http://127.0.0.1:8000/api/driver-orders/?driver_id=${selectedDriverId}`,
         );
-        const reserveRes = await axios.get(
-          `http://127.0.0.1:8000/api/reservations/?driver_id=${selectedDriverId}`,
-        );
 
-        const reserveMap = {};
-        reserveRes.data.forEach((r) => (reserveMap[r.id] = r));
+        const ordersResData = ordersRes.data;
+        const eventsData = Array.isArray(ordersResData)
+          ? ordersResData
+          : ordersResData.events || [];
 
-        const formatted = ordersRes.data.map((item) => {
+        const formatted = eventsData.map((item) => {
           // 解析時間字串 (處理 ISO 格式)
-          const d = new Date(item.start);
+          const normalized = item.start
+            ? String(item.start).replace(" ", "T")
+            : "";
+          let d = normalized ? new Date(normalized) : new Date();
+          if (isNaN(d.getTime())) {
+            d = new Date();
+          }
           const y = d.getFullYear();
           const m = String(d.getMonth() + 1).padStart(2, "0");
           const dd = String(d.getDate()).padStart(2, "0");
           const hh = String(d.getHours()).padStart(2, "0");
           const mm = String(d.getMinutes()).padStart(2, "0");
 
+          const passengerName =
+            item.passenger_name ||
+            (item.title ? item.title.split("-")[0].trim() : "未知");
+
           return {
             id: `ORD-${item.id}`,
             date: `${y}-${m}-${dd}`,
             time: `${hh}:${mm}`,
-            passenger: item.title ? item.title.split("-")[0] : "未知",
+            passenger: passengerName,
             pickup: item.pickup,
             dropoff: item.dropoff,
-            serviceType: reserveMap[item.id]?.reserve_type || "standard",
-            notes: reserveMap[item.id]?.notes || "",
+            serviceType: "standard",
+            notes: item.special_demand || "",
             status: item.status,
           };
         });

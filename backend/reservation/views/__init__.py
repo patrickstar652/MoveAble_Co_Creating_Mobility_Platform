@@ -3,5 +3,5 @@
 
 from .auth_views import LoginView, LogoutView
 from .passenger_views import RideListCreateView, RideDetailView
-from .driver_views import DriverOrdersView, TeamDispatchView, TeamDispatchReleaseView, DriverStatusUpdateView, DriverListView, RideAcceptView, RideRejectView, RideAssignmentListCreateView
+from .driver_views import DriverOrdersView, TeamDispatchView, TeamDispatchReleaseView, DriverStatusUpdateView, DriverListView, RideAcceptView, RideRejectView, RideAssignmentListCreateView, DriverSelfRideCreateView, DriverProfileView, TeamListCreateView, TeamDetailView, DistrictListView, TeamSplitListCreateView, TeamSplitReviewView
 from .admin_views import NotificationListView

@@ -32,7 +32,7 @@ class LoginView(APIView):
                     'admin': 3,
                 }
 
-                driver_profile_id = None
+                driver_id = None
                 is_team_leader = False
                 team_id = None
                 driver_name = None
@@ -41,17 +41,12 @@ class LoginView(APIView):
                 if user.user_role in ['driver', 'admin']:
                     try:
                         driver = Drivers.objects.get(user=user)
-                        driver_profile_id = driver.driver_id
+                        driver_id = driver.driver_id
                         team_id = driver.team_id
                         is_team_leader = driver.is_team_leader
                         driver_name = driver.driver_name
-                        # 司機且為組長 → role_id 設為 4
-                        if is_team_leader:
-                            role_id_map[user.user_role] = 4
                     except Drivers.DoesNotExist:
                         pass
-
-                role_id = role_id_map.get(user.user_role, 1)
 
                 response_data = {
                     'id': user.user_id,
@@ -59,8 +54,7 @@ class LoginView(APIView):
                     'name': driver_name or user.phone_number,
                     'email': None,
                     'role': user.user_role,
-                    'role_id': role_id,
-                    'driver_profile_id': driver_profile_id,
+                    'driver_id': driver_id,
                     'is_team_leader': is_team_leader,
                     'team_id': team_id,
                     'profile_image_url': None,

@@ -7,8 +7,8 @@ import Form from "./page/passenger/Form.jsx";
 import DriverSelection from "./page/passenger/DriverSelection.jsx";
 import ReservationHistory from "./page/passenger/ReservationHistory.jsx";
 import BookingHome from "./page/passenger/BookingHome.jsx";
-import Register from './page/Register';
-import Member from './component/Member';
+import Register from "./page/Register";
+import Member from "./component/Member";
 
 // ========== 司機組頁面 ==========
 import Schedule from "./page/driver/Schedule.jsx";
@@ -26,7 +26,9 @@ import DispatchCenter from "./page/Manager/DispatchCenter.jsx";
 import ServiceArea from "./page/Manager/ServiceArea.jsx";
 import FleetManagement from "./page/Manager/FleetManagement.jsx";
 import DriverRequestReview from "./page/Manager/DriverRequestReview.jsx";
-import AdminPanel from './component/AdminPanel';
+import AdminTeamSplit from "./page/Manager/AdminTeamSplit.jsx";
+import AdminDistricts from "./page/Manager/AdminDistricts.jsx";
+import AdminPanel from "./component/AdminPanel";
 
 // ========== 共用 ==========
 import PlatformHome from "./page/PlatformHome.jsx";
@@ -79,10 +81,6 @@ const router = createBrowserRouter([
         element: <OrderDistribute />,
       },
       {
-        path: "leader/team",
-        element: <TeamStatus />,
-      },
-      {
         path: "leader/team-schedule",
         element: <TeamSchedule />,
       },
@@ -131,6 +129,18 @@ const router = createBrowserRouter([
   {
     path: "/admin",
     element: <AdminPanel />,
+  },
+  {
+    path: "/admin/teams",
+    element: <TeamStatus />,
+  },
+  {
+    path: "/admin/team-split",
+    element: <AdminTeamSplit />,
+  },
+  {
+    path: "/admin/districts",
+    element: <AdminDistricts />,
   },
 ]);
 

@@ -253,6 +253,11 @@ class RideAssignments(models.Model):
     )
     created_at = models.DateTimeField(blank=True, null=True)
     responded_at = models.DateTimeField(blank=True, null=True)
+    rejection_reason = models.TextField(
+        null=True,
+        blank=True,
+        verbose_name='拒絕/轉讓原因'
+    )
 
     class Meta:
         managed = False
@@ -376,7 +381,7 @@ class TeamSplitRequests(models.Model):
         default=SplitRequestStatusEnum.APPLIED,
     )
     rejection_reason = models.TextField(blank=True, null=True)
-    reviewed_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='split_requests_reviewed')
+    reviewed_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='split_requests_reviewed', db_column='reviewed_by')
     created_at = models.DateTimeField(blank=True, null=True)
     reviewed_at = models.DateTimeField(blank=True, null=True)
 

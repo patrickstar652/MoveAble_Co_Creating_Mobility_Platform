@@ -29,20 +29,285 @@ const getPurposeTag = (purpose) => {
   switch (purpose) {
     case "medical":
       return {
-        label: "就醫",
-        color: "bg-rose-50 text-rose-600 ring-1 ring-rose-500/30",
+        label: "🏥 就醫",
+        color: "bg-rose-100 text-rose-800 border border-rose-200",
       };
     case "non_medical":
       return {
-        label: "非就醫",
-        color: "bg-indigo-50 text-indigo-600 ring-1 ring-indigo-500/30",
+        label: "🚶 非就醫",
+        color: "bg-indigo-100 text-indigo-800 border border-indigo-200",
       };
     default:
       return {
-        label: purpose || "未分類",
-        color: "bg-gray-50 text-gray-600 ring-1 ring-gray-500/30",
+        label: `🏷️ ${purpose || "未分類"}`,
+        color: "bg-gray-100 text-gray-800 border border-gray-200",
       };
   }
+};
+
+// ─── 司機水平時間軸卡片 (Accordion + Light Timeline) ───────────────────────────
+const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  // 時間解析 helper (回傳分鐘數)
+  const parseTime = (str) => {
+    if (!str) return 0;
+    const [h, m] = str.split(":").map(Number);
+    return h * 60 + (m || 0);
+  };
+
+  const oTimeStr = order.time ? order.time.substring(0, 5) : "12:00";
+  const oTimeVal = parseTime(oTimeStr);
+
+  // 定義時間軸區間：以訂單時間往前推 2 小時，總共顯示 6 個小時 (例如 15:00 ~ 20:00)
+  const windowStartMins = Math.floor(oTimeVal / 60) * 60 - 120;
+  const windowEndMins = windowStartMins + 300; // 5 hours width, 6 ticks
+
+  const ticks = [0, 1, 2, 3, 4, 5].map((i) => {
+    const h = Math.floor(windowStartMins / 60) + i;
+    // 支援跨夜顯示
+    const displayH = h % 24;
+    return `${String(displayH).padStart(2, "0")}:00`;
+  });
+
+  // 將所有事件統一整理成陣列以便渲染
+  let scheduleItems = (driver.today_rides || []).map((r) => {
+    const s = parseTime(r.time);
+    const e = parseTime(r.end_time);
+    return {
+      id: r.id,
+      timeStr: `${r.time} - ${r.end_time}`,
+      timeVal: s,
+      endTimeVal: e,
+      isConflict: false,
+    };
+  });
+
+  let hasConflict = false;
+
+  // 衝突檢測：判斷此待派訂單時間是否落在任何一個既有行程的時段內
+  scheduleItems.forEach((ev) => {
+    if (ev.timeVal <= oTimeVal && oTimeVal < ev.endTimeVal) {
+      ev.isConflict = true;
+      hasConflict = true;
+    }
+  });
+
+  const tripCount = driver.today_trip_count || 0;
+
+  // 計算座標的 helper (百分比)
+  const getLeftPct = (mins) => {
+    return Math.max(0, Math.min(100, ((mins - windowStartMins) / 300) * 100));
+  };
+  const getWidthPct = (start, end) => {
+    const s = Math.max(windowStartMins, start);
+    const e = Math.min(windowEndMins, end);
+    return Math.max(0, ((e - s) / 300) * 100);
+  };
+
+  return (
+    <div
+      className={`border rounded-xl overflow-hidden bg-white ${
+        hasConflict ? "border-rose-300" : "border-slate-200"
+      } shadow-sm transition-all mb-2 flex flex-col`}
+    >
+      {/* 司機標頭 (點擊可展開折疊) */}
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className={`w-full flex justify-between items-center p-3 transition-colors ${
+          isOpen ? "bg-slate-50 border-b border-slate-100" : "hover:bg-slate-50"
+        } ${hasConflict && !isOpen ? "bg-rose-50/40" : ""}`}
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-sm">
+            {driver.status === "online" ? "🟢" : "⚪"}
+          </span>
+          <span className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+            {driver.name}
+            {hasConflict && !isOpen && (
+              <span className="text-rose-600 text-[10px] px-2 py-0.5 border border-rose-200 bg-rose-50 rounded-md font-bold shadow-sm">
+                ⚠️ 時間重疊
+              </span>
+            )}
+          </span>
+        </div>
+        <div className="flex items-center gap-3 text-xs tracking-wide text-slate-500 font-medium">
+          <span className="bg-slate-200/60 text-slate-600 px-2 py-0.5 rounded-md font-medium shrink-0">
+            今日 {tripCount} 趟
+          </span>
+          <svg
+            className={`w-4 h-4 text-slate-400 transition-transform ${
+              isOpen ? "rotate-180" : ""
+            }`}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M19 9l-7 7-7-7"
+            />
+          </svg>
+        </div>
+      </button>
+
+      {/* 展開後的內容：亮色系水平時間軸 + 指派按鈕 */}
+      {isOpen && (
+        <div className="absolute top-[calc(100%+12px)] right-0 w-[640px] z-[110] p-5 bg-white border border-slate-200 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.15)] rounded-3xl flex flex-col gap-4">
+          <div className="bg-white rounded-xl flex flex-col gap-4 font-mono relative">
+            {/* 左側：時間軸本體 */}
+            <div className="flex-1 flex flex-col justify-between">
+              {/* 時間軸繪製區 */}
+              <div className="relative w-full h-[70px] mt-2 mb-2 shrink-0">
+                {/* 橫向主軸線 */}
+                <div className="absolute top-[30px] left-0 w-full h-[2px] bg-slate-200 rounded-full"></div>
+
+                {/* 刻度標籤與短線 */}
+                {ticks.map((t, i) => (
+                  <div key={`tick-${i}`}>
+                    {/* 標籤 */}
+                    <div
+                      className="absolute top-[-6px] transform -translate-x-1/2 text-[13px] font-bold text-slate-400 select-none"
+                      style={{ left: `${i * 20}%` }}
+                    >
+                      {t}
+                    </div>
+                    {/* 短線 */}
+                    <div
+                      className="absolute top-[26px] w-[2px] h-[10px] bg-slate-300 transform -translate-x-1/2 rounded-full"
+                      style={{ left: `${i * 20}%` }}
+                    ></div>
+                  </div>
+                ))}
+
+                {/* 既有排程區塊 */}
+                {scheduleItems.map((ev, i) => {
+                  if (
+                    ev.endTimeVal < windowStartMins ||
+                    ev.timeVal > windowEndMins
+                  )
+                    return null;
+                  const left = getLeftPct(ev.timeVal);
+                  const width = getWidthPct(ev.timeVal, ev.endTimeVal);
+
+                  return (
+                    <div
+                      key={i}
+                      className={`absolute top-[42px] h-[24px] text-[12px] flex items-center justify-center font-bold tracking-widest whitespace-nowrap shadow-sm border rounded transition-all z-10 ${
+                        ev.isConflict
+                          ? "bg-rose-100/90 text-rose-700 border-rose-300"
+                          : "bg-slate-200/90 text-slate-700 border-slate-300"
+                      }`}
+                      style={{ left: `${left}%`, width: `${width}%` }}
+                      title={`已排程: ${ev.timeStr}`}
+                    >
+                      {width > 12 && (
+                        <span>
+                          [ {ev.isConflict ? "❗ 已排程" : "已排程"} ]
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {/* 待派單位置指示標記 (固定一段寬度表示) */}
+                {(() => {
+                  const oLeft = getLeftPct(oTimeVal);
+                  const oWidth = getWidthPct(oTimeVal, oTimeVal + 45); // 視覺佔幅 45 分鐘作為對比
+                  if (
+                    oTimeVal >= windowStartMins &&
+                    oTimeVal <= windowEndMins
+                  ) {
+                    return (
+                      <div
+                        className="absolute top-[42px] h-[24px] bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,rgba(0,0,0,0.03)_2px,rgba(0,0,0,0.03)_4px)] border-2 border-dashed border-slate-400 text-slate-800 flex items-center justify-center text-[12px] tracking-widest whitespace-nowrap z-20 font-black rounded sm"
+                        style={{ left: `${oLeft}%`, width: `${oWidth}%` }}
+                        title={`待派單: ${oTimeStr}`}
+                      >
+                        <span className="bg-white/95 px-2 py-0.5 shadow-sm rounded backdrop-blur-sm">
+                          [ 此單 ]
+                        </span>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
+              </div>
+
+              {/* 狀態列 與 操作按鈕 (並排) */}
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-5">
+                <div className="text-[14px] flex items-center gap-2.5 font-bold tracking-wide">
+                  狀態：
+                  {hasConflict ? (
+                    <span className="text-rose-600 flex items-center gap-1.5 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
+                      <span>✕</span> 時段重疊
+                    </span>
+                  ) : (
+                    <span className="text-emerald-600 flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                      <span>✓</span> 時段充裕
+                    </span>
+                  )}
+                </div>
+
+                {/* 右側：指派按鈕 */}
+                <div className="w-[140px] shrink-0">
+                  <button
+                    disabled={isGrabbing}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (
+                        window.confirm(
+                          `確定要將這筆訂單指派給【${
+                            driver.raw_name || driver.name
+                          }】嗎？\n${
+                            hasConflict ? "⚠️ 警告：此司機時段有重疊！\n\n" : ""
+                          }`,
+                        )
+                      ) {
+                        onGrab(order.id, driver.id);
+                        setIsOpen(false);
+                      }
+                    }}
+                    className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-widest shadow-sm transition-all flex items-center justify-center gap-2 ${
+                      hasConflict
+                        ? "bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 disabled:opacity-50"
+                        : "bg-slate-800 text-white border border-transparent hover:bg-slate-700 disabled:opacity-50 hover:-translate-y-0.5 active:translate-y-0"
+                    }`}
+                  >
+                    {isGrabbing ? (
+                      <svg
+                        className="animate-spin h-5 w-5 text-current"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                          className="opacity-25"
+                        ></circle>
+                        <path
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          className="opacity-75"
+                        ></path>
+                      </svg>
+                    ) : (
+                      "指派給他"
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 };
 
 // ─── 訂單卡片元件 ────────────────────────────────────────────
@@ -53,6 +318,7 @@ function OrderCard({
   onGrab,
   onRelease,
   currentDriverId,
+  zIndex = 1,
 }) {
   const purpose = getPurposeTag(order.ride_purpose);
   const isGrabbing = grabbing === order.id;
@@ -63,56 +329,57 @@ function OrderCard({
 
   return (
     <div
-      className={`relative overflow-hidden bg-white p-6 rounded-2xl shadow-sm border transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
+      className={`relative bg-white p-6 rounded-2xl shadow-sm border transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
         isReassign
-          ? "border-orange-100 ring-1 ring-orange-400/20 before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-gradient-to-b before:from-orange-400 before:to-amber-500"
-          : "border-slate-100 before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-gradient-to-b before:from-blue-500 before:to-indigo-500"
+          ? "border-orange-100 ring-1 ring-orange-400/20 before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-gradient-to-b before:from-orange-400 before:to-amber-500 before:rounded-l-2xl"
+          : "border-slate-100 before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-gradient-to-b before:from-blue-500 before:to-indigo-500 before:rounded-l-2xl"
       }`}
+      style={{ zIndex }}
     >
       <div className="flex flex-col lg:flex-row lg:items-stretch gap-8 pl-2">
         {/* ─ 左側：訂單資訊 ─ */}
         <div className="flex-1 space-y-5">
           {/* 頂部標籤列 */}
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="bg-slate-100 text-slate-600 text-[11px] font-bold px-2.5 py-1 rounded-full uppercase tracking-widest">
+            <span className="bg-slate-200 text-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-md uppercase tracking-widest shadow-sm">
               RIDE-{order.id}
             </span>
             {isReassign ? (
-              <span className="bg-orange-50 text-orange-600 text-xs font-bold px-3 py-1 rounded-full ring-1 ring-orange-500/30 flex items-center gap-1.5 shadow-sm">
+              <span className="bg-orange-100 text-orange-800 text-xs font-bold px-3 py-1 rounded-md border border-orange-300 flex items-center gap-1.5 shadow-sm">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-600"></span>
                 </span>
                 待重新指派
               </span>
             ) : (
-              <span className="bg-blue-50 text-blue-600 text-xs font-bold px-3 py-1 rounded-full ring-1 ring-blue-500/30 flex items-center gap-1.5 shadow-sm">
+              <span className="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-md border border-blue-300 flex items-center gap-1.5 shadow-sm">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
                 </span>
                 新媒合
               </span>
             )}
             <span
-              className={`text-xs font-bold px-3 py-1 rounded-full shadow-sm ${purpose.color}`}
+              className={`text-xs font-bold px-3 py-1 rounded-md shadow-sm ${purpose.color}`}
             >
               {purpose.label}
             </span>
             {order.is_subsidized && (
-              <span className="bg-amber-50 text-amber-600 text-xs font-bold px-3 py-1 rounded-full ring-1 ring-amber-500/30 shadow-sm">
-                💰 補助案
+              <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-md border border-amber-300 shadow-sm">
+                💰 長照補助案
               </span>
             )}
             {rejectedCount > 0 && (
-              <span className="bg-rose-50 text-rose-600 text-xs font-bold px-3 py-1 rounded-full ring-1 ring-rose-500/30 shadow-sm flex items-center gap-1">
+              <span className="bg-rose-100 text-rose-800 text-xs font-bold px-3 py-1 rounded-md border border-rose-300 shadow-sm flex items-center gap-1">
                 ⚠️ 已被拒 {rejectedCount} 次
               </span>
             )}
           </div>
 
           {/* 主要資訊區塊 */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="flex flex-col gap-4">
             {/* 乘客資訊 */}
             <div>
               <div className="flex items-baseline gap-3">
@@ -174,9 +441,48 @@ function OrderCard({
               </div>
             </div>
 
-            {/* 原指定司機警告（僅 team_assist 顯示） */}
-            {isReassign && order.preferred_driver_name && (
-              <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3 text-sm text-orange-800 shadow-sm max-w-sm shrink-0">
+            {/* 司機拒單紀錄 */}
+            {rejectedCount > 0 ? (
+              <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 mt-2">
+                <div className="flex items-center gap-2 font-bold mb-2">
+                  <svg
+                    className="w-4 h-4 text-orange-500"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                      clipRule="evenodd"
+                    ></path>
+                  </svg>
+                  過往拒單紀錄 ({rejectedCount} 次)
+                </div>
+                <div className="pl-6 space-y-2.5 max-h-32 overflow-y-auto pr-1">
+                  {(order.assignment_logs || [])
+                    .filter((l) => l.status === "rejected")
+                    .map((log) => (
+                      <div
+                        key={log.assignment_id}
+                        className="text-orange-700/90 leading-snug"
+                      >
+                        <div className="font-semibold">
+                          {log.driver__driver_name || "未知司機"}{" "}
+                          <span className="text-orange-900/40 text-[10px] font-normal">
+                            (ID: {log.driver_id})
+                          </span>
+                        </div>
+                        {log.rejection_reason && (
+                          <div className="text-orange-950 bg-white/70 px-3 py-2 rounded-lg mt-1.5 font-bold text-sm border border-orange-200/60 shadow-sm">
+                            {log.rejection_reason}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ) : isReassign && order.preferred_driver_name ? (
+              <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 flex items-center justify-between mt-2">
                 <div className="flex items-center gap-2 font-bold mb-1">
                   <svg
                     className="w-4 h-4 text-orange-500"
@@ -193,12 +499,12 @@ function OrderCard({
                 </div>
                 <div className="pl-6 text-orange-700/80">
                   {order.preferred_driver_name}{" "}
-                  <span className="text-orange-900/40 text-xs ml-1">
+                  <span className="text-orange-900/40 text-xs ml-1 font-normal">
                     (ID: {order.preferred_driver_id})
                   </span>
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
 
           {/* 地址路線 */}
@@ -349,7 +655,7 @@ function OrderCard({
                           d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
                         ></path>
                       </svg>
-                      自己扛！指派給我
+                      我要接單
                     </>
                   ) : (
                     <>
@@ -366,7 +672,7 @@ function OrderCard({
                           d="M13 10V3L4 14h7v7l9-11h-7z"
                         ></path>
                       </svg>
-                      我要搶單
+                      我要接單
                     </>
                   )}
                 </div>
@@ -399,57 +705,23 @@ function OrderCard({
                 </svg>
                 {isReassign ? "重新指派給組員" : "指派給其他組員"}
               </label>
-              <div className="relative">
-                <select
-                  className="w-full appearance-none bg-white border border-slate-200/80 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all cursor-pointer"
-                  defaultValue=""
-                  disabled={isGrabbing}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val) {
-                      const targetMember = members.find(
-                        (m) => m.id === parseInt(val),
-                      );
-                      const statusHint = targetMember
-                        ? `(目前狀態: ${getDriverStatusText(targetMember.status)})`
-                        : "";
-
-                      if (
-                        window.confirm(
-                          `確定要將這筆訂單指派給【${targetMember?.raw_name || targetMember?.name}】嗎？\n${statusHint}`,
-                        )
-                      ) {
-                        onGrab(order.id, val);
-                      } else {
-                        e.target.value = "";
-                      }
-                    }
-                  }}
-                >
-                  <option value="" disabled>
-                    -- 選擇指派對象 --
-                  </option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.status === "online" ? "🟢" : "⚪"} {m.name}
-                    </option>
+              <div className="flex flex-col gap-1 mt-3">
+                {members
+                  .filter((m) => m.id !== currentDriverId) // 過濾掉組長自己
+                  .map((m, index) => (
+                    <div
+                      key={m.id}
+                      className="relative group"
+                      style={{ zIndex: 50 - index }}
+                    >
+                      <DriverTimelineCard
+                        driver={m}
+                        order={order}
+                        isGrabbing={isGrabbing}
+                        onGrab={onGrab}
+                      />
+                    </div>
                   ))}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
-                  <svg
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M19 9l-7 7-7-7"
-                    ></path>
-                  </svg>
-                </div>
               </div>
             </div>
 
@@ -503,8 +775,9 @@ export default function Dispatch() {
   const [activeTab, setActiveTab] = useState("grab");
 
   const { user, isLoggedIn } = useAuth();
-  const CURRENT_DRIVER_ID =
-    isLoggedIn && user?.driver_profile_id ? user.driver_profile_id : null;
+  const CURRENT_DRIVER_ID = isLoggedIn
+    ? user?.driver_id || user?.driver_profile_id
+    : null;
 
   // ─── 載入資料 ─────────────────────────────────────────────
   const fetchData = async () => {
@@ -805,7 +1078,7 @@ export default function Dispatch() {
           </div>
         ) : (
           <div className="grid gap-6">
-            {currentOrders.map((order) => (
+            {currentOrders.map((order, index) => (
               <OrderCard
                 key={order.id}
                 order={order}
@@ -814,6 +1087,7 @@ export default function Dispatch() {
                 onGrab={handleGrab}
                 onRelease={handleRelease}
                 currentDriverId={CURRENT_DRIVER_ID}
+                zIndex={100 - index}
               />
             ))}
           </div>
