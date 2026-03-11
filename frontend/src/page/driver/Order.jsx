@@ -14,6 +14,8 @@ import {
   AlertTriangle,
   Stethoscope,
   Shield,
+  Users,
+  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
@@ -90,6 +92,14 @@ export default function Order() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionLoading, setActionLoading] = useState(null); // 追蹤哪個訂單正在操作
+  const [expandedOrders, setExpandedOrders] = useState({}); // 追蹤展開的訂單
+
+  const toggleExpand = (id) => {
+    setExpandedOrders((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
 
   // 分頁狀態
   const [currentPage, setCurrentPage] = useState(1);
@@ -161,10 +171,13 @@ export default function Order() {
           passengerName: passengerName,
           phone: item.passenger_phone || "無電話資料",
           pickup: item.pickup,
+          pickupDescription: item.pickup_description,
           dropoff: item.dropoff,
+          dropoffDescription: item.dropoff_description,
           serviceType: purposeMap[item.ride_purpose] || "一般",
           ridePurpose: item.ride_purpose,
           specialDemand: item.special_demand,
+          companionCount: item.companion_count,
           isSubsidized: item.is_subsidized,
           isPendingAccept: isPendingAccept,
 
@@ -422,186 +435,286 @@ export default function Order() {
                   key={b.id}
                   className={`group relative bg-white rounded-2xl border ${borderColorClass} shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden`}
                 >
-                  {/* 左側狀態條 */}
                   <div
                     className={`absolute left-0 top-0 bottom-0 w-2 ${accentColorClass}`}
                   />
 
-                  <div className="p-6 pl-8">
-                    {/* Header: ID & Status */}
-                    <div className="flex flex-wrap justify-between items-center gap-4 mb-6 pb-4 border-b border-slate-100">
-                      <div className="flex items-center gap-3">
-                        <span className="text-slate-500 font-bold text-sm">
-                          訂單編號
-                        </span>
-                        <span className="bg-slate-800 text-white px-3 py-1 rounded-lg text-lg font-mono font-bold tracking-tight">
+                  {/* ─ 常駐摘要列 ─ */}
+                  <div
+                    onClick={() => toggleExpand(b.id)}
+                    className="flex flex-wrap lg:flex-nowrap justify-between items-center gap-4 p-4 pl-8 cursor-pointer hover:bg-slate-50/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-x-8 gap-y-3 flex-wrap lg:flex-nowrap flex-1">
+                      {/* ID & Status */}
+                      <div className="flex items-center gap-3 w-40 shrink-0">
+                        <span className="text-slate-600 font-bold font-mono">
                           {b.id.replace("ORD-", "#")}
                         </span>
-                      </div>
-                      <span
-                        className={`px-4 py-1.5 rounded-full text-sm font-bold border flex items-center gap-2 shadow-sm ${b.statusColor
-                          .replace("bg-", "border-")
-                          .replace("100", "200")} ${b.statusColor}`}
-                      >
-                        <div
-                          className={`w-2 h-2 rounded-full bg-current opacity-60`}
-                        />
-                        {b.statusText}
-                      </span>
-                    </div>
-
-                    {/* Info Grid - 欄位名稱更清楚 */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-4">
-                      <div className="space-y-1">
-                        <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                          <User className="w-3.5 h-3.5" /> 乘客姓名
-                        </div>
-                        <div className="text-base font-bold text-slate-900">
-                          {b.passengerName}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                          📞 聯絡電話
-                        </div>
-                        <div className="text-base font-bold text-slate-900">
-                          {b.phone}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                          <Stethoscope className="w-3.5 h-3.5" /> 乘車用途
-                        </div>
-                        <div className="text-base font-bold text-slate-900">
-                          {b.serviceType}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5" /> 預約日期
-                        </div>
-                        <div className="text-base font-bold text-slate-900">
-                          {b.date}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" /> 預約時間
-                        </div>
-                        <div className="text-base font-bold text-slate-900">
-                          {b.time}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* 標籤列：補助/自費 + 特殊需求 */}
-                    <div className="flex flex-wrap items-center gap-3 mb-5">
-                      {b.isSubsidized && (
-                        <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-black bg-emerald-50 text-emerald-700 border-2 border-emerald-400 shadow-sm transform hover:-translate-y-0.5 transition-transform">
-                          <Shield className="w-4 h-4 text-emerald-500" />
-                          長照補助
+                        <span
+                          className={`px-2.5 py-1 rounded border shadow-sm text-xs font-bold ${b.statusColor.replace("bg-", "border-").replace("100", "200")} ${b.statusColor}`}
+                        >
+                          {b.statusText}
                         </span>
-                      )}
-                      {!b.isSubsidized && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-bold bg-slate-50 text-slate-500 border border-slate-300">
+                      </div>
+
+                      {/* Passenger */}
+                      <div className="flex items-center gap-2 w-32 shrink-0 text-slate-700 font-bold">
+                        <User className="w-4 h-4 text-slate-400" />
+                        {b.passengerName}
+                      </div>
+
+                      {/* Date */}
+                      <div className="flex items-center gap-2 w-44 shrink-0 text-slate-600 font-medium whitespace-nowrap">
+                        <Calendar className="w-4 h-4 text-slate-400" />
+                        <span className="text-slate-400 font-bold text-xs">
+                          預約日期
+                        </span>
+                        {b.date}
+                      </div>
+
+                      {/* Time */}
+                      <div className="flex items-center gap-2 w-40 shrink-0 text-slate-600 font-medium whitespace-nowrap">
+                        <Clock className="w-4 h-4 text-slate-400" />
+                        <span className="text-slate-400 font-bold text-xs">
+                          預約時間
+                        </span>
+                        {b.time}
+                      </div>
+                    </div>
+
+                    {/* Right side icons & expand */}
+                    <div className="flex items-center gap-4 shrink-0">
+                      {b.isSubsidized ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
+                          <Shield className="w-3.5 h-3.5 text-emerald-500" />
+                          長照
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-50 text-slate-500 border border-slate-200 shadow-sm">
                           自費
                         </span>
                       )}
-                      {b.specialDemand && (
-                        <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-black bg-orange-50 text-orange-700 border-2 border-orange-400 shadow-sm transform hover:-translate-y-0.5 transition-transform">
-                          <AlertTriangle className="w-4 h-4 text-orange-500" />
-                          ⚠️ 特殊需求：{b.specialDemand}
-                        </span>
+                      <ChevronDown
+                        className={`w-5 h-5 text-slate-400 transition-transform ${expandedOrders[b.id] ? "rotate-180" : ""}`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* ─ 展開的詳細資訊 ─ */}
+                  {expandedOrders[b.id] && (
+                    <div className="flex flex-col lg:flex-row lg:items-stretch gap-8 p-6 pl-8 border-t border-slate-100 bg-slate-50/30">
+                      {/* ─ 左側：訂單資訊 ─ */}
+                      <div className="flex-1">
+                        {/* Info Grid - 欄位名稱更清楚 */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              <User className="w-3.5 h-3.5" /> 乘客姓名
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {b.passengerName}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              📞 聯絡電話
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {b.phone}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              <Stethoscope className="w-3.5 h-3.5" /> 乘車用途
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {b.serviceType}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5" /> 預約日期
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {b.date}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5" /> 預約時間
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {b.time}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              <Users className="w-3.5 h-3.5" /> 陪同者
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {b.companionCount
+                                ? `${b.companionCount} 人`
+                                : "無"}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5" /> 特殊需求
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {b.specialDemand || "無"}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Route Section - 強調地點顯示 */}
+                        <div className="relative pl-2 pb-2 mb-2">
+                          {/* Timeline Line */}
+                          <div className="absolute left-[15px] top-6 bottom-12 w-0.5 bg-slate-300" />
+
+                          {/* Pickup */}
+                          <div className="relative flex items-start gap-4 mb-4">
+                            <div className="relative z-10 w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center border-2 border-blue-500 mt-1 flex-shrink-0">
+                              <span className="text-blue-700 font-bold text-xs">
+                                上
+                              </span>
+                            </div>
+                            <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-200 hover:border-blue-300 transition-colors">
+                              <p className="text-sm font-bold text-blue-600 mb-1 flex items-center gap-1">
+                                上車地點
+                              </p>
+                              <p className="text-lg font-bold text-slate-900 leading-snug">
+                                {b.pickup}
+                              </p>
+                              {b.pickupDescription && (
+                                <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
+                                  📍 {b.pickupDescription}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Dropoff */}
+                          <div className="relative flex items-start gap-4">
+                            <div className="relative z-10 w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center border-2 border-orange-500 mt-1 flex-shrink-0">
+                              <span className="text-orange-700 font-bold text-xs">
+                                下
+                              </span>
+                            </div>
+                            <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-200 hover:border-orange-300 transition-colors">
+                              <p className="text-sm font-bold text-orange-600 mb-1 flex items-center gap-1">
+                                下車地點
+                              </p>
+                              <p className="text-lg font-bold text-slate-900 leading-snug">
+                                {b.dropoff}
+                              </p>
+                              {b.dropoffDescription && (
+                                <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
+                                  📍 {b.dropoffDescription}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* ─ 右側：操作面板 ─ */}
+                      {(b.isPendingAccept || b.nextAction) && (
+                        <div className="lg:w-72 shrink-0 flex flex-col justify-center">
+                          <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 shadow-inner h-full flex flex-col justify-center space-y-4">
+                            {b.isPendingAccept && (
+                              <>
+                                <button
+                                  onClick={() => handleAccept(b.originalId)}
+                                  disabled={actionLoading === b.originalId}
+                                  className="group relative w-full overflow-hidden rounded-xl font-bold text-white shadow-lg transition-all duration-300 bg-gradient-to-r from-emerald-500 to-teal-500 hover:shadow-emerald-500/30 hover:-translate-y-0.5 disabled:opacity-50 disabled:shadow-none disabled:hover:translate-y-0"
+                                >
+                                  <div className="absolute inset-0 w-full h-full bg-white/20 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0"></div>
+                                  <div className="relative py-3.5 px-4 flex items-center justify-center gap-2">
+                                    {actionLoading === b.originalId ? (
+                                      <>
+                                        <svg
+                                          className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          fill="none"
+                                          viewBox="0 0 24 24"
+                                        >
+                                          <circle
+                                            className="opacity-25"
+                                            cx="12"
+                                            cy="12"
+                                            r="10"
+                                            stroke="currentColor"
+                                            strokeWidth="4"
+                                          ></circle>
+                                          <path
+                                            className="opacity-75"
+                                            fill="currentColor"
+                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                          ></path>
+                                        </svg>
+                                        處理中...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <CheckCircle className="w-5 h-5 group-hover:animate-bounce" />
+                                        我要接單
+                                      </>
+                                    )}
+                                  </div>
+                                </button>
+
+                                <div className="relative flex items-center py-1">
+                                  <div className="flex-grow border-t border-slate-200"></div>
+                                  <span className="flex-shrink-0 mx-3 text-xs font-bold text-slate-400 uppercase tracking-widest">
+                                    OR
+                                  </span>
+                                  <div className="flex-grow border-t border-slate-200"></div>
+                                </div>
+
+                                <button
+                                  onClick={() =>
+                                    handleRejectClick(b.originalId)
+                                  }
+                                  disabled={actionLoading === b.originalId}
+                                  className="w-full py-2.5 rounded-xl text-sm font-bold transition-all border border-rose-200 text-rose-600 bg-white shadow-sm hover:bg-rose-50 hover:border-rose-300 flex items-center justify-center gap-2 disabled:opacity-50 group"
+                                >
+                                  <XCircle className="w-4 h-4 transition-transform group-hover:-rotate-90 duration-300" />
+                                  轉讓訂單
+                                </button>
+                              </>
+                            )}
+
+                            {!b.isPendingAccept && b.nextAction && (
+                              <button
+                                onClick={() =>
+                                  handleUpdateStatus(b.originalId, b.nextStatus)
+                                }
+                                className={`group relative w-full overflow-hidden rounded-xl font-bold text-white shadow-lg transition-all duration-300 hover:-translate-y-0.5 ${
+                                  b.nextStatus === "completed"
+                                    ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:shadow-emerald-500/30"
+                                    : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-blue-500/30"
+                                }`}
+                              >
+                                <div className="absolute inset-0 w-full h-full bg-white/20 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0"></div>
+                                <div className="relative py-3.5 px-4 flex items-center justify-center gap-2">
+                                  <Navigation className="w-5 h-5" />
+                                  <span>{b.nextAction}</span>
+                                  <ChevronRight className="w-5 h-5 opacity-80" />
+                                </div>
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
-
-                    {/* Route Section - 強調地點顯示 */}
-                    <div className="relative pl-2 pb-2 mb-2">
-                      {/* Timeline Line */}
-                      <div className="absolute left-[15px] top-6 bottom-12 w-0.5 bg-slate-300" />
-
-                      {/* Pickup */}
-                      <div className="relative flex items-start gap-4 mb-4">
-                        <div className="relative z-10 w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center border-2 border-blue-500 mt-1 flex-shrink-0">
-                          <span className="text-blue-700 font-bold text-xs">
-                            上
-                          </span>
-                        </div>
-                        <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-200 hover:border-blue-300 transition-colors">
-                          <p className="text-sm font-bold text-blue-600 mb-1 flex items-center gap-1">
-                            上車地點
-                          </p>
-                          <p className="text-lg font-bold text-slate-900 leading-snug">
-                            {b.pickup}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Dropoff */}
-                      <div className="relative flex items-start gap-4">
-                        <div className="relative z-10 w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center border-2 border-orange-500 mt-1 flex-shrink-0">
-                          <span className="text-orange-700 font-bold text-xs">
-                            下
-                          </span>
-                        </div>
-                        <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-200 hover:border-orange-300 transition-colors">
-                          <p className="text-sm font-bold text-orange-600 mb-1 flex items-center gap-1">
-                            下車地點
-                          </p>
-                          <p className="text-lg font-bold text-slate-900 leading-snug">
-                            {b.dropoff}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Footer / Actions */}
-                    {/* §3.3 接單/不接按鈕（待接單訂單） */}
-                    {b.isPendingAccept && (
-                      <div className="mt-6 pt-5 border-t border-slate-100 flex justify-end gap-3">
-                        <button
-                          onClick={() => handleRejectClick(b.originalId)}
-                          disabled={actionLoading === b.originalId}
-                          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-red-700 font-bold border-2 border-red-300 bg-red-50 hover:bg-red-100 shadow-sm hover:shadow-md transition-all active:scale-95 disabled:opacity-50"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          <span>轉讓</span>
-                        </button>
-                        <button
-                          onClick={() => handleAccept(b.originalId)}
-                          disabled={actionLoading === b.originalId}
-                          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-white font-bold bg-emerald-600 hover:bg-emerald-700 shadow-sm hover:shadow-md transition-all active:scale-95 disabled:opacity-50"
-                        >
-                          <CheckCircle className="w-4 h-4" />
-                          <span>接單</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* 狀態流程按鈕（已接單訂單） */}
-                    {!b.isPendingAccept && b.nextAction && (
-                      <div className="mt-6 pt-5 border-t border-slate-100 flex justify-end">
-                        <button
-                          onClick={() =>
-                            handleUpdateStatus(b.originalId, b.nextStatus)
-                          }
-                          className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-white font-bold shadow-sm hover:shadow-md transition-all active:scale-95 ${
-                            b.nextStatus === "completed"
-                              ? "bg-emerald-600 hover:bg-emerald-700"
-                              : "bg-blue-600 hover:bg-blue-700"
-                          }`}
-                        >
-                          <Navigation className="w-4 h-4" />
-                          <span>{b.nextAction}</span>
-                          <ChevronRight className="w-4 h-4 opacity-80" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
               );
             })

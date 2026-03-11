@@ -269,7 +269,8 @@ class TeamDispatchView(APIView):
 
             driver_schedules = {m_id: [] for m_id in member_ids}
             for tr in today_rides:
-                local_time = timezone.localtime(tr.ride_date)
+                ride_dt = tr.ride_date if timezone.is_aware(tr.ride_date) else timezone.make_aware(tr.ride_date)
+                local_time = timezone.localtime(ride_dt)
                 end_time = local_time + timedelta(hours=2) # 預設行程為兩小時供參考
                 driver_schedules[tr.driver_id].append({
                     'id': tr.ride_id,
