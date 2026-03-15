@@ -1,6 +1,8 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { formatCreatedAt } from "../../utils/formatCreatedAt";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { useRidesWebSocket } from "../../hooks/useRidesWebSocket";
 import {
   Calendar,
   Clock,
@@ -112,12 +114,12 @@ export default function Order() {
   const [otherReason, setOtherReason] = useState("");
 
   // 🔥 使用 AuthContext 取得登入用戶資訊
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, loading: authLoading } = useAuth();
 
   // 🔥 使用 driver_profile_id（Drivers 表的 PK）而非 user.id
   const currentDriverId = isLoggedIn
-    ? user?.driver_id || user?.driver_profile_id || 1
-    : 1;
+    ? user?.driver_id || user?.driver_profile_id || null
+    : null;
   const currentDriverName = isLoggedIn && user?.name ? user.name : "司機";
 
   // 用途對照表
@@ -128,8 +130,16 @@ export default function Order() {
 
   // 抓取訂單資料
   const fetchOrders = async () => {
+    if (!currentDriverId) {
+      setBookings([]);
+      setError("找不到目前登入司機的資料。");
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
+      setError(null);
 
       const ordersRes = await axios.get(
         `http://127.0.0.1:8000/api/driver-orders/?driver_id=${currentDriverId}`,
@@ -177,9 +187,11 @@ export default function Order() {
           serviceType: purposeMap[item.ride_purpose] || "一般",
           ridePurpose: item.ride_purpose,
           specialDemand: item.special_demand,
-          companionCount: item.companion_count,
+          companionId: item.companion_id,
+          companionName: item.companion_name,
           isSubsidized: item.is_subsidized,
           isPendingAccept: isPendingAccept,
+          createdAt: item.created_at || null,
 
           status: statusKey,
           statusText: STATUS_CONFIG[statusKey].text,
@@ -187,6 +199,14 @@ export default function Order() {
           nextAction: STATUS_CONFIG[statusKey].nextAction,
           nextStatus: STATUS_CONFIG[statusKey].nextStatus,
         };
+      });
+
+      // 照訂單成立時間排序（舊到新）
+      formattedData.sort((a, b) => {
+        if (!a.createdAt && !b.createdAt) return 0;
+        if (!a.createdAt) return 1;
+        if (!b.createdAt) return -1;
+        return new Date(a.createdAt) - new Date(b.createdAt);
       });
 
       setBookings(formattedData);
@@ -199,8 +219,16 @@ export default function Order() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
     fetchOrders();
-  }, []);
+  }, [authLoading, currentDriverId]);
+
+  // Auto-refresh when rides table is updated via WebSocket
+  useRidesWebSocket(() => {
+    if (!authLoading && currentDriverId) {
+      fetchOrders();
+    }
+  });
 
   // 處理狀態更新按鈕
   const handleUpdateStatus = async (bookingId, newStatus) => {
@@ -230,6 +258,11 @@ export default function Order() {
 
   // §3.3 處理接單
   const handleAccept = async (bookingId) => {
+    if (!currentDriverId) {
+      alert("找不到目前登入司機的資料。");
+      return;
+    }
+
     if (!window.confirm("確定要接受此訂單嗎？")) return;
 
     setActionLoading(bookingId);
@@ -257,6 +290,11 @@ export default function Order() {
 
   // 送出轉讓原因
   const handleSubmitReject = async () => {
+    if (!currentDriverId) {
+      alert("找不到目前登入司機的資料。");
+      return;
+    }
+
     const finalReason =
       rejectionReason === "其他" ? otherReason.trim() : rejectionReason.trim();
 
@@ -442,55 +480,70 @@ export default function Order() {
                   {/* ─ 常駐摘要列 ─ */}
                   <div
                     onClick={() => toggleExpand(b.id)}
-                    className="flex flex-wrap lg:flex-nowrap justify-between items-center gap-4 p-4 pl-8 cursor-pointer hover:bg-slate-50/50 transition-colors"
+                    className="flex justify-between items-center gap-4 p-4 pl-8 cursor-pointer hover:bg-slate-50/50 transition-colors"
                   >
-                    <div className="flex items-center gap-x-8 gap-y-3 flex-wrap lg:flex-nowrap flex-1">
+                    <div className="flex items-center gap-5 flex-nowrap flex-1 min-w-0 overflow-x-auto">
                       {/* ID & Status */}
-                      <div className="flex items-center gap-3 w-40 shrink-0">
-                        <span className="text-slate-600 font-bold font-mono">
-                          {b.id.replace("ORD-", "#")}
-                        </span>
-                        <span
-                          className={`px-2.5 py-1 rounded border shadow-sm text-xs font-bold ${b.statusColor.replace("bg-", "border-").replace("100", "200")} ${b.statusColor}`}
-                        >
-                          {b.statusText}
-                        </span>
-                      </div>
+                      <span className="text-slate-900 font-bold font-mono text-base">
+                        {b.id.replace("ORD-", "#")}
+                      </span>
+                      <span
+                        className={`px-2.5 py-1 rounded border shadow-sm text-xs font-bold ${b.statusColor.replace("bg-", "border-").replace("100", "200")} ${b.statusColor}`}
+                      >
+                        {b.statusText}
+                      </span>
 
                       {/* Passenger */}
-                      <div className="flex items-center gap-2 w-32 shrink-0 text-slate-700 font-bold">
-                        <User className="w-4 h-4 text-slate-400" />
-                        {b.passengerName}
+                      <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+                        <User className="w-4 h-4 text-slate-500" />
+                        <span className="text-slate-900 font-bold">
+                          {b.passengerName}
+                        </span>
                       </div>
 
                       {/* Date */}
-                      <div className="flex items-center gap-2 w-44 shrink-0 text-slate-600 font-medium whitespace-nowrap">
-                        <Calendar className="w-4 h-4 text-slate-400" />
-                        <span className="text-slate-400 font-bold text-xs">
+                      <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+                        <Calendar className="w-4 h-4 text-slate-500" />
+                        <span className="text-slate-900 font-bold">
                           預約日期
                         </span>
-                        {b.date}
+                        <span className="font-bold text-slate-800">
+                          {b.date}
+                        </span>
                       </div>
 
                       {/* Time */}
-                      <div className="flex items-center gap-2 w-40 shrink-0 text-slate-600 font-medium whitespace-nowrap">
-                        <Clock className="w-4 h-4 text-slate-400" />
-                        <span className="text-slate-400 font-bold text-xs">
+                      <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+                        <Clock className="w-4 h-4 text-slate-500" />
+                        <span className="text-slate-900 font-bold">
                           預約時間
                         </span>
-                        {b.time}
+                        <span className="font-bold text-slate-800">
+                          {b.time}
+                        </span>
+                      </div>
+
+                      {/* Created At */}
+                      <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+                        🕐
+                        <span className="text-slate-900 font-bold">
+                          訂單成立時間
+                        </span>
+                        <span className="font-bold text-slate-800">
+                          {formatCreatedAt(b.createdAt)}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Right side icons & expand */}
-                    <div className="flex items-center gap-4 shrink-0">
+                    {/* Right side: 長照/自費 + expand */}
+                    <div className="flex items-center gap-3 shrink-0">
                       {b.isSubsidized ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm whitespace-nowrap">
                           <Shield className="w-3.5 h-3.5 text-emerald-500" />
                           長照
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-50 text-slate-500 border border-slate-200 shadow-sm">
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 shadow-sm whitespace-nowrap">
                           自費
                         </span>
                       )}
@@ -536,6 +589,15 @@ export default function Order() {
 
                           <div className="space-y-1">
                             <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              🕐 訂單成立時間
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {formatCreatedAt(b.createdAt)}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
                               <Calendar className="w-3.5 h-3.5" /> 預約日期
                             </div>
                             <div className="text-base font-bold text-slate-900">
@@ -557,9 +619,7 @@ export default function Order() {
                               <Users className="w-3.5 h-3.5" /> 陪同者
                             </div>
                             <div className="text-base font-bold text-slate-900">
-                              {b.companionCount
-                                ? `${b.companionCount} 人`
-                                : "無"}
+                              {b.companionName || (b.companionId ? `陪同者 #${b.companionId}` : "無")}
                             </div>
                           </div>
 

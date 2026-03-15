@@ -156,6 +156,16 @@ class DriverStatusSerializer(serializers.ModelSerializer):
         model = DriverStatus
         fields = ['status_id', 'driver', 'is_online', 'current_location', 'updated_at']
 
+    def update(self, instance, validated_data):
+        # 將前端傳來的 GeoJSON dict 轉換為 GIS Point 物件
+        loc = validated_data.get('current_location')
+        if isinstance(loc, dict) and loc.get('type') == 'Point':
+            from django.contrib.gis.geos import Point
+            coords = loc.get('coordinates', [])
+            if len(coords) >= 2:
+                validated_data['current_location'] = Point(coords[0], coords[1], srid=4326)
+        return super().update(instance, validated_data)
+
 
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:

@@ -44,21 +44,20 @@ export default function EditSchedule({ booking, onClose, onSuccess }) {
     setError(null);
 
     try {
-      // 1. 組合新的時間
+      // 1. 組合新的時間（對應後端 Rides.ride_date）
       const isoDateTime = `${formData.date}T${formData.time}:00`;
 
-      // 2. 準備要更新的欄位 (只傳要改的就好)
+      // 2. 準備要更新的欄位 (對應 RideSerializer 的欄位名稱)
       const payload = {
-        pickup_location: formData.pickup,
-        dropoff_location: formData.dropoff,
-        datetime: isoDateTime,
-        notes: formData.notes,
-        // 如果需要改狀態也可以在這裡加，例如 status: 'confirmed'
+        pickup_address: formData.pickup,
+        dropoff_address: formData.dropoff,
+        ride_date: isoDateTime,
+        special_demand: formData.notes,
       };
 
-      // 3. 發送 PATCH 請求 (使用 originalId)
+      // 3. 發送 PATCH 請求 (使用 originalId，對應 /api/rides/<ride_id>/)
       await axios.patch(
-        `http://127.0.0.1:8000/api/reservations/${booking.originalId}/`,
+        `http://127.0.0.1:8000/api/rides/${booking.originalId}/`,
         payload
       );
 

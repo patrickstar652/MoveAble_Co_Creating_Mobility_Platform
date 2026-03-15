@@ -13,6 +13,7 @@ import AddSchedule from "./AddSchedule";
 import EditSchedule from "./EditSchedule";
 import { useResponsiveView } from "../../hooks/useResponsiveView";
 import { useAuth } from "../../context/AuthContext";
+import { useRidesWebSocket } from "../../hooks/useRidesWebSocket";
 import {
   getPositionStyle,
   getCurrentTimePosition,
@@ -406,6 +407,9 @@ export default function Schedule() {
     fetchTabData("history");
   };
 
+  // Auto-refresh when rides table is updated via WebSocket
+  useRidesWebSocket(handleRefreshAll);
+
   const daysInMonth = new Date(
     currentDate.getFullYear(),
     currentDate.getMonth() + 1,
@@ -475,11 +479,34 @@ export default function Schedule() {
 
   const handleToggleOnline = async () => {
     const newIsOnline = !isOnline;
+
+    // 上線時嘗試取得 GPS 位置
+    let locationPayload = {};
+    if (newIsOnline && navigator.geolocation) {
+      try {
+        setStatusLoading(true);
+        const position = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0,
+          });
+        });
+        locationPayload.current_location = {
+          type: "Point",
+          coordinates: [position.coords.longitude, position.coords.latitude],
+        };
+      } catch (err) {
+        console.warn("無法取得位置:", err.message);
+        // 位置取得失敗仍允許上線
+      }
+    }
+
     try {
       setStatusLoading(true);
       await axios.patch(
         `http://127.0.0.1:8000/api/driver-status/${currentDriverId}/`,
-        { is_online: newIsOnline },
+        { is_online: newIsOnline, ...locationPayload },
       );
       setIsOnline(newIsOnline);
     } catch (err) {

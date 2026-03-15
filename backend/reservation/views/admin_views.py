@@ -4,7 +4,7 @@
 from rest_framework import generics
 from rest_framework.response import Response
 
-from ..models import Notifications
+from ..models import Notifications, Drivers
 from ..serializers import NotificationSerializer
 
 
@@ -16,9 +16,15 @@ class NotificationListView(generics.ListAPIView):
 
     def get_queryset(self):
         user_id = self.request.query_params.get('user_id')
+        driver_id = self.request.query_params.get('driver_id')
 
         if user_id:
             return Notifications.objects.filter(user_id=user_id).order_by('-created_at')
+
+        if driver_id:
+            driver = Drivers.objects.select_related('user').filter(driver_id=driver_id).first()
+            if driver and driver.user_id:
+                return Notifications.objects.filter(user_id=driver.user_id).order_by('-created_at')
 
         return Notifications.objects.none()
 

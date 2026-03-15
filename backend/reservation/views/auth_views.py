@@ -4,7 +4,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
-from ..models import Users, Drivers
+from ..models import Users, Drivers, Passengers
 
 
 class LoginView(APIView):
@@ -36,6 +36,7 @@ class LoginView(APIView):
                 is_team_leader = False
                 team_id = None
                 driver_name = None
+                passenger_id = None
 
                 # 如果是司機或管理員，查詢 driver 資料
                 if user.user_role in ['driver', 'admin']:
@@ -48,6 +49,14 @@ class LoginView(APIView):
                     except Drivers.DoesNotExist:
                         pass
 
+                # 如果是乘客，查詢 passenger 資料
+                if user.user_role == 'passenger':
+                    try:
+                        passenger = Passengers.objects.get(user=user)
+                        passenger_id = passenger.passenger_id
+                    except Passengers.DoesNotExist:
+                        pass
+
                 response_data = {
                     'id': user.user_id,
                     'phone_number': user.phone_number,
@@ -55,6 +64,7 @@ class LoginView(APIView):
                     'email': None,
                     'role': user.user_role,
                     'driver_id': driver_id,
+                    'passenger_id': passenger_id,
                     'is_team_leader': is_team_leader,
                     'team_id': team_id,
                     'profile_image_url': None,

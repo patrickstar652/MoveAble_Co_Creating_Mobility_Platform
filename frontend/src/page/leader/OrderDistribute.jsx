@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
+import { useRidesWebSocket } from "../../hooks/useRidesWebSocket";
 import {
   User,
   Clock,
@@ -9,6 +10,7 @@ import {
   Users,
   AlertTriangle,
   Shield,
+  ChevronDown,
 } from "lucide-react";
 
 // ─── 狀態 Helper ────────────────────────────────────────────
@@ -329,137 +331,183 @@ function OrderCard({
   currentDriverId,
   zIndex = 1,
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const purpose = getPurposeTag(order.ride_purpose);
   const isGrabbing = grabbing === order.id;
   const rejectedCount = (order.assignment_logs || []).filter(
     (l) => l.status === "rejected",
   ).length;
   const isReassign = order.order_type === "team_assist";
+  const isReturn = order.order_type === "return_trip";
 
   return (
     <div
-      className={`relative bg-white p-6 rounded-2xl shadow-sm border transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
-        isReassign
-          ? "border-orange-100 ring-1 ring-orange-400/20 before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-gradient-to-b before:from-orange-400 before:to-amber-500 before:rounded-l-2xl"
-          : "border-slate-100 before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-gradient-to-b before:from-blue-500 before:to-indigo-500 before:rounded-l-2xl"
+      className={`group relative bg-white rounded-2xl shadow-md border transition-all duration-300 hover:shadow-lg overflow-hidden ${
+        isReturn
+          ? "border-teal-200 ring-1 ring-teal-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-teal-400 before:to-emerald-500"
+          : isReassign
+            ? "border-orange-200 ring-1 ring-orange-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-orange-400 before:to-amber-500"
+            : "border-slate-200 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-blue-500 before:to-indigo-500"
       }`}
       style={{ zIndex }}
     >
-      <div className="flex flex-col lg:flex-row lg:items-stretch gap-8 pl-2">
-        {/* ─ 左側：訂單資訊 ─ */}
-        <div className="flex-1 space-y-5">
-          {/* 頂部標籤列 */}
-          <div className="flex items-center gap-2.5 flex-wrap pb-4 border-b border-slate-100 mb-2">
-            <span className="bg-slate-200 text-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-md uppercase tracking-widest shadow-sm">
-              RIDE-{order.id}
+      {/* ─ 常駐摘要列 ─ */}
+      <div
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="flex justify-between items-center gap-4 p-4 pl-8 cursor-pointer hover:bg-slate-50/50 transition-colors"
+      >
+        <div className="flex items-center gap-5 flex-nowrap flex-1 min-w-0 overflow-x-auto">
+          {/* ID & Status */}
+          <span className="text-slate-900 font-bold font-mono text-base">
+            #{order.id}
+          </span>
+          {isReturn ? (
+            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-teal-200 bg-teal-100 text-teal-800 flex items-center gap-1.5 whitespace-nowrap">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-600"></span>
+              </span>
+              回程
             </span>
-            {isReassign ? (
-              <span className="bg-orange-100 text-orange-800 text-xs font-bold px-3 py-1 rounded-md border border-orange-300 flex items-center gap-1.5 shadow-sm">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-600"></span>
-                </span>
-                待重新指派
+          ) : isReassign ? (
+            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-orange-200 bg-orange-100 text-orange-800 flex items-center gap-1.5 whitespace-nowrap">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-600"></span>
               </span>
-            ) : (
-              <span className="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-md border border-blue-300 flex items-center gap-1.5 shadow-sm">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
-                </span>
-                新媒合
+              待重新指派
+            </span>
+          ) : (
+            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-blue-200 bg-blue-100 text-blue-800 flex items-center gap-1.5 whitespace-nowrap">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
               </span>
-            )}
-            {rejectedCount > 0 && (
-              <span className="bg-rose-100 text-rose-800 text-xs font-bold px-3 py-1 rounded-md border border-rose-300 shadow-sm flex items-center gap-1">
-                ⚠️ 已被拒 {rejectedCount} 次
-              </span>
-            )}
+              新媒合
+            </span>
+          )}
+          {rejectedCount > 0 && (
+            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-rose-200 bg-rose-100 text-rose-800 flex items-center gap-1 whitespace-nowrap shrink-0">
+              ⚠️ 已被拒 {rejectedCount} 次
+            </span>
+          )}
+
+          {/* Passenger */}
+          <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+            <User className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="text-slate-900 font-bold">
+              {order.passenger}
+            </span>
           </div>
 
-          {/* 主要資訊區塊 Info Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
-            <div className="space-y-1">
-              <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                <User className="w-3.5 h-3.5" /> 乘客姓名
-              </div>
-              <div className="text-base font-bold text-slate-900">
-                {order.passenger}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                📞 聯絡電話
-              </div>
-              <div className="text-base font-bold text-slate-900">
-                {order.passenger_phone || "無"}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                <Stethoscope className="w-3.5 h-3.5" /> 乘車用途
-              </div>
-              <div className="text-base font-bold text-slate-900">
-                {purpose.label
-                  .replace("🏥 ", "")
-                  .replace("🚶 ", "")
-                  .replace("🏷️ ", "")}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" /> 預約日期
-              </div>
-              <div className="text-base font-bold text-slate-900">
-                {order.date}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" /> 預約時間
-              </div>
-              <div className="text-base font-bold text-slate-900">
-                {order.time}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                <Users className="w-3.5 h-3.5" /> 陪同者
-              </div>
-              <div className="text-base font-bold text-slate-900">
-                {order.companion_count ? `${order.companion_count} 人` : "無"}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                <AlertTriangle className="w-3.5 h-3.5" /> 特殊需求
-              </div>
-              <div className="text-base font-bold text-slate-900">
-                {order.special_demand || "無"}
-              </div>
-            </div>
+          {/* Date */}
+          <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+            <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="text-slate-900 font-bold">預約日期</span>
+            <span className="font-bold text-slate-800">{order.date}</span>
           </div>
 
-          {/* 標籤列：補助/自費 */}
-          <div className="flex flex-wrap items-center gap-3 mb-5">
-            {order.is_subsidized && (
-              <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-black bg-emerald-50 text-emerald-700 border-2 border-emerald-400 shadow-sm transform hover:-translate-y-0.5 transition-transform">
-                <Shield className="w-4 h-4 text-emerald-500" />
-                長照補助
-              </span>
-            )}
-            {!order.is_subsidized && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-bold bg-slate-50 text-slate-500 border border-slate-300">
-                自費
-              </span>
-            )}
+          {/* Time */}
+          <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+            <Clock className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="text-slate-900 font-bold">預約時間</span>
+            <span className="font-bold text-slate-800">{order.time}</span>
           </div>
+        </div>
+
+        {/* Right side: 長照/自費 + expand */}
+        <div className="flex items-center gap-3 shrink-0 pl-4">
+          {order.is_subsidized ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm whitespace-nowrap">
+              <Shield className="w-3.5 h-3.5 text-emerald-500" />
+              長照
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 shadow-sm whitespace-nowrap">
+              自費
+            </span>
+          )}
+          <ChevronDown
+            className={`w-5 h-5 text-slate-400 transition-transform ${
+              isExpanded ? "rotate-180" : ""
+            }`}
+          />
+        </div>
+      </div>
+
+      {/* ─ 展開的詳細資訊 ─ */}
+      {isExpanded && (
+        <div className="flex flex-col lg:flex-row lg:items-stretch gap-8 p-6 pl-8 border-t border-slate-100 bg-slate-50/30">
+          {/* ─ 左側：訂單資訊 ─ */}
+          <div className="flex-1 space-y-5">
+            {/* 主要資訊區塊 Info Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  <User className="w-3.5 h-3.5" /> 乘客姓名
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {order.passenger}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  📞 聯絡電話
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {order.passenger_phone || "無"}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  <Stethoscope className="w-3.5 h-3.5" /> 乘車用途
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {purpose.label
+                    .replace("🏥 ", "")
+                    .replace("🚶 ", "")
+                    .replace("🏷️ ", "")}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5" /> 預約日期
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {order.date}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" /> 預約時間
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {order.time}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  <Users className="w-3.5 h-3.5" /> 陪同者
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {order.companion_name || (order.companion_id ? `陪同者 #${order.companion_id}` : "無")}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5" /> 特殊需求
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {order.special_demand || "無"}
+                </div>
+              </div>
+            </div>
 
           {/* Route Section - 強調地點顯示 */}
           <div className="relative pl-2 pb-2 mb-2">
@@ -613,9 +661,11 @@ function OrderCard({
                 className={`group relative w-full overflow-hidden rounded-xl font-bold text-white shadow-lg transition-all duration-300 ${
                   isGrabbing
                     ? "bg-slate-300 shadow-none cursor-not-allowed"
-                    : isReassign
-                      ? "bg-gradient-to-r from-orange-500 to-amber-500 hover:shadow-orange-500/30 hover:-translate-y-0.5"
-                      : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-indigo-500/30 hover:-translate-y-0.5"
+                    : isReturn
+                      ? "bg-gradient-to-r from-teal-500 to-emerald-500 hover:shadow-teal-500/30 hover:-translate-y-0.5"
+                      : isReassign
+                        ? "bg-gradient-to-r from-orange-500 to-amber-500 hover:shadow-orange-500/30 hover:-translate-y-0.5"
+                        : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-indigo-500/30 hover:-translate-y-0.5"
                 }`}
               >
                 <div
@@ -889,7 +939,8 @@ function OrderCard({
             )}
           </div>
         </div>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -898,6 +949,7 @@ function OrderCard({
 export default function Dispatch() {
   const [grabOrders, setGrabOrders] = useState([]);
   const [reassignOrders, setReassignOrders] = useState([]);
+  const [returnOrders, setReturnOrders] = useState([]);
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -926,6 +978,7 @@ export default function Dispatch() {
 
       setGrabOrders(res.data.grab_orders || []);
       setReassignOrders(res.data.reassign_orders || []);
+      setReturnOrders(res.data.return_orders || []);
       setMembers(res.data.members);
     } catch (err) {
       console.error(err);
@@ -946,6 +999,9 @@ export default function Dispatch() {
   useEffect(() => {
     fetchData();
   }, [CURRENT_DRIVER_ID]);
+
+  // Auto-refresh when rides table is updated via WebSocket
+  useRidesWebSocket(fetchData);
 
   // ─── 搶單 / 派單 ─────────────────────────────────────────
   const handleGrab = async (rideId, targetDriverId) => {
@@ -987,7 +1043,7 @@ export default function Dispatch() {
     }
   };
 
-  const currentOrders = activeTab === "grab" ? grabOrders : reassignOrders;
+  const currentOrders = activeTab === "grab" ? grabOrders : activeTab === "return" ? returnOrders : reassignOrders;
 
   // ─── 渲染 ─────────────────────────────────────────────────
   return (
@@ -1188,6 +1244,38 @@ export default function Dispatch() {
               {reassignOrders.length}
             </span>
           </button>
+          <button
+            onClick={() => setActiveTab("return")}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${
+              activeTab === "return"
+                ? "bg-teal-600 text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
+              ></path>
+            </svg>
+            回程訂單
+            <span
+              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${
+                activeTab === "return"
+                  ? "bg-teal-500 text-white"
+                  : "bg-slate-200 text-slate-600"
+              }`}
+            >
+              {returnOrders.length}
+            </span>
+          </button>
         </div>
 
         {/* ===== 訂單列表 ===== */}
@@ -1200,7 +1288,9 @@ export default function Dispatch() {
             <h3 className="text-lg font-medium text-slate-800">
               {activeTab === "grab"
                 ? "目前沒有待搶的訂單"
-                : "目前沒有待重新指派的訂單"}
+                : activeTab === "return"
+                  ? "目前沒有回程訂單"
+                  : "目前沒有待重新指派的訂單"}
             </h3>
             <p className="text-slate-500 text-sm mt-1">
               請稍後再回來查看，或點擊上方同步按鈕更新列表。

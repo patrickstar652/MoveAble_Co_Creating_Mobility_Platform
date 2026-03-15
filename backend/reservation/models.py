@@ -19,9 +19,24 @@ class RidePurposeEnum(models.TextChoices):
 
 class RideStatusEnum(models.TextChoices):
     SCHEDULED = 'scheduled', '已排程'
+    CONFIRMED = 'confirmed', '預約成功'
+    HEADING = 'heading', '前往載客中'
+    ARRIVED = 'arrived', '已抵達'
+    ONBOARD = 'onboard', '行程進行中'
     ONGOING = 'ongoing', '進行中'
     COMPLETED = 'completed', '已完成'
     CANCELLED = 'cancelled', '已取消'
+    # PENDING = 'pending', '尋找司機中'
+    # SCHEDULED = 'scheduled', '預約成功'
+    # EN_ROUTE = 'en_route', '司機前往中'
+    # ARRIVED = 'arrived', '已抵達'
+    # IN_PROGRESS = 'in_progress', '行程進行中'
+    # COMPLETED = 'completed', '已完成'
+    # CANCELLED = 'cancelled', '已取消'
+    # ABANDONED = 'abandoned', '無車可派'
+
+
+
 
 
 class OrderStatusEnum(models.TextChoices):
@@ -180,6 +195,7 @@ class Companions(models.Model):
     companion_phone_number = models.CharField(max_length=20, blank=True, null=True)
     relationship = models.TextField(blank=True, null=True)
     is_primary_contactor = models.BooleanField(default=False)
+    name = models.CharField(max_length=255, blank=True, null=True)
 
     class Meta:
         managed = False
@@ -346,7 +362,6 @@ class DriverStatus(models.Model):
 class Notifications(models.Model):
     notification_id = models.BigAutoField(primary_key=True)
     user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)
-    ride = models.ForeignKey(Rides, models.DO_NOTHING, blank=True, null=True)
     type = models.CharField(max_length=30)
     title = models.CharField(max_length=100)
     message = models.TextField(blank=True, null=True)

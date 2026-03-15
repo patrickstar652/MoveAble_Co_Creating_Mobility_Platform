@@ -20,6 +20,7 @@ import {
 import InclusiveIcon from "./Home/icons/InclusiveIcon";
 import { useAuth } from "../context/AuthContext";
 import DriverProfileModal from "./DriverProfileModal";
+import { useRidesWebSocket } from "../hooks/useRidesWebSocket";
 
 // Helper to map labels to Icons
 const getIconForLabel = (label) => {
@@ -117,6 +118,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
   // 根據角色動態決定 Driver ID (用於通知查詢)
   const currentDriverId =
     user?.driver_id || user?.driver_profile_id || user?.id || null;
+  const currentUserId = user?.id || user?.user_id || null;
 
   // --- Navigation Config ---
   const navItems = {
@@ -162,12 +164,12 @@ const Navbar = ({ activeNav, setActiveNav }) => {
 
   const fetchNotifications = async () => {
     // Only fetch if logged in and has Driver/Leader/Manager role
-    if (!isLoggedIn || ![2, 3, 4].includes(roleId) || !currentDriverId) return;
+    if (!isLoggedIn || ![2, 3, 4].includes(roleId) || !currentUserId) return;
 
     try {
-      console.log(`[Navbar] Fetching notifs for driverId=${currentDriverId}`);
+      console.log(`[Navbar] Fetching notifs for userId=${currentUserId}`);
       const res = await axios.get(
-        `http://127.0.0.1:8000/api/notifications/?driver_id=${currentDriverId}`,
+        `http://127.0.0.1:8000/api/notifications/?user_id=${currentUserId}`,
       );
       console.log(`[Navbar] Got ${res.data.length} notifications`);
       setNotifications(res.data);
@@ -185,7 +187,13 @@ const Navbar = ({ activeNav, setActiveNav }) => {
     } else {
       setNotifications([]);
     }
-  }, [roleId, isLoggedIn]);
+  }, [roleId, isLoggedIn, currentUserId]);
+
+  useRidesWebSocket(() => {
+    if (isLoggedIn && [2, 3, 4].includes(roleId) && currentUserId) {
+      fetchNotifications();
+    }
+  });
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -204,14 +212,22 @@ const Navbar = ({ activeNav, setActiveNav }) => {
     try {
       if (!notif.is_read) {
         await axios.patch("http://127.0.0.1:8000/api/notifications/", {
-          id: notif.id,
+          id: notif.notification_id,
         });
         setNotifications((prev) =>
-          prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n)),
+          prev.map((n) =>
+            n.notification_id === notif.notification_id
+              ? { ...n, is_read: true }
+              : n,
+          ),
         );
       }
       setShowNotifDropdown(false);
-      navigate("/driver/schedule");
+      if (roleId === 4) {
+        navigate("/leader/dispatch");
+      } else {
+        navigate("/driver/schedule");
+      }
     } catch (err) {
       console.error("標示已讀失敗", err);
     }
@@ -320,7 +336,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
                       <div className="divide-y divide-slate-50">
                         {notifications.map((notif) => (
                           <div
-                            key={notif.id}
+                            key={notif.notification_id}
                             onClick={() => handleNotificationClick(notif)}
                             className={`cursor-pointer px-4 py-3 hover:bg-slate-50 transition-colors ${
                               !notif.is_read ? "bg-blue-50/50" : ""
