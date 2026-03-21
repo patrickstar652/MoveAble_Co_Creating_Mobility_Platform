@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import axios from "axios";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
   Search,
@@ -20,6 +21,8 @@ const API_BASE = "http://127.0.0.1:8000/api";
 // ==========================================
 export default function TeamSettings() {
   const { user, isLoggedIn } = useAuth();
+  const location = useLocation();
+  const hasAppliedNavigationState = useRef(false);
 
   // --- State ---
   const [teams, setTeams] = useState([]);
@@ -118,23 +121,50 @@ export default function TeamSettings() {
   };
 
   // --- 新增小組 (§6.1.2) ---
-  const openCreateModal = () => {
-    setFormDistrictId("");
+  const openCreateModal = (initialDistrictId = "") => {
+    setFormDistrictId(initialDistrictId ? String(initialDistrictId) : "");
     setFormLeaderId("");
     setFormMemberIds([]);
     setShowCreateModal(true);
   };
+
+  useEffect(() => {
+    const districtId = location.state?.districtId;
+    const shouldOpenCreateModal = location.state?.openCreateModal;
+
+    if (
+      hasAppliedNavigationState.current ||
+      !shouldOpenCreateModal ||
+      districts.length === 0
+    ) {
+      return;
+    }
+
+    hasAppliedNavigationState.current = true;
+
+    if (districtId) {
+      setFilterDistrict(String(districtId));
+      openCreateModal(String(districtId));
+      return;
+    }
+
+    openCreateModal();
+  }, [districts, location.state]);
 
   const handleCreate = async () => {
     if (!formDistrictId || !formLeaderId) {
       alert("請選擇行政區和組長");
       return;
     }
+    const memberIds = [...formMemberIds];
+    if (!memberIds.includes(Number(formLeaderId))) {
+      memberIds.unshift(Number(formLeaderId));
+    }
+    if (memberIds.length < 2) {
+      alert("小組人數不足，建議至少 2 人");
+      return;
+    }
     try {
-      const memberIds = [...formMemberIds];
-      if (!memberIds.includes(Number(formLeaderId))) {
-        memberIds.unshift(Number(formLeaderId));
-      }
       await axios.post(`${API_BASE}/teams/`, {
         district_id: Number(formDistrictId),
         leader_id: Number(formLeaderId),
@@ -427,6 +457,11 @@ export default function TeamSettings() {
                                           組長
                                         </span>
                                       )}
+                                      {m.over_limit && (
+                                        <span className="ml-2 text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded">
+                                          超過上限
+                                        </span>
+                                      )}
                                     </div>
                                     <div
                                       className={`text-sm font-bold ${
@@ -460,6 +495,24 @@ export default function TeamSettings() {
                                   ）已超過上限 150 人，建議走【6.2
                                   拆組審核】流程
                                 </span>
+                              </div>
+                            )}
+
+                            {(teamDetail.over_team_limit ||
+                              teamDetail.members.some((m) => m.over_limit)) && (
+                              <div className="flex flex-wrap items-center gap-2 mb-3">
+                                {teamDetail.members.some((m) => m.over_limit) && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                                    <AlertTriangle className="w-3.5 h-3.5" />
+                                    司機乘客數超過 50 人
+                                  </span>
+                                )}
+                                {teamDetail.over_team_limit && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                                    <AlertTriangle className="w-3.5 h-3.5" />
+                                    全組乘客數超過 150 人
+                                  </span>
+                                )}
                               </div>
                             )}
 
@@ -623,6 +676,11 @@ export default function TeamSettings() {
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
                   已選 {formMemberIds.length}/3 人
+                  {formMemberIds.length < 2 && (
+                    <span className="text-red-500 ml-2">
+                      小組人數不足，建議至少 2 人
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
@@ -635,7 +693,8 @@ export default function TeamSettings() {
               </button>
               <button
                 onClick={handleCreate}
-                className="px-4 py-2 text-sm text-white bg-blue-600 rounded-lg hover:bg-blue-700 font-medium"
+                disabled={formMemberIds.length < 2}
+                className="px-4 py-2 text-sm text-white bg-blue-600 rounded-lg hover:bg-blue-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 建立小組
               </button>

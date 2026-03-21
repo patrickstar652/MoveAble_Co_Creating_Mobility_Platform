@@ -11,7 +11,8 @@ export default function EditSchedule({ booking, onClose, onSuccess }) {
     time: "",
     pickup: "",
     dropoff: "",
-    notes: "",
+    need_stair: "",
+    note: "",
   });
 
   // 當元件載入時，把 booking 的資料填入表單
@@ -25,7 +26,11 @@ export default function EditSchedule({ booking, onClose, onSuccess }) {
         time: booking.time,
         pickup: booking.pickup,
         dropoff: booking.dropoff,
-        notes: booking.notes || "",
+        need_stair:
+          booking.need_stair === null || booking.need_stair === undefined
+            ? ""
+            : String(booking.need_stair),
+        note: booking.note || "",
       });
     }
   }, [booking]);
@@ -52,7 +57,11 @@ export default function EditSchedule({ booking, onClose, onSuccess }) {
         pickup_address: formData.pickup,
         dropoff_address: formData.dropoff,
         ride_date: isoDateTime,
-        special_demand: formData.notes,
+        need_stair:
+          formData.need_stair === ""
+            ? null
+            : formData.need_stair === "true",
+        note: formData.note,
       };
 
       // 3. 發送 PATCH 請求 (使用 originalId，對應 /api/rides/<ride_id>/)
@@ -147,12 +156,38 @@ export default function EditSchedule({ booking, onClose, onSuccess }) {
               />
             </div>
 
-            {/* 備註 */}
+            {/* 爬梯機服務 / 其他備註 */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">特殊需求</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">爬梯機服務</label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700">
+                  <input
+                    type="radio"
+                    name="need_stair"
+                    value="true"
+                    checked={formData.need_stair === "true"}
+                    onChange={handleChange}
+                  />
+                  需要
+                </label>
+                <label className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700">
+                  <input
+                    type="radio"
+                    name="need_stair"
+                    value="false"
+                    checked={formData.need_stair === "false"}
+                    onChange={handleChange}
+                  />
+                  不需要
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">其他備註</label>
               <textarea
-                name="notes"
-                value={formData.notes}
+                name="note"
+                value={formData.note}
                 onChange={handleChange}
                 rows={3}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-none"

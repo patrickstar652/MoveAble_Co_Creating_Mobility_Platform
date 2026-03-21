@@ -10,10 +10,11 @@ import {
   History,
 } from "lucide-react";
 import AddSchedule from "./AddSchedule";
+import AddPassengerForm from "./AddPassengerForm";
 import EditSchedule from "./EditSchedule";
 import { useResponsiveView } from "../../hooks/useResponsiveView";
 import { useAuth } from "../../context/AuthContext";
-import { useRidesWebSocket } from "../../hooks/useRidesWebSocket";
+import { useRidesRealtime } from "../../hooks/useRidesRealtime";
 import {
   getPositionStyle,
   getCurrentTimePosition,
@@ -179,18 +180,18 @@ function RideCard({ booking, isHistory, onEdit, onHide }) {
         </div>
       </div>
 
-      {booking.special_demand && (
+      {booking.need_stair !== null && booking.need_stair !== undefined && (
         <div className="mt-3 pt-3 border-t border-slate-100">
           <div className="text-xs text-amber-700 bg-amber-50 rounded-md p-2 line-clamp-2">
-            {booking.special_demand}
+            爬梯機服務：{booking.need_stair ? "需要" : "不需要"}
           </div>
         </div>
       )}
 
-      {booking.notes && (
+      {booking.note && (
         <div className="mt-2">
           <div className="text-xs text-slate-500 bg-slate-50 rounded-md p-2 line-clamp-2">
-            {booking.notes}
+            {booking.note}
           </div>
         </div>
       )}
@@ -255,8 +256,8 @@ const parseRideItem = (item) => {
     pickup: item.pickup,
     dropoff: item.dropoff,
     serviceType: "standard",
-    notes: item.special_demand || "",
-    special_demand: item.special_demand,
+    note: item.note || "",
+    need_stair: item.need_stair,
     ride_purpose: item.ride_purpose,
     is_subsidized: item.is_subsidized,
     status:
@@ -285,6 +286,7 @@ export default function Schedule() {
   const [statusLoading, setStatusLoading] = useState(false);
 
   const [showAddSchedule, setShowAddSchedule] = useState(false);
+  const [showAddPassengerForm, setShowAddPassengerForm] = useState(false);
   const [editingBooking, setEditingBooking] = useState(null);
   const { isMobile, daysToShow } = useResponsiveView();
 
@@ -407,8 +409,8 @@ export default function Schedule() {
     fetchTabData("history");
   };
 
-  // Auto-refresh when rides table is updated via WebSocket
-  useRidesWebSocket(handleRefreshAll);
+  // Auto-refresh when rides table changes in Supabase Realtime
+  useRidesRealtime(handleRefreshAll);
 
   const daysInMonth = new Date(
     currentDate.getFullYear(),
@@ -564,7 +566,7 @@ export default function Schedule() {
         <KpiProgressBar kpi={kpi} />
 
         <div className="mb-6 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="border-b border-slate-200 bg-slate-50 px-6 py-3 flex items-center justify-between">
+          <div className="border-b border-slate-200 bg-slate-50 px-6 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex gap-1">
               <button
                 onClick={() => setScheduleTab("upcoming")}
@@ -597,13 +599,20 @@ export default function Schedule() {
                 歷史紀錄
               </button>
             </div>
-
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <button
               onClick={() => setShowAddSchedule(true)}
               className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm"
             >
-              + 自拉客
+              + 新增行程
             </button>
+            <button
+              onClick={() => setShowAddPassengerForm(true)}
+              className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm"
+            >
+              + 新增乘客
+            </button>
+            </div>
           </div>
 
           <div className="p-6">
@@ -829,11 +838,19 @@ export default function Schedule() {
                               {getRidePurposeConfig(booking.ride_purpose).name}
                             </div>
                           )}
-                          {booking.notes && (
+                          {booking.need_stair !== null &&
+                            booking.need_stair !== undefined && (
                             <div className="mt-2 rounded bg-amber-50 border border-amber-100 p-2 text-amber-800">
-                              <div className="font-semibold mb-0.5">備註：</div>
+                              <div className="font-semibold mb-0.5">爬梯機服務：</div>
+                              <div>{booking.need_stair ? "需要" : "不需要"}</div>
+                            </div>
+                          )}
+
+                          {booking.note && (
+                            <div className="mt-2 rounded bg-amber-50 border border-amber-100 p-2 text-amber-800">
+                              <div className="font-semibold mb-0.5">其他備註：</div>
                               <div className="whitespace-pre-wrap">
-                                {booking.notes}
+                                {booking.note}
                               </div>
                             </div>
                           )}
@@ -1049,6 +1066,10 @@ export default function Schedule() {
           onClose={() => setShowAddSchedule(false)}
           onSuccess={handleRefreshAll}
         />
+      )}
+
+      {showAddPassengerForm && (
+        <AddPassengerForm onClose={() => setShowAddPassengerForm(false)} />
       )}
 
       {editingBooking && (

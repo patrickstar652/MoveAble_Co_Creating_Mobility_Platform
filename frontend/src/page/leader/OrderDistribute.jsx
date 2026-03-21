@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
-import { useRidesWebSocket } from "../../hooks/useRidesWebSocket";
+import { useRidesRealtime } from "../../hooks/useRidesRealtime";
 import {
   User,
   Clock,
@@ -54,6 +54,22 @@ const getPurposeTag = (purpose) => {
         color: "bg-gray-100 text-gray-800 border border-gray-200",
       };
   }
+};
+
+const formatCreatedAt = (value) => {
+  if (!value) return "\u7121";
+  const normalized = String(value).replace(" ", "T");
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
 };
 
 // ─── 司機水平時間軸卡片 (Accordion + Light Timeline) ───────────────────────────
@@ -438,10 +454,9 @@ function OrderCard({
       {/* ─ 展開的詳細資訊 ─ */}
       {isExpanded && (
         <div className="flex flex-col lg:flex-row lg:items-stretch gap-8 p-6 pl-8 border-t border-slate-100 bg-slate-50/30">
-          {/* ─ 左側：訂單資訊 ─ */}
           <div className="flex-1 space-y-5">
             {/* 主要資訊區塊 Info Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-4 mb-4">
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
                   <User className="w-3.5 h-3.5" /> 乘客姓名
@@ -471,6 +486,15 @@ function OrderCard({
                     .replace("🏷️ ", "")}
                 </div>
               </div>
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" /> {"\u8a02\u55ae\u6210\u7acb\u6642\u9593"}
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {formatCreatedAt(order.created_at)}
+                </div>
+              </div>
+
 
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
@@ -492,19 +516,32 @@ function OrderCard({
 
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5" /> 陪同者
+                  <Users className="w-3.5 h-3.5" /> {"\u966a\u540c\u8005"}
                 </div>
                 <div className="text-base font-bold text-slate-900">
-                  {order.companion_name || (order.companion_id ? `陪同者 #${order.companion_id}` : "無")}
+                  {order.companion_name || (order.companion_id ? `\u966a\u540c\u8005 #${order.companion_id}` : "\u7121")}
                 </div>
               </div>
 
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5" /> 特殊需求
+                  <AlertTriangle className="w-3.5 h-3.5" /> {"\u5176\u4ed6\u5099\u8a3b"}
                 </div>
                 <div className="text-base font-bold text-slate-900">
-                  {order.special_demand || "無"}
+                  {order.note || "\u7121"}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5" /> {"\u722c\u68af\u6a5f\u670d\u52d9"}
+                </div>
+                <div className="text-base font-bold text-slate-900">
+                  {order.need_stair === null || order.need_stair === undefined
+                    ? "\u672a\u586b\u5beb"
+                    : order.need_stair
+                      ? "\u9700\u8981"
+                      : "\u4e0d\u9700\u8981"}
                 </div>
               </div>
             </div>
@@ -1000,8 +1037,8 @@ export default function Dispatch() {
     fetchData();
   }, [CURRENT_DRIVER_ID]);
 
-  // Auto-refresh when rides table is updated via WebSocket
-  useRidesWebSocket(fetchData);
+  // Auto-refresh when rides table changes in Supabase Realtime
+  useRidesRealtime(fetchData);
 
   // ─── 搶單 / 派單 ─────────────────────────────────────────
   const handleGrab = async (rideId, targetDriverId) => {

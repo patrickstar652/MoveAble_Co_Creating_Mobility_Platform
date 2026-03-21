@@ -20,7 +20,7 @@ import {
 import InclusiveIcon from "./Home/icons/InclusiveIcon";
 import { useAuth } from "../context/AuthContext";
 import DriverProfileModal from "./DriverProfileModal";
-import { useRidesWebSocket } from "../hooks/useRidesWebSocket";
+import { useRidesRealtime } from "../hooks/useRidesRealtime";
 
 // Helper to map labels to Icons
 const getIconForLabel = (label) => {
@@ -142,7 +142,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       { label: "行程表", path: "/driver/schedule" },
       { label: "訂單", path: "/driver/orders" },
       { label: "乘客管理", path: "/leader/passengers" },
-      { label: "申請司機", path: "/leader/driver-request" },
+      { label: "拆組申請", path: "/leader/driver-request" },
       { label: "訂單分配", path: "/leader/dispatch" },
       { label: "小組行程", path: "/leader/team-schedule" },
     ],
@@ -189,7 +189,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
     }
   }, [roleId, isLoggedIn, currentUserId]);
 
-  useRidesWebSocket(() => {
+  useRidesRealtime(() => {
     if (isLoggedIn && [2, 3, 4].includes(roleId) && currentUserId) {
       fetchNotifications();
     }

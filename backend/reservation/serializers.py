@@ -59,7 +59,20 @@ class DriverSerializer(serializers.ModelSerializer):
 class PassengerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Passengers
-        fields = '__all__'
+        fields = [
+            'passenger_id',
+            'user',
+            'passenger_name',
+            'id_number',
+            'is_ltc_eligible',
+            'ltc_subsidy_type',
+            'home_address',
+            'preferred_driver',
+            'notes',
+            'created_by',
+            'created_at',
+            'updated_at',
+        ]
 
 
 class CompanionSerializer(serializers.ModelSerializer):
@@ -100,7 +113,7 @@ class RideSerializer(serializers.ModelSerializer):
             'pickup_address', 'dropoff_address',
             'pickup_location', 'dropoff_location',
             'pickup_description', 'dropoff_description',
-            'special_demand',
+            'note', 'need_stair',
             'status', 'ride_type',
             'team',
             'assigned_driver_at', 'completed_at',

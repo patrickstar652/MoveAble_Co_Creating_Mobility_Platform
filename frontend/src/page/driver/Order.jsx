@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from "react";
 import { formatCreatedAt } from "../../utils/formatCreatedAt";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { useRidesWebSocket } from "../../hooks/useRidesWebSocket";
+import { useRidesRealtime } from "../../hooks/useRidesRealtime";
 import {
   Calendar,
   Clock,
@@ -186,7 +186,8 @@ export default function Order() {
           dropoffDescription: item.dropoff_description,
           serviceType: purposeMap[item.ride_purpose] || "一般",
           ridePurpose: item.ride_purpose,
-          specialDemand: item.special_demand,
+          note: item.note,
+          needStair: item.need_stair,
           companionId: item.companion_id,
           companionName: item.companion_name,
           isSubsidized: item.is_subsidized,
@@ -223,8 +224,8 @@ export default function Order() {
     fetchOrders();
   }, [authLoading, currentDriverId]);
 
-  // Auto-refresh when rides table is updated via WebSocket
-  useRidesWebSocket(() => {
+  // Auto-refresh when rides table changes in Supabase Realtime
+  useRidesRealtime(() => {
     if (!authLoading && currentDriverId) {
       fetchOrders();
     }
@@ -559,7 +560,7 @@ export default function Order() {
                       {/* ─ 左側：訂單資訊 ─ */}
                       <div className="flex-1">
                         {/* Info Grid - 欄位名稱更清楚 */}
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-4 mb-4">
                           <div className="space-y-1">
                             <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
                               <User className="w-3.5 h-3.5" /> 乘客姓名
@@ -616,19 +617,32 @@ export default function Order() {
 
                           <div className="space-y-1">
                             <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                              <Users className="w-3.5 h-3.5" /> 陪同者
+                              <Users className="w-3.5 h-3.5" /> {"\u966a\u540c\u8005"}
                             </div>
                             <div className="text-base font-bold text-slate-900">
-                              {b.companionName || (b.companionId ? `陪同者 #${b.companionId}` : "無")}
+                              {b.companionName || (b.companionId ? `\u966a\u540c\u8005 #${b.companionId}` : "\u7121")}
                             </div>
                           </div>
 
                           <div className="space-y-1">
                             <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                              <AlertTriangle className="w-3.5 h-3.5" /> 特殊需求
+                              <AlertTriangle className="w-3.5 h-3.5" /> {"\u5176\u4ed6\u5099\u8a3b"}
                             </div>
                             <div className="text-base font-bold text-slate-900">
-                              {b.specialDemand || "無"}
+                              {b.note || "\u7121"}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                              <Car className="w-3.5 h-3.5" /> {"\u722c\u68af\u6a5f\u670d\u52d9"}
+                            </div>
+                            <div className="text-base font-bold text-slate-900">
+                              {b.needStair === null || b.needStair === undefined
+                                ? "\u672a\u586b\u5beb"
+                                : b.needStair
+                                  ? "\u9700\u8981"
+                                  : "\u4e0d\u9700\u8981"}
                             </div>
                           </div>
                         </div>

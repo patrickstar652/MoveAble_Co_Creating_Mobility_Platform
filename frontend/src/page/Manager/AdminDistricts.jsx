@@ -8,8 +8,8 @@ import {
   Users,
   Loader2,
   Building2,
-  XCircle,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import AdminLayout from "../../component/AdminLayout";
 import axios from "axios";
@@ -18,6 +18,7 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 
 const AdminDistricts = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [districts, setDistricts] = useState([]);
   const [cities, setCities] = useState([]);
@@ -25,12 +26,6 @@ const AdminDistricts = () => {
   const [filterCityId, setFilterCityId] = useState("");
   const [searchText, setSearchText] = useState("");
   const [expandedDistrict, setExpandedDistrict] = useState(null);
-
-  // 新增行政區 Modal
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newCityId, setNewCityId] = useState("");
-  const [newDistrictName, setNewDistrictName] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     fetchDistricts();
@@ -78,30 +73,6 @@ const AdminDistricts = () => {
     }
   };
 
-  const handleAddDistrict = async (e) => {
-    e.preventDefault();
-    if (!newCityId || !newDistrictName.trim()) return;
-
-    try {
-      setSubmitting(true);
-      await axios.post(`${API}/districts/`, {
-        city_id: newCityId,
-        district_name: newDistrictName.trim(),
-      });
-      alert(`行政區「${newDistrictName.trim()}」已建立`);
-      setShowAddModal(false);
-      setNewCityId("");
-      setNewDistrictName("");
-      fetchDistricts();
-    } catch (error) {
-      console.error("新增行政區失敗:", error);
-      const msg = error.response?.data?.error || "新增失敗，請稍後再試";
-      alert(msg);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const toggleExpand = (districtId) => {
     setExpandedDistrict(expandedDistrict === districtId ? null : districtId);
   };
@@ -126,6 +97,10 @@ const AdminDistricts = () => {
     if (!groupedByCity[key]) groupedByCity[key] = [];
     groupedByCity[key].push(d);
   });
+
+  const preferredDistrictId =
+    expandedDistrict ||
+    (filteredDistricts.length === 1 ? filteredDistricts[0].district_id : "");
 
   return (
     <AdminLayout title="行政區管理">
@@ -169,11 +144,18 @@ const AdminDistricts = () => {
         </div>
 
         <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors shadow-sm text-sm"
+          onClick={() =>
+            navigate("/admin/teams", {
+              state: {
+                openCreateModal: true,
+                districtId: preferredDistrictId || "",
+              },
+            })
+          }
+          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm"
         >
-          <Plus size={18} />
-          新增行政區
+          <Plus className="w-4 h-4" />
+          新增小組
         </button>
       </div>
 
@@ -366,85 +348,6 @@ const AdminDistricts = () => {
           </div>
         )}
       </div>
-
-      {/* 新增行政區 Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
-            onClick={() => setShowAddModal(false)}
-          />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="px-6 py-4 flex items-center justify-between rounded-t-2xl bg-blue-600">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <Plus size={22} />
-                新增行政區
-              </h2>
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="text-white/80 hover:text-white transition-colors"
-              >
-                <XCircle size={24} />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddDistrict} className="p-6 space-y-5">
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">
-                  城市 *
-                </label>
-                <select
-                  required
-                  value={newCityId}
-                  onChange={(e) => setNewCityId(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                >
-                  <option value="">請選擇城市</option>
-                  {cities.map((c) => (
-                    <option key={c.city_id} value={c.city_id}>
-                      {c.city_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">
-                  行政區名稱 *
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={newDistrictName}
-                  onChange={(e) => setNewDistrictName(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                  placeholder="例如：中山區"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="flex-1 py-3 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition-colors"
-                >
-                  取消
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50"
-                >
-                  {submitting ? (
-                    <Loader2 size={20} className="animate-spin" />
-                  ) : null}
-                  確認新增
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </AdminLayout>
   );
 };

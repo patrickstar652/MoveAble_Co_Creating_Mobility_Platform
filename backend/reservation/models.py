@@ -33,7 +33,7 @@ class RideStatusEnum(models.TextChoices):
     # IN_PROGRESS = 'in_progress', '行程進行中'
     # COMPLETED = 'completed', '已完成'
     # CANCELLED = 'cancelled', '已取消'
-    # ABANDONED = 'abandoned', '無車可派'
+    ABANDONED = 'abandoned', '無車可派'
 
 
 
@@ -173,8 +173,6 @@ class Passengers(models.Model):
     is_ltc_eligible = models.BooleanField(default=False)
     ltc_subsidy_type = models.TextField(default='none', blank=True, null=True)
     home_address = models.TextField(blank=True, null=True)
-    contact_address = models.TextField(blank=True, null=True)
-    health_condition = models.TextField(blank=True, null=True)
     preferred_driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
     notes = models.TextField(blank=True, null=True)
     created_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, related_name='passengers_created', db_column='created_by')
@@ -220,7 +218,8 @@ class Rides(models.Model):
     dropoff_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
     pickup_description = models.CharField(max_length=255, blank=True, null=True)
     dropoff_description = models.CharField(max_length=255, blank=True, null=True)
-    special_demand = models.TextField(blank=True, null=True)
+    note = models.TextField(blank=True, null=True)
+    need_stair = models.BooleanField(blank=True, null=True)
     status = models.CharField(
         max_length=20,
         choices=RideStatusEnum.choices,

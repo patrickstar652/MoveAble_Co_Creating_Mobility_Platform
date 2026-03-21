@@ -22,8 +22,8 @@ export default function AddSchedule({
     pickup_description: "",
     dropoff_description: "",
     ride_purpose: "non_medical",
-    special_demand: "",
-    notes: "",
+    need_stair: "",
+    note: "",
   });
 
   const handleChange = (e) => {
@@ -54,8 +54,11 @@ export default function AddSchedule({
         pickup_description: formData.pickup_description || "",
         dropoff_description: formData.dropoff_description || "",
         ride_purpose: formData.ride_purpose,
-        special_demand: formData.special_demand || "",
-        notes: formData.notes || "",
+        need_stair:
+          formData.need_stair === ""
+            ? null
+            : formData.need_stair === "true",
+        note: formData.note || "",
       };
 
       const response = await axios.post(
@@ -296,27 +299,41 @@ export default function AddSchedule({
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                特殊需求
+                爬梯機服務
               </label>
-              <input
-                type="text"
-                name="special_demand"
-                placeholder="如：需要輪椅、爬梯機"
-                value={formData.special_demand}
-                onChange={handleChange}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-              />
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700">
+                  <input
+                    type="radio"
+                    name="need_stair"
+                    value="true"
+                    checked={formData.need_stair === "true"}
+                    onChange={handleChange}
+                  />
+                  需要
+                </label>
+                <label className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700">
+                  <input
+                    type="radio"
+                    name="need_stair"
+                    value="false"
+                    checked={formData.need_stair === "false"}
+                    onChange={handleChange}
+                  />
+                  不需要
+                </label>
+              </div>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                備註
+                其他備註
               </label>
               <textarea
-                name="notes"
+                name="note"
                 rows={2}
                 placeholder="其他補充說明..."
-                value={formData.notes}
+                value={formData.note}
                 onChange={handleChange}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-none"
               />

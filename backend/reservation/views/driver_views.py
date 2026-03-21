@@ -88,7 +88,8 @@ class DriverOrdersView(APIView):
                 'dropoff': ride.dropoff_address,
                 'color': '#10b981' if ride.status == 'completed' else '#3b82f6',
                 'ride_purpose': ride.ride_purpose,
-                'special_demand': ride.special_demand,
+                'note': ride.note,
+                'need_stair': ride.need_stair,
                 'companion_id': ride.companion_id,
                 'companion_name': ride.companion.name if ride.companion else None,
                 'is_subsidized': ride.is_subsidized,
@@ -101,7 +102,7 @@ class DriverOrdersView(APIView):
                 'ride_type': ride.ride_type,
                 'team_id': ride.team_id,
                 'passenger_home_address': ride.passenger.home_address if ride.passenger else None,
-                'passenger_health_condition': ride.passenger.health_condition if ride.passenger else None,
+                'passenger_health_condition': None,
                 'created_at': ride.created_at,
             })
 
@@ -254,6 +255,7 @@ class TeamDispatchView(APIView):
                         'order_type': order_type,
                         'date': ride.ride_date.date() if ride.ride_date else None,
                         'time': ride.ride_date.time() if ride.ride_date else None,
+                        'created_at': ride.created_at,
                         'pickup': ride.pickup_address,
                         'dropoff': ride.dropoff_address,
                         'passenger': p_name,
@@ -265,7 +267,8 @@ class TeamDispatchView(APIView):
                             if current_driver_pk else "未指派"
                         ),
                         'ride_purpose': ride.ride_purpose,
-                        'special_demand': ride.special_demand,
+                        'note': ride.note,
+                        'need_stair': ride.need_stair,
                         'companion_id': ride.companion_id,
                         'companion_name': ride.companion.name if ride.companion else None,
                         'is_subsidized': ride.is_subsidized,
@@ -561,7 +564,7 @@ class RideAcceptView(APIView):
 
         try:
             ride = Rides.objects.get(ride_id=ride_id)
-            driver = Drivers.objects.get(driver_id=driver_id)
+            driver = Drivers.objects.select_related('user').get(driver_id=driver_id)
         except Rides.DoesNotExist:
             return Response({'error': '行程不存在'}, status=404)
         except Drivers.DoesNotExist:
@@ -737,6 +740,7 @@ class TeamDispatchReleaseView(APIView):
             # 清除 ride 的 driver / team，讓訂單回到搶單池
             ride.driver = None
             ride.team = None
+            ride.status = 'abandoned'
             ride.assigned_driver_at = None
             ride.save()
 
@@ -764,8 +768,8 @@ class DriverSelfRideCreateView(APIView):
         pickup_description = request.data.get('pickup_description', '')
         dropoff_description = request.data.get('dropoff_description', '')
         ride_purpose = request.data.get('ride_purpose', 'non_medical')
-        special_demand = request.data.get('special_demand', '')
-        notes = request.data.get('notes', '')
+        note = request.data.get('note', request.data.get('special_demand', request.data.get('notes', '')))
+        need_stair = request.data.get('need_stair')
 
         if not driver_id or not date or not time_str or not pickup or not dropoff:
             return Response({'error': '缺少必填欄位（driver_id, date, time, pickup, dropoff）'}, status=400)
@@ -815,7 +819,8 @@ class DriverSelfRideCreateView(APIView):
             dropoff_address=dropoff,
             pickup_description=pickup_description or None,
             dropoff_description=dropoff_description or None,
-            special_demand=special_demand or None,
+            note=note or None,
+            need_stair=need_stair if need_stair is not None else None,
             status='scheduled',
             ride_type='go',
             is_subsidized=False,
@@ -834,7 +839,8 @@ class DriverSelfRideCreateView(APIView):
             dropoff_address=pickup,
             pickup_description=dropoff_description or None,
             dropoff_description=pickup_description or None,
-            special_demand=special_demand or None,
+            note=note or None,
+            need_stair=need_stair if need_stair is not None else None,
             status='scheduled',
             ride_type='return',
             is_subsidized=False,
@@ -909,6 +915,7 @@ class DriverProfileView(APIView):
 
         return Response({
             'driver_id': driver.driver_id,
+            'user_id': driver.user_id,
             'driver_name': driver.driver_name,
             'id_number': driver.id_number,
             'gender': driver.gender,
@@ -937,6 +944,18 @@ class DriverProfileView(APIView):
         for field in allowed_fields:
             if field in request.data:
                 setattr(driver, field, request.data[field])
+
+        if 'phone_number' in request.data and driver.user:
+            new_phone_number = str(request.data.get('phone_number') or '').strip()
+            if not new_phone_number:
+                return Response({'error': '????????'}, status=400)
+
+            duplicated_user = Users.objects.filter(phone_number=new_phone_number).exclude(user_id=driver.user_id).exists()
+            if duplicated_user:
+                return Response({'error': '????????'}, status=400)
+
+            driver.user.phone_number = new_phone_number
+            driver.user.save(update_fields=['phone_number'])
 
         driver.save()
 
@@ -1022,6 +1041,12 @@ class TeamListCreateView(APIView):
         # 確保 leader 在 member_ids 中
         if leader_id not in member_ids:
             member_ids.insert(0, leader_id)
+
+        if len(member_ids) < 2:
+            return Response({
+                'status': 'warning',
+                'message': '小組人數不足，建議至少 2 人',
+            }, status=400)
 
         if len(member_ids) > 3:
             return Response({'error': '小組最多 3 人（含組長）'}, status=400)
