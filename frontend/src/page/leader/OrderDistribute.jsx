@@ -40,12 +40,12 @@ const getPurposeTag = (purpose) => {
   switch (purpose) {
     case "medical":
       return {
-        label: "🏥 就醫",
+        label: "🏥 醫療",
         color: "bg-rose-100 text-rose-800 border border-rose-200",
       };
     case "non_medical":
       return {
-        label: "🚶 非就醫",
+        label: "🚶 非醫療",
         color: "bg-indigo-100 text-indigo-800 border border-indigo-200",
       };
     default:
@@ -355,6 +355,17 @@ function OrderCard({
   ).length;
   const isReassign = order.order_type === "team_assist";
   const isReturn = order.order_type === "return_trip";
+  const showRejectionInfo = isReassign || isReturn;
+  const isClaimed = Boolean(order.is_claimed_by_current_team);
+  const canClaim = Boolean(order.can_claim);
+  const canAssign = Boolean(order.can_assign);
+  const canRelease = Boolean(order.can_release);
+  const isClaimStage =
+    order.order_type === "new_match" && canClaim && !canAssign;
+  const releaseProgressText =
+    order.order_type === "new_match" && order.district_team_count
+      ? `已釋出 ${order.released_team_count || 0}/${order.district_team_count} 個小組`
+      : null;
 
   return (
     <div
@@ -402,9 +413,14 @@ function OrderCard({
               新媒合
             </span>
           )}
-          {rejectedCount > 0 && (
+          {showRejectionInfo && rejectedCount > 0 && (
             <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-rose-200 bg-rose-100 text-rose-800 flex items-center gap-1 whitespace-nowrap shrink-0">
               ⚠️ 已被拒 {rejectedCount} 次
+            </span>
+          )}
+          {isClaimed && (
+            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-indigo-200 bg-indigo-100 text-indigo-800 whitespace-nowrap shrink-0">
+              本組已拿單
             </span>
           )}
 
@@ -516,10 +532,15 @@ function OrderCard({
 
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5" /> {"\u966a\u540c\u8005"}
+                  <Users className="w-3.5 h-3.5" /> 陪同者 / 聯絡電話
                 </div>
                 <div className="text-base font-bold text-slate-900">
-                  {order.companion_name || (order.companion_id ? `\u966a\u540c\u8005 #${order.companion_id}` : "\u7121")}
+                  {(order.companion_name ||
+                    (order.companion_id
+                      ? `陪同者 #${order.companion_id}`
+                      : "無")) +
+                    " / " +
+                    (order.companion_phone || "無")}
                 </div>
               </div>
 
@@ -544,6 +565,19 @@ function OrderCard({
                       : "\u4e0d\u9700\u8981"}
                 </div>
               </div>
+
+              {isReturn && (
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                    <User className="w-3.5 h-3.5" /> 去程負責司機
+                  </div>
+                  <div className="text-base font-bold text-slate-900">
+                    {order.go_trip_driver_name
+                      ? `${order.go_trip_driver_name} (ID: ${order.go_trip_driver_id})`
+                      : "未指派"}
+                  </div>
+                </div>
+              )}
             </div>
 
           {/* Route Section - 強調地點顯示 */}
@@ -593,7 +627,7 @@ function OrderCard({
           </div>
 
           {/* 司機拒單紀錄 */}
-          {rejectedCount > 0 ? (
+          {showRejectionInfo && rejectedCount > 0 ? (
             <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 mt-2">
               <div className="flex items-center gap-2 font-bold mb-2">
                 <svg
@@ -632,8 +666,8 @@ function OrderCard({
                   ))}
               </div>
             </div>
-          ) : isReassign && order.preferred_driver_name ? (
-            <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 flex items-center justify-between mt-2">
+           ) : isReassign && order.preferred_driver_name ? (
+             <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 flex items-center justify-between mt-2">
               <div className="flex items-center gap-2 font-bold mb-1">
                 <svg
                   className="w-4 h-4 text-orange-500"
@@ -674,24 +708,45 @@ function OrderCard({
             </svg>
             內部狀態：{order.assigned_to}
           </div>
+          {releaseProgressText && (
+            <div className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-2 rounded-lg w-fit">
+              {releaseProgressText}
+            </div>
+          )}
         </div>
 
         {/* ─ 右側：搶單 / 派單操作 ─ */}
         <div className="lg:w-72 shrink-0 flex flex-col justify-center">
           <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 shadow-inner h-full flex flex-col justify-center space-y-5">
+            {isClaimStage && (
+              <div className="rounded-xl border border-blue-100 bg-blue-50/80 p-4 text-sm text-blue-900">
+                <p className="font-bold">這筆訂單還沒被任何小組拿下。</p>
+                <p className="mt-1 text-blue-700">
+                  請先由組長拿單，拿下後才能決定分配給組員或自己接單。
+                </p>
+              </div>
+            )}
             {/* 快速搶單（指派給自己） */}
             <div>
               <button
                 onClick={() => {
-                  const actionText = isReassign
-                    ? "重新指派給自己"
-                    : "搶下這筆訂單";
+                  const actionText = isClaimStage
+                    ? "由本組先拿下這筆訂單"
+                    : isReassign || isReturn
+                      ? "重新指派給自己"
+                      : "由組長自己接單";
                   if (
                     window.confirm(
-                      `確定要${actionText}嗎？\n(指派給自己 ID:${currentDriverId})`,
+                      isClaimStage
+                        ? "確定要由本組先拿下這筆訂單嗎？\n拿下後其他小組將暫時看不到這筆訂單。"
+                        : `確定要${actionText}嗎？\n(司機 ID:${currentDriverId})`,
                     )
                   ) {
-                    onGrab(order.id, currentDriverId);
+                    onGrab(
+                      order.id,
+                      currentDriverId,
+                      isClaimStage ? "claim" : "self_assign",
+                    );
                   }
                 }}
                 disabled={isGrabbing}
@@ -700,7 +755,7 @@ function OrderCard({
                     ? "bg-slate-300 shadow-none cursor-not-allowed"
                     : isReturn
                       ? "bg-gradient-to-r from-teal-500 to-emerald-500 hover:shadow-teal-500/30 hover:-translate-y-0.5"
-                      : isReassign
+                    : isReassign
                         ? "bg-gradient-to-r from-orange-500 to-amber-500 hover:shadow-orange-500/30 hover:-translate-y-0.5"
                         : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-indigo-500/30 hover:-translate-y-0.5"
                 }`}
@@ -733,7 +788,24 @@ function OrderCard({
                       </svg>
                       處理中...
                     </>
-                  ) : isReassign ? (
+                  ) : isClaimStage ? (
+                    <>
+                      <svg
+                        className="w-5 h-5 shrink-0 group-hover:animate-bounce"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2.5"
+                          d="M13 10V3L4 14h7v7l9-11h-7z"
+                        ></path>
+                      </svg>
+                      先拿下訂單
+                    </>
+                  ) : isReassign || isReturn ? (
                     <>
                       <svg
                         className="w-5 h-5 shrink-0"
@@ -772,16 +844,18 @@ function OrderCard({
               </button>
             </div>
 
-            <div className="relative flex items-center py-2">
-              <div className="flex-grow border-t border-slate-200"></div>
-              <span className="flex-shrink-0 mx-3 text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2">
-                OR
-              </span>
-              <div className="flex-grow border-t border-slate-200"></div>
-            </div>
+            {!isClaimStage && (
+              <>
+                <div className="relative flex items-center py-2">
+                  <div className="flex-grow border-t border-slate-200"></div>
+                  <span className="flex-shrink-0 mx-3 text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2">
+                    OR
+                  </span>
+                  <div className="flex-grow border-t border-slate-200"></div>
+                </div>
 
-            {/* 或指派給組員 */}
-            <div className="space-y-2">
+                {/* 或指派給組員 */}
+                <div className="space-y-2">
               <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
                 <svg
                   className="w-4 h-4 text-slate-400"
@@ -796,7 +870,7 @@ function OrderCard({
                     d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
                   ></path>
                 </svg>
-                {isReassign ? "重新指派給組員" : "指派給其他組員"}
+                {isReassign || isReturn ? "重新指派給組員" : "指派給其他組員"}
               </label>
 
               <div className="border border-slate-100 rounded-xl overflow-hidden bg-white mt-3 shadow-sm">
@@ -908,7 +982,7 @@ function OrderCard({
                                           `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？\n⚠️ 警告：此司機時段有重疊！\n\n`,
                                         )
                                       ) {
-                                        onGrab(order.id, m.id);
+                                        onGrab(order.id, m.id, "assign");
                                       }
                                     }}
                                     className="w-[60px] py-1.5 rounded-lg text-[13px] font-bold bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 transition-colors shadow-sm disabled:opacity-50"
@@ -924,7 +998,7 @@ function OrderCard({
                                           `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？`,
                                         )
                                       ) {
-                                        onGrab(order.id, m.id);
+                                        onGrab(order.id, m.id, "assign");
                                       }
                                     }}
                                     className="w-[60px] py-1.5 rounded-lg text-[13px] font-bold bg-[#1e293b] text-white border border-[#1e293b] hover:bg-[#0f172a] transition-colors shadow-sm disabled:opacity-50"
@@ -940,16 +1014,18 @@ function OrderCard({
                   </table>
                 </div>
               </div>
-            </div>
+                </div>
+              </>
+            )}
 
-            {/* 釋出訂單（搶到單但沒有司機可派時使用） */}
-            {order.current_driver_id && (
+            {/* 釋出訂單（組長已拿單但決定釋出時使用） */}
+            {canRelease && (
               <div className="pt-2">
                 <button
                   onClick={() => {
                     if (
                       window.confirm(
-                        "確定要釋出此訂單嗎？\n釋出後其他小組可搶單。",
+                        "確定要釋出此訂單嗎？\n釋出後其他尚未釋出的同行政區小組可繼續搶單。",
                       )
                     ) {
                       onRelease(order.id);
@@ -1041,14 +1117,19 @@ export default function Dispatch() {
   useRidesRealtime(fetchData);
 
   // ─── 搶單 / 派單 ─────────────────────────────────────────
-  const handleGrab = async (rideId, targetDriverId) => {
+  const handleGrab = async (rideId, targetDriverId, action = "assign") => {
     try {
       setGrabbing(rideId);
-      await axios.patch("http://127.0.0.1:8000/api/team-dispatch/assign/", {
+      const payload = {
         ride_id: rideId,
-        driver_id: targetDriverId,
         leader_id: CURRENT_DRIVER_ID,
-      });
+        action,
+      };
+      if (targetDriverId) {
+        payload.driver_id = targetDriverId;
+      }
+
+      await axios.patch("http://127.0.0.1:8000/api/team-dispatch/assign/", payload);
 
       // alert("✅ 操作成功！");
       fetchData();
@@ -1324,7 +1405,7 @@ export default function Dispatch() {
           <div className="bg-white p-12 rounded-xl shadow-sm border border-slate-200 text-center">
             <h3 className="text-lg font-medium text-slate-800">
               {activeTab === "grab"
-                ? "目前沒有待搶的訂單"
+                ? "目前沒有可拿單或待分配的媒合訂單"
                 : activeTab === "return"
                   ? "目前沒有回程訂單"
                   : "目前沒有待重新指派的訂單"}

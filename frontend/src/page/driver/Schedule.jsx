@@ -7,7 +7,6 @@ import {
   ChevronRight,
   TrendingUp,
   ListChecks,
-  History,
 } from "lucide-react";
 import AddSchedule from "./AddSchedule";
 import AddPassengerForm from "./AddPassengerForm";
@@ -43,11 +42,11 @@ const SERVICE_TYPES = {
 
 const RIDE_PURPOSE_MAP = {
   medical: {
-    name: "就醫",
+    name: "醫療",
     color: "bg-rose-100 text-rose-700 border border-rose-300",
   },
   non_medical: {
-    name: "非就醫",
+    name: "非醫療",
     color: "bg-indigo-100 text-indigo-700 border border-indigo-300",
   },
 };
@@ -275,11 +274,9 @@ export default function Schedule() {
   const [selectedDate, setSelectedDate] = useState(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("calendar");
-  const [scheduleTab, setScheduleTab] = useState("upcoming");
 
   const [kpi, setKpi] = useState(null);
   const [upcomingRides, setUpcomingRides] = useState([]);
-  const [historyRides, setHistoryRides] = useState([]);
   const [tabLoading, setTabLoading] = useState(false);
 
   const [isOnline, setIsOnline] = useState(true);
@@ -353,11 +350,7 @@ export default function Schedule() {
 
       const formattedData = eventsData.map(parseRideItem);
 
-      if (tab === "upcoming") {
-        setUpcomingRides(formattedData);
-      } else {
-        setHistoryRides(formattedData);
-      }
+      setUpcomingRides(formattedData);
     } catch (error) {
       console.error(`載入 ${tab} 行程失敗:`, error);
     } finally {
@@ -370,14 +363,6 @@ export default function Schedule() {
     fetchDriverStatus();
     fetchTabData("upcoming");
   }, []);
-
-  useEffect(() => {
-    if (scheduleTab === "upcoming" && upcomingRides.length === 0) {
-      fetchTabData("upcoming");
-    } else if (scheduleTab === "history" && historyRides.length === 0) {
-      fetchTabData("history");
-    }
-  }, [scheduleTab]);
 
   const handleHideBooking = async (originalId) => {
     if (
@@ -406,7 +391,6 @@ export default function Schedule() {
   const handleRefreshAll = () => {
     fetchDriverOrders();
     fetchTabData("upcoming");
-    fetchTabData("history");
   };
 
   // Auto-refresh when rides table changes in Supabase Realtime
@@ -526,9 +510,6 @@ export default function Schedule() {
     return upcomingRides.filter((r) => r.date === nearestDate);
   }, [upcomingRides]);
 
-  const currentTabRides =
-    scheduleTab === "upcoming" ? nearestUpcomingRides : historyRides;
-
   return (
     <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
       <main className="mx-auto max-w-7xl px-6 py-10">
@@ -567,37 +548,14 @@ export default function Schedule() {
 
         <div className="mb-6 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="border-b border-slate-200 bg-slate-50 px-6 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex gap-1">
-              <button
-                onClick={() => setScheduleTab("upcoming")}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  scheduleTab === "upcoming"
-                    ? "bg-white text-blue-700 shadow-sm border border-slate-200"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
-                }`}
-              >
-                <ListChecks className="w-4 h-4" />
-                即將到來
-                {nearestUpcomingRides.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">
-                    {nearestUpcomingRides.length}
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={() => {
-                  setScheduleTab("history");
-                  if (historyRides.length === 0) fetchTabData("history");
-                }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  scheduleTab === "history"
-                    ? "bg-white text-blue-700 shadow-sm border border-slate-200"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
-                }`}
-              >
-                <History className="w-4 h-4" />
-                歷史紀錄
-              </button>
+            <div className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-white text-blue-700 shadow-sm border border-slate-200 w-fit">
+              <ListChecks className="w-4 h-4" />
+              即將到來
+              {nearestUpcomingRides.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">
+                  {nearestUpcomingRides.length}
+                </span>
+              )}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <button
@@ -618,33 +576,23 @@ export default function Schedule() {
           <div className="p-6">
             {tabLoading ? (
               <div className="py-12 text-center text-slate-500">載入中...</div>
-            ) : currentTabRides.length === 0 ? (
+            ) : nearestUpcomingRides.length === 0 ? (
               <div className="py-12 text-center">
                 <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center">
-                  {scheduleTab === "upcoming" ? (
-                    <Calendar className="w-8 h-8 text-slate-400" />
-                  ) : (
-                    <History className="w-8 h-8 text-slate-400" />
-                  )}
+                  <Calendar className="w-8 h-8 text-slate-400" />
                 </div>
-                <p className="text-slate-500">
-                  {scheduleTab === "upcoming"
-                    ? "目前沒有即將到來的行程"
-                    : "尚無歷史紀錄"}
-                </p>
+                <p className="text-slate-500">目前沒有即將到來的行程</p>
                 <p className="text-sm text-slate-400 mt-1">
-                  {scheduleTab === "upcoming"
-                    ? "新行程會自動出現在這裡"
-                    : "完成的行程會記錄在這裡"}
+                  新行程會自動出現在這裡
                 </p>
               </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {currentTabRides.map((booking) => (
+                {nearestUpcomingRides.map((booking) => (
                   <RideCard
                     key={booking.id}
                     booking={booking}
-                    isHistory={scheduleTab === "history"}
+                    isHistory={false}
                     onEdit={setEditingBooking}
                     onHide={handleHideBooking}
                   />
@@ -788,97 +736,97 @@ export default function Schedule() {
               {selectedDate ? (
                 <div className="space-y-3">
                   {selectedDateBookings.length === 0 ? (
-                    <div className="rounded-md bg-slate-50 p-3 text-center text-sm text-slate-500">
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
                       此日無任務
                     </div>
                   ) : (
                     selectedDateBookings.map((booking) => {
-                      const now = new Date();
-                      const isExpired =
-                        booking.fullDateTime && booking.fullDateTime < now;
-                      const isCancelled =
-                        booking.status === "已取消" ||
-                        booking.status === "cancelled";
-                      const canRemove = isExpired || isCancelled;
-
                       return (
                         <div
                           key={booking.id}
-                          className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 group relative"
+                          className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm"
                         >
-                          <div className="flex items-center gap-2 justify-between">
-                            <span className="font-semibold text-slate-900">
-                              {booking.passenger}
-                            </span>
+                          <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                            <div>
+                              <div className="text-lg font-bold text-slate-900">
+                                {booking.passenger}
+                              </div>
+                              <div className="mt-1 text-sm font-medium text-slate-500">
+                                預約時間 {booking.time}
+                              </div>
+                            </div>
                             <span
-                              className={`rounded-md px-2 py-0.5 font-medium text-xs ${
+                              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
                                 getServiceTypeConfig(booking.serviceType).color
                               }`}
                             >
                               {getServiceTypeConfig(booking.serviceType).name}
                             </span>
                           </div>
-                          <div className="text-slate-600">
-                            預約時間 {booking.time}
-                          </div>
-                          <div className="text-slate-600">
-                            上車地點 {booking.pickup}
-                          </div>
-                          <div className="text-slate-600">
-                            下車地點 {booking.dropoff}
-                          </div>
-                          {booking.phone && (
-                            <div className="text-slate-600">
-                              連絡電話 {booking.phone}
-                            </div>
-                          )}
-                          {booking.ride_purpose && (
-                            <div className="text-slate-600">
-                              用途{" "}
-                              {getRidePurposeConfig(booking.ride_purpose).name}
-                            </div>
-                          )}
-                          {booking.need_stair !== null &&
-                            booking.need_stair !== undefined && (
-                            <div className="mt-2 rounded bg-amber-50 border border-amber-100 p-2 text-amber-800">
-                              <div className="font-semibold mb-0.5">爬梯機服務：</div>
-                              <div>{booking.need_stair ? "需要" : "不需要"}</div>
-                            </div>
-                          )}
 
-                          {booking.note && (
-                            <div className="mt-2 rounded bg-amber-50 border border-amber-100 p-2 text-amber-800">
-                              <div className="font-semibold mb-0.5">其他備註：</div>
-                              <div className="whitespace-pre-wrap">
-                                {booking.note}
+                          <div className="space-y-3">
+                            <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+                              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                上車地點
+                              </div>
+                              <div className="mt-1 text-sm leading-6 text-slate-800">
+                                {booking.pickup || "未設定"}
                               </div>
                             </div>
-                          )}
 
-                          <div className="pt-2 mt-2 border-t border-slate-200 flex gap-2">
-                            {booking.status !== "已取消" &&
-                              booking.status !== "cancelled" && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditingBooking(booking);
-                                  }}
-                                  className="flex-1 text-center rounded border border-blue-200 bg-blue-50 py-1 text-blue-600 hover:bg-blue-100 transition-colors"
-                                >
-                                  編輯
-                                </button>
-                              )}
+                            <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+                              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                下車地點
+                              </div>
+                              <div className="mt-1 text-sm leading-6 text-slate-800">
+                                {booking.dropoff || "未設定"}
+                              </div>
+                            </div>
 
-                            {canRemove && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleHideBooking(booking.originalId);
-                                }}
-                                className="flex-1 text-center rounded border border-slate-300 bg-white py-1 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
-                              >
-                                移除
-                              </button>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                  聯絡電話
+                                </div>
+                                <div className="mt-1 text-sm font-medium text-slate-800">
+                                  {booking.phone || "無"}
+                                </div>
+                              </div>
+
+                              <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                  用途
+                                </div>
+                                <div className="mt-1 text-sm font-medium text-slate-800">
+                                  {booking.ride_purpose
+                                    ? getRidePurposeConfig(booking.ride_purpose)
+                                        .name
+                                    : "未填寫"}
+                                </div>
+                              </div>
+                            </div>
+
+                            {booking.need_stair !== null &&
+                              booking.need_stair !== undefined && (
+                              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                                  爬梯機服務
+                                </div>
+                                <div className="mt-1 text-sm font-medium">
+                                  {booking.need_stair ? "需要" : "不需要"}
+                                </div>
+                              </div>
+                            )}
+
+                            {booking.note && (
+                              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                  其他備註
+                                </div>
+                                <div className="mt-1 whitespace-pre-wrap text-sm leading-6">
+                                  {booking.note}
+                                </div>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -888,13 +836,13 @@ export default function Schedule() {
 
                   <button
                     onClick={() => setShowAddSchedule(true)}
-                    className="w-full rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
+                    className="w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
                   >
                     + 新增服務行程
                   </button>
                 </div>
               ) : (
-                <div className="text-slate-500 text-sm">
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
                   請點擊左側日期查看行程
                 </div>
               )}

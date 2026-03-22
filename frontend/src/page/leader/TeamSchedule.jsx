@@ -36,12 +36,32 @@ const SERVICE_TYPES = {
   },
 };
 
+const RIDE_PURPOSE_MAP = {
+  medical: {
+    name: "醫療",
+    color: "bg-rose-100 text-rose-700 border border-rose-300",
+  },
+  non_medical: {
+    name: "非醫療",
+    color: "bg-indigo-100 text-indigo-700 border border-indigo-300",
+  },
+};
+
 const getServiceTypeConfig = (type) => {
   const lowerType = String(type).toLowerCase();
   return (
     SERVICE_TYPES[lowerType] || {
       name: type || "一般",
       color: "bg-slate-100 text-slate-700 border border-slate-200",
+    }
+  );
+};
+
+const getRidePurposeConfig = (purpose) => {
+  return (
+    RIDE_PURPOSE_MAP[purpose] || {
+      name: purpose || "未填寫",
+      color: "bg-slate-100 text-slate-700",
     }
   );
 };
@@ -126,10 +146,13 @@ export default function TeamSchedule() {
             date: `${y}-${m}-${dd}`,
             time: `${hh}:${mm}`,
             passenger: passengerName,
+            phone: item.passenger_phone || "",
             pickup: item.pickup,
             dropoff: item.dropoff,
             serviceType: "standard",
-            notes: item.special_demand || "",
+            ridePurpose: item.ride_purpose,
+            needStair: item.need_stair,
+            notes: item.note || item.special_demand || "",
             status: item.status,
           };
         });
@@ -322,38 +345,103 @@ export default function TeamSchedule() {
             {/* 右側資訊 (保持原樣) */}
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm h-fit">
               <h3 className="mb-4 text-lg font-semibold text-slate-900">
-                {selectedDate ? `${selectedDate} 號詳細行程` : "選擇日期"}
+                {selectedDate
+                  ? `${currentDate.getFullYear()}-${String(
+                      currentDate.getMonth() + 1,
+                    ).padStart(2, "0")}-${String(selectedDate).padStart(
+                      2,
+                      "0",
+                    )}`
+                  : "選擇日期"}
               </h3>
               <div className="space-y-3">
                 {selectedList.length > 0 ? (
                   selectedList.map((b) => (
                     <div
                       key={b.id}
-                      className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1"
+                      className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-slate-900">
-                          {b.passenger}
-                        </span>
+                      <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div>
+                          <div className="text-lg font-bold text-slate-900">
+                            {b.passenger}
+                          </div>
+                          <div className="mt-1 text-sm font-medium text-slate-500">
+                            預約時間 {b.time}
+                          </div>
+                        </div>
                         <span
-                          className={`rounded-md px-2 py-0.5 font-medium ${getServiceTypeConfig(b.serviceType).color}`}
+                          className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${getServiceTypeConfig(b.serviceType).color}`}
                         >
                           {getServiceTypeConfig(b.serviceType).name}
                         </span>
                       </div>
-                      <div className="text-slate-600">預約時間 {b.time}</div>
-                      <div className="text-slate-600">上車地點 {b.pickup}</div>
-                      <div className="text-slate-600">下車地點 {b.dropoff}</div>
-                      {b.notes && (
-                        <div className="mt-2 rounded bg-amber-50 border border-amber-100 p-2 text-amber-800">
-                          <span className="font-semibold">備註：</span>
-                          {b.notes}
+
+                      <div className="space-y-3">
+                        <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            上車地點
+                          </div>
+                          <div className="mt-1 text-sm leading-6 text-slate-800">
+                            {b.pickup || "未設定"}
+                          </div>
                         </div>
-                      )}
+
+                        <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            下車地點
+                          </div>
+                          <div className="mt-1 text-sm leading-6 text-slate-800">
+                            {b.dropoff || "未設定"}
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              聯絡電話
+                            </div>
+                            <div className="mt-1 text-sm font-medium text-slate-800">
+                              {b.phone || "無"}
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                              用途
+                            </div>
+                            <div className="mt-1 text-sm font-medium text-slate-800">
+                              {getRidePurposeConfig(b.ridePurpose).name}
+                            </div>
+                          </div>
+                        </div>
+
+                        {b.needStair !== null && b.needStair !== undefined && (
+                          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                              爬梯機服務
+                            </div>
+                            <div className="mt-1 text-sm font-medium">
+                              {b.needStair ? "需要" : "不需要"}
+                            </div>
+                          </div>
+                        )}
+
+                        {b.notes && (
+                          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              其他備註
+                            </div>
+                            <div className="mt-1 whitespace-pre-wrap text-sm leading-6">
+                              {b.notes}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))
                 ) : (
-                  <div className="text-center text-sm text-slate-500 bg-slate-50 p-3 rounded">
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
                     無行程
                   </div>
                 )}

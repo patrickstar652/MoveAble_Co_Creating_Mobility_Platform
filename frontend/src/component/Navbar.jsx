@@ -37,14 +37,12 @@ const getIconForLabel = (label) => {
       return <Tent size={18} />;
     case "無障礙體驗":
       return <InclusiveIcon size={18} />;
-    case "行程表":
+    case "行程管理":
       return <Calendar size={18} />;
     case "我的狀態":
       return <Activity size={18} />;
-    case "訂單":
+    case "司機接單":
       return <ClipboardList size={18} />;
-    case "乘客管理":
-      return <Users size={18} />;
     case "申請司機":
       return <UserPlus size={18} />;
     case "全域調度中心":
@@ -57,7 +55,7 @@ const getIconForLabel = (label) => {
       return <UserPlus size={18} />;
     case "訂單分配":
       return <ClipboardList size={18} />;
-    case "小組行程":
+    case "司機小組":
       return <Users size={18} />;
     case "小組設定":
       return <Users size={18} />;
@@ -127,9 +125,8 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       { label: "安心搭車行", path: "/booking" },
     ],
     2: [
-      { label: "行程表", path: "/driver/schedule" },
-      { label: "訂單", path: "/driver/orders" },
-      { label: "乘客管理", path: "/driver/passengers" },
+      { label: "行程管理", path: "/driver/schedule" },
+      { label: "司機接單", path: "/driver/orders" },
     ],
     3: [
       { label: "全域調度中心", path: "/manager/dispatch" },
@@ -139,12 +136,11 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       { label: "小組設定", path: "/manager/teams" },
     ],
     4: [
-      { label: "行程表", path: "/driver/schedule" },
-      { label: "訂單", path: "/driver/orders" },
-      { label: "乘客管理", path: "/leader/passengers" },
+      { label: "行程管理", path: "/driver/schedule" },
+      { label: "司機接單", path: "/driver/orders" },
       { label: "拆組申請", path: "/leader/driver-request" },
       { label: "訂單分配", path: "/leader/dispatch" },
-      { label: "小組行程", path: "/leader/team-schedule" },
+      { label: "司機小組", path: "/leader/team-schedule" },
     ],
   };
 

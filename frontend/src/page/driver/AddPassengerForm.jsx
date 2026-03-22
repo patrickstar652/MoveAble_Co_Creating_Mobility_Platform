@@ -135,7 +135,7 @@ export default function AddPassengerForm({ onClose }) {
                 </div>
                 <div>
                   <h1 className="text-3xl font-black tracking-tight text-slate-900">
-                    我要加入
+                    新增乘客
                   </h1>
                   <p className="mt-1 text-base font-medium text-slate-400">
                     填寫基本資料

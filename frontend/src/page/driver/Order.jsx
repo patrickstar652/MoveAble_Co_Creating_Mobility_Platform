@@ -124,8 +124,8 @@ export default function Order() {
 
   // 用途對照表
   const purposeMap = {
-    medical: "就醫",
-    non_medical: "非就醫",
+    medical: "醫療",
+    non_medical: "非醫療",
   };
 
   // 抓取訂單資料
@@ -190,6 +190,7 @@ export default function Order() {
           needStair: item.need_stair,
           companionId: item.companion_id,
           companionName: item.companion_name,
+          companionPhone: item.companion_phone,
           isSubsidized: item.is_subsidized,
           isPendingAccept: isPendingAccept,
           createdAt: item.created_at || null,
@@ -617,10 +618,15 @@ export default function Order() {
 
                           <div className="space-y-1">
                             <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                              <Users className="w-3.5 h-3.5" /> {"\u966a\u540c\u8005"}
+                              <Users className="w-3.5 h-3.5" /> 陪同者 / 聯絡電話
                             </div>
                             <div className="text-base font-bold text-slate-900">
-                              {b.companionName || (b.companionId ? `\u966a\u540c\u8005 #${b.companionId}` : "\u7121")}
+                              {(b.companionName ||
+                                (b.companionId
+                                  ? `陪同者 #${b.companionId}`
+                                  : "無")) +
+                                " / " +
+                                (b.companionPhone || "無")}
                             </div>
                           </div>
 

@@ -13,12 +13,10 @@ import Member from "./component/Member";
 // ========== 司機組頁面 ==========
 import Schedule from "./page/driver/Schedule.jsx";
 import Order from "./page/driver/Order.jsx";
-import PassengerManagementDriver from "./page/driver/PassengerManagement.jsx";
 // 小組長頁面
 import OrderDistribute from "./page/leader/OrderDistribute.jsx";
 import TeamStatus from "./page/leader/TeamStatus.jsx";
 import TeamSchedule from "./page/leader/TeamSchedule.jsx";
-import PassengerManagementLeader from "./page/leader/PassengerManagement.jsx";
 import DriverRequest from "./page/leader/DriverRequest.jsx";
 
 // ========== 數據分析組 / 管理者頁面 ==========
@@ -70,10 +68,6 @@ const router = createBrowserRouter([
         path: "driver/orders",
         element: <Order />,
       },
-      {
-        path: "driver/passengers",
-        element: <PassengerManagementDriver />,
-      },
 
       // ========== 小組長路由（司機組） ==========
       {
@@ -83,10 +77,6 @@ const router = createBrowserRouter([
       {
         path: "leader/team-schedule",
         element: <TeamSchedule />,
-      },
-      {
-        path: "leader/passengers",
-        element: <PassengerManagementLeader />,
       },
       {
         path: "leader/driver-request",

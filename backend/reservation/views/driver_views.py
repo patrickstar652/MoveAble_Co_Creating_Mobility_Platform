@@ -5,22 +5,192 @@ from rest_framework import generics, status as http_status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
 from datetime import timedelta
+import re
 
 from ..models import Drivers, Rides, Notifications, DriverStatus, RideAssignments, Teams, Districts, Passengers
 from ..serializers import DriverStatusSerializer, RideAssignmentSerializer
 
 
-def normalize_district_name(raw_name):
-    """Convert values like '63000020-信義區' into '信義區' for address matching."""
-    if not raw_name:
+def normalize_location_text(value):
+    return str(value or '').replace('臺', '台').replace(' ', '').strip()
+
+
+def extract_administrative_division(text):
+    normalized_text = normalize_location_text(text)
+    if not normalized_text:
         return None
+
+    matches = re.findall(r'[\u4e00-\u9fff]{1,4}[區市鎮鄉]', normalized_text)
+    if not matches:
+        return None
+
+    for suffix in ('區', '鎮', '鄉', '市'):
+        filtered = [match for match in matches if match.endswith(suffix)]
+        if filtered:
+            return filtered[-1]
+
+    return matches[-1]
+
+
+def split_district_aliases(raw_name):
+    if not raw_name:
+        return []
 
     normalized = str(raw_name).strip()
     if '-' in normalized:
         normalized = normalized.split('-', 1)[1].strip()
-    return normalized or None
+
+    parts = re.split(r'[\\/、,，]+', normalized)
+    return [part for part in parts if part and part.strip()]
+
+
+def normalize_district_name(raw_name):
+    tokens = get_district_match_tokens(raw_name)
+    return tokens[0] if tokens else None
+
+
+def get_district_match_tokens(raw_name):
+    tokens = []
+
+    for part in split_district_aliases(raw_name):
+        extracted = extract_administrative_division(part)
+        normalized = extracted or normalize_location_text(part)
+        if not normalized:
+            continue
+
+        normalized = normalize_location_text(normalized)
+        tokens.append(normalized)
+
+        if normalized.startswith('台'):
+            tokens.append('臺' + normalized[1:])
+        elif normalized.startswith('臺'):
+            tokens.append('台' + normalized[1:])
+
+    return list(dict.fromkeys(token for token in tokens if token))
+
+
+def extract_district_from_address(address):
+    return extract_administrative_division(address)
+
+
+def address_matches_district(address, raw_district_name):
+    address_district = extract_district_from_address(address)
+    if not address_district:
+        return False
+
+    return address_district in get_district_match_tokens(raw_district_name)
+
+
+def debug_team_dispatch_context(leader, district_name, candidate_rides, matched_rides):
+    leader_district = None
+    if leader.team and leader.team.district:
+        leader_district = get_district_match_tokens(leader.team.district.district_name)
+
+    print(
+        "[MATCH DEBUG][team_dispatch] "
+        f"leader_id={leader.driver_id} "
+        f"leader_name={leader.driver_name!r} "
+        f"leader_team_id={leader.team_id} "
+        f"leader_district={leader_district!r} "
+        f"normalized_district={district_name!r} "
+        f"candidate_ride_count={len(candidate_rides)} "
+        f"matched_ride_count={len(matched_rides)}"
+    )
+
+    for ride in candidate_rides:
+        passenger = getattr(ride, 'passenger', None)
+        home_address = passenger.home_address if passenger else None
+        extracted = extract_district_from_address(home_address)
+        is_match = ride in matched_rides
+        print(
+            "[MATCH DEBUG][team_dispatch][ride] "
+            f"ride_id={ride.ride_id} "
+            f"passenger_id={getattr(passenger, 'passenger_id', None)} "
+            f"passenger_name={getattr(passenger, 'passenger_name', None)!r} "
+            f"preferred_driver_id={getattr(passenger, 'preferred_driver_id', None)} "
+            f"ride_team_id={ride.team_id} "
+            f"status={ride.status!r} "
+            f"home_address={home_address!r} "
+            f"extracted_district={extracted!r} "
+            f"is_match={is_match}"
+        )
+
+
+LEADER_CLAIM_ASSIGNMENT_TYPE = 'leader_claim'
+
+
+def resolve_team_dispatch_type(ride):
+    if ride.ride_type == 'return':
+        return 'return_trip'
+    if ride.passenger and ride.passenger.preferred_driver_id is not None:
+        return 'team_assist'
+    return 'new_match'
+
+
+def get_active_driver_assignment_subquery():
+    return RideAssignments.objects.filter(
+        ride=OuterRef('pk'),
+        status__in=['pending', 'accepted'],
+    ).exclude(assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE)
+
+
+def get_candidate_team_ids_for_ride(ride, fallback_team=None):
+    passenger = getattr(ride, 'passenger', None)
+    home_address = getattr(passenger, 'home_address', None)
+
+    matched_district_ids = []
+    if home_address:
+        for district in Districts.objects.all():
+            if address_matches_district(home_address, district.district_name):
+                matched_district_ids.append(district.district_id)
+
+    if matched_district_ids:
+        return list(
+            Drivers.objects.filter(
+                is_team_leader=True,
+                team_id__isnull=False,
+                team__district_id__in=matched_district_ids,
+            )
+            .values_list('team_id', flat=True)
+            .distinct()
+        )
+
+    if not fallback_team or not fallback_team.district_id:
+        return []
+
+    return list(
+        Drivers.objects.filter(
+            is_team_leader=True,
+            team_id__isnull=False,
+            team__district_id=fallback_team.district_id,
+        )
+        .values_list('team_id', flat=True)
+        .distinct()
+    )
+
+
+def get_related_go_ride(return_ride):
+    if not return_ride or return_ride.ride_type != 'return':
+        return None
+
+    qs = Rides.objects.filter(
+        passenger_id=return_ride.passenger_id,
+        ride_type='go',
+        ride_date__lte=return_ride.ride_date,
+    )
+
+    if return_ride.team_id:
+        qs = qs.filter(team_id=return_ride.team_id)
+    if return_ride.pickup_address and return_ride.dropoff_address:
+        qs = qs.filter(
+            pickup_address=return_ride.dropoff_address,
+            dropoff_address=return_ride.pickup_address,
+        )
+
+    return qs.select_related('driver').order_by('-ride_date').first()
 
 
 # ==========================================
@@ -92,6 +262,7 @@ class DriverOrdersView(APIView):
                 'need_stair': ride.need_stair,
                 'companion_id': ride.companion_id,
                 'companion_name': ride.companion.name if ride.companion else None,
+                'companion_phone': ride.companion.companion_phone_number if ride.companion else None,
                 'is_subsidized': ride.is_subsidized,
                 'assigned_driver_at': ride.assigned_driver_at,
                 'passenger_name': passenger_name,
@@ -164,10 +335,33 @@ class TeamDispatchView(APIView):
 
             member_ids = [m.driver_id for m in team_members]
 
-            # ----- 共用：排除已有待回覆/已接受 assignment 的行程 -----
-            active_assignment_sub = RideAssignments.objects.filter(
+            # ----- 共用：排除已有待回覆/已接受「司機派遣」的行程 -----
+            active_driver_assignment_sub = get_active_driver_assignment_subquery()
+            any_team_claim_sub = RideAssignments.objects.filter(
                 ride=OuterRef('pk'),
-                status__in=['pending', 'accepted'],
+                assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                status='accepted',
+            )
+            any_team_claim_history_sub = RideAssignments.objects.filter(
+                ride=OuterRef('pk'),
+                assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+            )
+            current_team_claim_sub = RideAssignments.objects.filter(
+                ride=OuterRef('pk'),
+                team_id=leader.team_id,
+                assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                status='accepted',
+            )
+            released_to_matching_sub = RideAssignments.objects.filter(
+                ride=OuterRef('pk'),
+                assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                status='rejected',
+            )
+            released_by_current_team_sub = RideAssignments.objects.filter(
+                ride=OuterRef('pk'),
+                team_id=leader.team_id,
+                assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                status='rejected',
             )
 
             common_select = ['driver', 'passenger', 'passenger__user', 'passenger__preferred_driver', 'companion']
@@ -187,21 +381,64 @@ class TeamDispatchView(APIView):
                     pass
 
             if district_name:
-                dispatch_match_filters = {
-                    'status': 'scheduled',
-                    'team__isnull': True,
-                    'passenger__preferred_driver__isnull': True,
-                    'passenger__home_address__contains': district_name,
-                }
-                grab_rides = (
-                    Rides.objects.filter(**dispatch_match_filters)
+                candidate_grab_rides = (
+                    Rides.objects.filter(status='scheduled')
                     .exclude(ride_type='return')
-                    .exclude(Exists(active_assignment_sub))
+                    .exclude(Exists(active_driver_assignment_sub))
+                    .exclude(Exists(any_team_claim_sub))
+                    .exclude(Exists(released_by_current_team_sub))
+                    .annotate(has_matching_release=Exists(released_to_matching_sub))
                     .select_related(*common_select)
                     .defer('pickup_location', 'dropoff_location')
                 )
+
+                grab_rides = [
+                    ride
+                    for ride in candidate_grab_rides
+                    if ride.passenger
+                    and address_matches_district(
+                        ride.passenger.home_address,
+                        district_name,
+                    )
+                    and (
+                        ride.passenger.preferred_driver_id is None
+                        or ride.has_matching_release
+                    )
+                ]
+                debug_team_dispatch_context(
+                    leader,
+                    district_name,
+                    list(candidate_grab_rides),
+                    grab_rides,
+                )
             else:
-                grab_rides = Rides.objects.none()
+                grab_rides = []
+                print(
+                    "[MATCH DEBUG][team_dispatch] "
+                    f"leader_id={leader.driver_id} no_leader_district_found"
+                )
+
+            claimed_grab_rides_qs = (
+                Rides.objects.filter(
+                    status='scheduled',
+                    team_id=leader.team_id,
+                )
+                .exclude(ride_type='return')
+                .filter(Exists(current_team_claim_sub))
+                .exclude(Exists(active_driver_assignment_sub))
+                .annotate(has_matching_release=Exists(released_to_matching_sub))
+                .select_related(*common_select)
+                .defer('pickup_location', 'dropoff_location')
+            )
+            claimed_grab_rides = [
+                ride
+                for ride in claimed_grab_rides_qs
+                if ride.passenger
+                and (
+                    ride.passenger.preferred_driver_id is None
+                    or ride.has_matching_release
+                )
+            ]
 
             if leader.team_id:
                 return_rides = (
@@ -225,8 +462,10 @@ class TeamDispatchView(APIView):
                 Rides.objects.filter(
                     status='scheduled',
                     team_id=leader.team_id,
+                    passenger__preferred_driver__isnull=False,
                 )
-                .exclude(Exists(active_assignment_sub))
+                .exclude(Exists(any_team_claim_history_sub))
+                .exclude(Exists(active_driver_assignment_sub))
                 .filter(Exists(rejected_sub))
                 .select_related(*common_select)
                 .defer('pickup_location', 'dropoff_location')
@@ -234,7 +473,13 @@ class TeamDispatchView(APIView):
 
             def serialize_rides(rides, order_type):
                 result = []
+
                 for ride in rides:
+                    district_team_ids = (
+                        get_candidate_team_ids_for_ride(ride, leader.team)
+                        if order_type == 'new_match'
+                        else []
+                    )
                     p_name = ride.passenger.passenger_name if ride.passenger else "未知乘客"
                     p_phone = (
                         ride.passenger.user.phone_number
@@ -243,6 +488,29 @@ class TeamDispatchView(APIView):
                     )
                     current_driver_pk = ride.driver.driver_id if ride.driver else None
                     is_assigned_to_leader = (current_driver_pk == leader.driver_id)
+                    is_claimed_by_current_team = (
+                        order_type == 'new_match'
+                        and leader.team_id is not None
+                        and ride.team_id == leader.team_id
+                        and RideAssignments.objects.filter(
+                            ride=ride,
+                            team_id=leader.team_id,
+                            assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                            status='accepted',
+                        ).exists()
+                    )
+                    released_team_count = (
+                        RideAssignments.objects.filter(
+                            ride=ride,
+                            assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                            status='rejected',
+                            team_id__in=district_team_ids,
+                        )
+                        .values('team_id')
+                        .distinct()
+                        .count()
+                        if district_team_ids else 0
+                    )
 
                     # 查詢此行程已有的 assignment 記錄
                     assignment_logs = list(
@@ -264,18 +532,49 @@ class TeamDispatchView(APIView):
                         'current_driver_id': current_driver_pk,
                         'assigned_to': (
                             f"司機 #{current_driver_pk} {'(我)' if is_assigned_to_leader else ''}"
-                            if current_driver_pk else "未指派"
+                            if current_driver_pk
+                            else "本組已拿單，待分配"
+                            if is_claimed_by_current_team
+                            else "待組長拿單"
                         ),
                         'ride_purpose': ride.ride_purpose,
                         'note': ride.note,
                         'need_stair': ride.need_stair,
                         'companion_id': ride.companion_id,
                         'companion_name': ride.companion.name if ride.companion else None,
+                        'companion_phone': ride.companion.companion_phone_number if ride.companion else None,
                         'is_subsidized': ride.is_subsidized,
                         'pickup_description': ride.pickup_description,
                         'dropoff_description': ride.dropoff_description,
                         'assignment_logs': assignment_logs,
+                        'dispatch_stage': (
+                            'claimed' if is_claimed_by_current_team else 'available'
+                        ),
+                        'is_claimed_by_current_team': is_claimed_by_current_team,
+                        'can_claim': order_type == 'new_match' and not is_claimed_by_current_team,
+                        'can_assign': order_type != 'new_match' or is_claimed_by_current_team,
+                        'can_release': (
+                            (
+                                order_type == 'new_match'
+                                and is_claimed_by_current_team
+                            )
+                            or order_type == 'team_assist'
+                        ) and ride.assigned_driver_at is None,
+                        'released_team_count': released_team_count,
+                        'district_team_count': len(district_team_ids),
                     }
+
+                    if order_type == 'return_trip':
+                        go_ride = get_related_go_ride(ride)
+                        go_driver = go_ride.driver if go_ride else None
+                        order_data['go_trip_driver_id'] = (
+                            go_driver.driver_id if go_driver else ride.driver_id
+                        )
+                        order_data['go_trip_driver_name'] = (
+                            go_driver.driver_name if go_driver else (
+                                ride.driver.driver_name if ride.driver else None
+                            )
+                        )
 
                     # team_assist 多回傳原指定司機資訊
                     if order_type == 'team_assist' and ride.passenger and ride.passenger.preferred_driver:
@@ -286,7 +585,10 @@ class TeamDispatchView(APIView):
                     result.append(order_data)
                 return result
 
-            grab_orders = serialize_rides(grab_rides, 'new_match')
+            grab_orders = (
+                serialize_rides(claimed_grab_rides, 'new_match')
+                + serialize_rides(grab_rides, 'new_match')
+            )
             reassign_orders = serialize_rides(reassign_rides, 'team_assist')
             return_orders = serialize_rides(return_rides, 'return_trip')
 
@@ -364,80 +666,161 @@ class TeamDispatchView(APIView):
         ride_id = request.data.get('ride_id')
         target_driver_id = request.data.get('driver_id')
         leader_driver_id = request.data.get('leader_id')  # 搶單的組長 ID
+        action = (request.data.get('action') or '').strip()
 
-        if not ride_id or not target_driver_id:
+        if not ride_id or not leader_driver_id:
             return Response({'error': '缺少參數'}, status=400)
 
         try:
-            ride = Rides.objects.select_related('passenger').get(ride_id=ride_id)
-            target_driver = Drivers.objects.get(driver_id=target_driver_id)
+            with transaction.atomic():
+                leader = Drivers.objects.select_related('team').get(driver_id=leader_driver_id)
+                if not leader.is_team_leader:
+                    return Response({'error': '權限不足：您不是組長'}, status=403)
 
-            # 檢查是否已有待回覆或已接受的派遣
-            if RideAssignments.objects.filter(
-                ride=ride,
-                status__in=['pending', 'accepted'],
-            ).exists():
-                return Response({'error': '此行程已有待回覆或已接受的派遣'}, status=409)
+                ride = (
+                    Rides.objects.select_for_update()
+                    .get(ride_id=ride_id)
+                )
+                base_assign_type = resolve_team_dispatch_type(ride)
+                has_matching_release_history = RideAssignments.objects.filter(
+                    ride=ride,
+                    assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                ).exists()
+                assign_type = (
+                    'new_match'
+                    if has_matching_release_history and base_assign_type == 'team_assist'
+                    else base_assign_type
+                )
+                active_claim = RideAssignments.objects.filter(
+                    ride=ride,
+                    team_id=leader.team_id,
+                    assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                    status='accepted',
+                ).order_by('-created_at').first()
+                active_claim_by_other_team = RideAssignments.objects.filter(
+                    ride=ride,
+                    assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                    status='accepted',
+                ).exclude(team_id=leader.team_id).exists()
+                active_driver_assignment_exists = RideAssignments.objects.filter(
+                    ride=ride,
+                    status__in=['pending', 'accepted'],
+                ).exclude(assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE).exists()
 
-            # 回程單獨標記，其他維持原本媒合/重派邏輯
-            if ride.ride_type == 'return':
-                assign_type = 'return_trip'
-            elif ride.passenger and ride.passenger.preferred_driver_id is not None:
-                assign_type = 'team_assist'
-            else:
-                assign_type = 'new_match'
+                if not action:
+                    if assign_type == 'new_match' and not active_claim:
+                        action = 'claim'
+                    else:
+                        action = (
+                            'self_assign'
+                            if str(target_driver_id) == str(leader_driver_id)
+                            else 'assign'
+                        )
 
-            is_self_assign = str(target_driver_id) == str(leader_driver_id)
-            assignment_status = 'accepted' if is_self_assign else 'pending'
+                if action == 'claim':
+                    if assign_type != 'new_match':
+                        return Response({'error': '此訂單不需要先拿單'}, status=400)
+                    if not leader.team_id:
+                        return Response({'error': '組長尚未加入小組，無法拿單'}, status=400)
+                    if ride.status != 'scheduled':
+                        return Response({'error': '此訂單目前不可拿單'}, status=409)
+                    if active_claim_by_other_team:
+                        return Response({'error': '此訂單已被其他小組拿下'}, status=409)
+                    if active_claim:
+                        return Response({'error': '此訂單已由您的小組拿下'}, status=409)
+                    if RideAssignments.objects.filter(
+                        ride=ride,
+                        team_id=leader.team_id,
+                        assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                        status='rejected',
+                    ).exists():
+                        return Response({'error': '您的小組已釋出過此訂單，請交由其他小組處理'}, status=409)
+                    if active_driver_assignment_exists:
+                        return Response({'error': '此行程已有待回覆或已接受的派遣'}, status=409)
 
-            # 建立派遣記錄；若組長派給自己，直接視為已接單
-            assignment = RideAssignments.objects.create(
-                ride=ride,
-                driver=target_driver,
-                team_id=target_driver.team_id,
-                assignment_type=assign_type,
-                status=assignment_status,
-                created_at=timezone.now(),
-                responded_at=timezone.now() if is_self_assign else None,
-            )
-
-            # 將行程掛到目標司機名下；若派給自己則直接完成接單
-            ride.driver = target_driver
-            ride.team = target_driver.team
-            ride.status = 'scheduled'
-            ride.assigned_driver_at = timezone.now() if is_self_assign else None
-            ride.save()
-
-            if (
-                is_self_assign
-                and assign_type == 'new_match'
-                and ride.passenger
-                and ride.passenger.preferred_driver_id is None
-            ):
-                ride.passenger.preferred_driver = target_driver
-                ride.passenger.save(update_fields=['preferred_driver'])
-
-            # 發送通知（通知失敗不影響搶單結果）
-            try:
-                if target_driver.user:
-                    Notifications.objects.create(
-                        user=target_driver.user,
-                        type='dr_return_req' if assign_type == 'return_trip' else 'dr_assigned',
-                        title='您有一筆回程派遣通知' if assign_type == 'return_trip' else '您有一筆新的行程 (組長指派)',
-                        message=f"請確認行程：{ride.ride_date}",
-                        metadata={'ride_id': ride.ride_id},
-                        is_read=False,
+                    claim_assignment = RideAssignments.objects.create(
+                        ride=ride,
+                        driver=leader,
+                        team_id=leader.team_id,
+                        assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                        status='accepted',
                         created_at=timezone.now(),
+                        responded_at=timezone.now(),
                     )
-                    print(f"🔔 已發送派單通知給司機 (Driver ID: {target_driver.driver_id})")
-            except Exception as e:
-                print(f'⚠️ 通知建立失敗（不影響搶單）: {e}')
+                    ride.team = leader.team
+                    ride.driver = None
+                    ride.status = 'scheduled'
+                    ride.assigned_driver_at = None
+                    ride.save(update_fields=['team', 'driver', 'status', 'assigned_driver_at'])
 
-            return Response({
-                'status': 'success',
-                'message': '組長已自行接單' if is_self_assign else '已派單，待司機確認是否接單',
-                'assignment_id': assignment.assignment_id,
-            })
+                    return Response({
+                        'status': 'success',
+                        'message': '已由您的小組拿下訂單，請決定派給組員或自己接單',
+                        'assignment_id': claim_assignment.assignment_id,
+                    })
+
+                if not target_driver_id:
+                    return Response({'error': '缺少指派司機'}, status=400)
+
+                target_driver = Drivers.objects.select_related('team', 'user').get(driver_id=target_driver_id)
+                if leader.team_id and target_driver.team_id != leader.team_id:
+                    return Response({'error': '只能指派給同小組司機'}, status=403)
+
+                if assign_type == 'new_match':
+                    if not active_claim or ride.team_id != leader.team_id:
+                        return Response({'error': '請先由組長拿下這筆訂單'}, status=409)
+
+                if active_driver_assignment_exists:
+                    return Response({'error': '此行程已有待回覆或已接受的派遣'}, status=409)
+
+                is_self_assign = action == 'self_assign' or str(target_driver_id) == str(leader_driver_id)
+                assignment_status = 'accepted' if is_self_assign else 'pending'
+
+                assignment = RideAssignments.objects.create(
+                    ride=ride,
+                    driver=target_driver,
+                    team_id=target_driver.team_id,
+                    assignment_type=assign_type,
+                    status=assignment_status,
+                    created_at=timezone.now(),
+                    responded_at=timezone.now() if is_self_assign else None,
+                )
+
+                ride.driver = target_driver
+                ride.team = target_driver.team or leader.team
+                ride.status = 'scheduled'
+                ride.assigned_driver_at = timezone.now() if is_self_assign else None
+                ride.save(update_fields=['driver', 'team', 'status', 'assigned_driver_at'])
+
+                if (
+                    is_self_assign
+                    and assign_type == 'new_match'
+                    and ride.passenger
+                    and ride.passenger.preferred_driver_id is None
+                ):
+                    ride.passenger.preferred_driver = target_driver
+                    ride.passenger.save(update_fields=['preferred_driver'])
+
+                try:
+                    if not is_self_assign and target_driver.user:
+                        Notifications.objects.create(
+                            user=target_driver.user,
+                            type='dr_return_req' if assign_type == 'return_trip' else 'dr_assigned',
+                            title='您有一筆回程派遣通知' if assign_type == 'return_trip' else '您有一筆新的行程 (組長指派)',
+                            message=f"請確認行程：{ride.ride_date}",
+                            metadata={'ride_id': ride.ride_id},
+                            is_read=False,
+                            created_at=timezone.now(),
+                        )
+                        print(f"🔔 已發送派單通知給司機 (Driver ID: {target_driver.driver_id})")
+                except Exception as e:
+                    print(f'⚠️ 通知建立失敗（不影響搶單）: {e}')
+
+                return Response({
+                    'status': 'success',
+                    'message': '組長已自行接單' if is_self_assign else '已派單，待司機確認是否接單',
+                    'assignment_id': assignment.assignment_id,
+                })
 
         except Rides.DoesNotExist:
             return Response({'error': '行程不存在'}, status=404)
@@ -573,6 +956,8 @@ class RideAcceptView(APIView):
         if RideAssignments.objects.filter(
             ride=ride,
             status='accepted',
+        ).exclude(
+            assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE
         ).exclude(driver=driver).exists():
             return Response({'error': '此行程已由其他司機接單'}, status=409)
 
@@ -722,33 +1107,98 @@ class TeamDispatchReleaseView(APIView):
             return Response({'error': '缺少參數'}, status=400)
 
         try:
-            ride = Rides.objects.get(ride_id=ride_id)
-            leader = Drivers.objects.get(driver_id=leader_id)
+            with transaction.atomic():
+                ride = Rides.objects.select_for_update().get(ride_id=ride_id)
+                leader = Drivers.objects.select_related('team').get(driver_id=leader_id)
 
-            if not leader.is_team_leader:
-                return Response({'error': '權限不足：您不是組長'}, status=403)
+                if not leader.is_team_leader:
+                    return Response({'error': '權限不足：您不是組長'}, status=403)
 
-            # 將對應的 accepted assignment 改為 rejected
-            updated = RideAssignments.objects.filter(
-                ride=ride,
-                status='accepted',
-            ).update(
-                status='rejected',
-                responded_at=timezone.now(),
-            )
+                release_type = resolve_team_dispatch_type(ride)
+                if release_type not in ['new_match', 'team_assist']:
+                    return Response({'error': '只有媒合服務與小組互助單支援釋出'}, status=400)
 
-            # 清除 ride 的 driver / team，讓訂單回到搶單池
-            ride.driver = None
-            ride.team = None
-            ride.status = 'abandoned'
-            ride.assigned_driver_at = None
-            ride.save()
+                active_claim = RideAssignments.objects.filter(
+                    ride=ride,
+                    team_id=leader.team_id,
+                    assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                    status='accepted',
+                ).order_by('-created_at').first()
+                if ride.team_id != leader.team_id:
+                    return Response({'error': '此訂單目前不在您的小組名下'}, status=409)
+                if release_type == 'new_match' and not active_claim:
+                    return Response({'error': '請先由組長拿下這筆訂單後再釋出'}, status=409)
+                if ride.assigned_driver_at:
+                    return Response({'error': '此訂單已有司機正式接單，無法釋出'}, status=409)
 
-            print(f"🔄 組長 {leader.driver_name} 釋出行程 #{ride.ride_id}，回到搶單池")
-            return Response({
-                'status': 'success',
-                'message': '已釋出訂單，其他小組可搶單',
-            })
+                RideAssignments.objects.filter(
+                    ride=ride,
+                    team_id=leader.team_id,
+                    status__in=['pending', 'accepted'],
+                ).update(
+                    status='rejected',
+                    responded_at=timezone.now(),
+                    rejection_reason='team_release',
+                )
+
+                current_team_claim_log = RideAssignments.objects.filter(
+                    ride=ride,
+                    team_id=leader.team_id,
+                    assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                ).order_by('-created_at').first()
+                if current_team_claim_log:
+                    if current_team_claim_log.status != 'rejected':
+                        current_team_claim_log.status = 'rejected'
+                        current_team_claim_log.responded_at = timezone.now()
+                        current_team_claim_log.rejection_reason = 'team_release'
+                        current_team_claim_log.save(
+                            update_fields=['status', 'responded_at', 'rejection_reason']
+                        )
+                else:
+                    RideAssignments.objects.create(
+                        ride=ride,
+                        driver=leader,
+                        team_id=leader.team_id,
+                        assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                        status='rejected',
+                        created_at=timezone.now(),
+                        responded_at=timezone.now(),
+                        rejection_reason='team_release',
+                    )
+
+                district_team_ids = get_candidate_team_ids_for_ride(ride, leader.team)
+                released_team_count = (
+                    RideAssignments.objects.filter(
+                        ride=ride,
+                        assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
+                        status='rejected',
+                        team_id__in=district_team_ids,
+                    )
+                    .values('team_id')
+                    .distinct()
+                    .count()
+                )
+                team_count = len(district_team_ids)
+                all_teams_released = team_count > 0 and released_team_count >= team_count
+
+                ride.driver = None
+                ride.team = None
+                ride.assigned_driver_at = None
+                ride.status = 'abandoned' if all_teams_released else 'scheduled'
+                ride.save(update_fields=['driver', 'team', 'assigned_driver_at', 'status'])
+
+                if all_teams_released:
+                    print(f"🔄 訂單 #{ride.ride_id} 已被該行政區所有小組釋出，標記為 abandoned")
+                    return Response({
+                        'status': 'success',
+                        'message': '此行政區所有小組皆已釋出，訂單已標記為 ABANDONED',
+                    })
+
+                print(f"🔄 組長 {leader.driver_name} 釋出行程 #{ride.ride_id}，回到其他小組搶單池")
+                return Response({
+                    'status': 'success',
+                    'message': '已釋出訂單，其他小組可繼續搶單',
+                })
 
         except Rides.DoesNotExist:
             return Response({'error': '行程不存在'}, status=404)

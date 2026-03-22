@@ -5,18 +5,92 @@ from rest_framework import generics
 from rest_framework.response import Response
 from django.utils import timezone
 from datetime import timedelta
+import re
 
 from ..models import Drivers, Rides, Users, Notifications, Passengers, Districts
 from ..serializers import RideSerializer
 
 
-def normalize_district_name(raw_name):
-    if not raw_name:
+def normalize_location_text(value):
+    return str(value or '').replace('臺', '台').replace(' ', '').strip()
+
+
+def extract_administrative_division(text):
+    normalized_text = normalize_location_text(text)
+    if not normalized_text:
         return None
+
+    matches = re.findall(r'[\u4e00-\u9fff]{1,4}[區市鎮鄉]', normalized_text)
+    if not matches:
+        return None
+
+    for suffix in ('區', '鎮', '鄉', '市'):
+        filtered = [match for match in matches if match.endswith(suffix)]
+        if filtered:
+            return filtered[-1]
+
+    return matches[-1]
+
+
+def split_district_aliases(raw_name):
+    if not raw_name:
+        return []
+
     normalized = str(raw_name).strip()
     if '-' in normalized:
         normalized = normalized.split('-', 1)[1].strip()
-    return normalized or None
+
+    parts = re.split(r'[\\/、,，]+', normalized)
+    return [part for part in parts if part and part.strip()]
+
+
+def get_district_match_tokens(raw_name):
+    tokens = []
+
+    for part in split_district_aliases(raw_name):
+        extracted = extract_administrative_division(part)
+        normalized = extracted or normalize_location_text(part)
+        if not normalized:
+            continue
+
+        normalized = normalize_location_text(normalized)
+        tokens.append(normalized)
+
+        if normalized.startswith('台'):
+            tokens.append('臺' + normalized[1:])
+        elif normalized.startswith('臺'):
+            tokens.append('台' + normalized[1:])
+
+    return list(dict.fromkeys(token for token in tokens if token))
+
+
+def extract_district_from_address(address):
+    return extract_administrative_division(address)
+
+
+def address_matches_district(address, raw_district_name):
+    address_district = extract_district_from_address(address)
+    if not address_district:
+        return False
+
+    return address_district in get_district_match_tokens(raw_district_name)
+
+
+def debug_passenger_match_context(passenger, home_address, matched_districts):
+    extracted = extract_district_from_address(home_address)
+    district_labels = [
+        f"{district.district_id}:{get_district_match_tokens(district.district_name)}"
+        for district in matched_districts
+    ]
+    print(
+        "[MATCH DEBUG][passenger_create] "
+        f"passenger_id={getattr(passenger, 'passenger_id', None)} "
+        f"passenger_name={getattr(passenger, 'passenger_name', None)!r} "
+        f"preferred_driver_id={getattr(passenger, 'preferred_driver_id', None)} "
+        f"home_address={home_address!r} "
+        f"extracted_district={extracted!r} "
+        f"matched_districts={district_labels}"
+    )
 
 
 # ==========================================
@@ -97,16 +171,23 @@ class RideListCreateView(generics.ListCreateAPIView):
 
         if not ride.driver and passenger and not passenger.preferred_driver_id:
             home_address = passenger.home_address or ''
-            matched_district_ids = []
+            matched_districts = []
             for district in Districts.objects.all():
-                district_name = normalize_district_name(district.district_name)
-                if district_name and district_name in home_address:
-                    matched_district_ids.append(district.district_id)
+                if address_matches_district(home_address, district.district_name):
+                    matched_districts.append(district)
+
+            debug_passenger_match_context(passenger, home_address, matched_districts)
+
+            matched_district_ids = [district.district_id for district in matched_districts]
 
             if matched_district_ids:
                 leaders = Drivers.objects.select_related('user', 'team').filter(
                     is_team_leader=True,
                     team__district_id__in=matched_district_ids,
+                )
+                print(
+                    "[MATCH DEBUG][passenger_create] "
+                    f"leader_ids_notified={[leader.driver_id for leader in leaders]}"
                 )
                 for leader in leaders:
                     if leader.user_id:
@@ -119,6 +200,11 @@ class RideListCreateView(generics.ListCreateAPIView):
                             is_read=False,
                             created_at=timezone.now(),
                         )
+            else:
+                print(
+                    "[MATCH DEBUG][passenger_create] "
+                    "no_district_match_found_for_passenger"
+                )
 
 
 # ==========================================
