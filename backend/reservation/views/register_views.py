@@ -172,3 +172,25 @@ class CheckPhoneView(APIView):
             'exists': is_exists,
             'message': '此手機號碼已被註冊' if is_exists else '此手機號碼尚末被註冊'
         }, status=status.HTTP_200_OK)
+
+
+class CheckIDView(APIView):
+    """
+    檢查身分證字號是否已註冊 (對應 Passengers.id_number)
+    """
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        id_number = request.query_params.get('id_number', '').strip().upper()
+        if not id_number:
+            return Response({
+                'status': 'error',
+                'message': '請提供身分證字號'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        is_exists = Passengers.objects.filter(id_number=id_number).exists()
+        return Response({
+            'status': 'success',
+            'exists': is_exists,
+            'message': '此身分證字號已被註冊' if is_exists else '此身分證字號尚末被註冊'
+        }, status=status.HTTP_200_OK)

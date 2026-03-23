@@ -1,6 +1,6 @@
 from django.urls import path
 from .views import (
-    LoginView, LogoutView, RegisterView, CheckPhoneView,
+    LoginView, LogoutView, RegisterView, CheckPhoneView, CheckIDView,
     RideListCreateView, RideDetailView,
     DriverOrdersView, TeamDispatchView, DriverStatusUpdateView, DriverListView, DriverLookupView,
     NotificationListView, SystemErrorLogListView,
@@ -15,6 +15,7 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(), name='logout'),
     path('register/', RegisterView.as_view(), name='register'),
     path('register/check-phone/', CheckPhoneView.as_view(), name='check-phone'),
+    path('register/check-id/', CheckIDView.as_view(), name='check-id'),
 
     # ========== 乘客組 — 行程 ==========
     path('rides/', RideListCreateView.as_view(), name='ride-list-create'),

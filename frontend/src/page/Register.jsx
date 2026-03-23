@@ -365,22 +365,34 @@ export default function Register() {
     const handleNextStep = async () => {
         if (validateStep1()) {
             try {
+                // 1. 檢查手機號碼是否已註冊
                 const phone = form.contact.phone.replace(/-/g, '').trim();
-                const response = await axios.get(`${API_BASE_URL}/register/check-phone/`, {
+                const phoneRes = await axios.get(`${API_BASE_URL}/register/check-phone/`, {
                     params: { phone }
                 });
 
-                if (response.data.exists) {
+                if (phoneRes.data.exists) {
                     alert("此手機號碼已被註冊，請直接登入或使用其他號碼。");
                     return;
                 }
 
+                // 2. 如果選用長照服務，檢查身分證字號是否已註冊
+                if (form.passenger.is_longterm && form.passenger.id_card_number) {
+                    const idNumber = form.passenger.id_card_number.trim().toUpperCase();
+                    const idRes = await axios.get(`${API_BASE_URL}/register/check-id/`, {
+                        params: { id_number: idNumber }
+                    });
+
+                    if (idRes.data.exists) {
+                        alert("此身分證字號已被註冊，請檢查輸入是否正確。");
+                        return;
+                    }
+                }
+
                 setStep(2);
             } catch (error) {
-                console.error("Check phone error:", error);
-                // 如果檢查失敗（例如網路問題），保守起見也允許進入下一步，或者提示錯誤
-                // 這裡選擇提示錯誤
-                alert("檢查手機號碼時發生錯誤，請稍後再試。");
+                console.error("Check duplicate error:", error);
+                alert("檢查資料重複時發生錯誤，請稍後再試。");
             }
         } else {
             alert("請檢查是否有漏填或格式錯誤的欄位，欄位下方會有紅字提示！");
