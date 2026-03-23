@@ -74,6 +74,15 @@ export default function Register() {
             if (newState.contact.relationship === '本人') {
                 if (path === 'contact.name' || path === 'contact.relationship') {
                     newState.passenger = { ...newState.passenger, name: newState.contact.name, sameAsContact: true };
+
+                    // 如果從非本人改為本人，則取消勾選「加到常用陪同者」並移除該筆資料
+                    if (path === 'contact.relationship' && newState.add_contact_to_companions) {
+                        newState.add_contact_to_companions = false;
+                        newState.passenger = {
+                            ...newState.passenger,
+                            companions: newState.passenger.companions.filter(c => !c._isAuto)
+                        };
+                    }
                 }
                 if (path === 'contact.phone') {
                     newState.passenger = { ...newState.passenger, phone: newState.contact.phone };
