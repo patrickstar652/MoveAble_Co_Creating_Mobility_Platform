@@ -882,7 +882,9 @@ export default function Register() {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-1">密碼 </label>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
+                            密碼 <span className="text-red-500">*</span>
+                        </label>
                         <div className="relative">
                             <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                             <input
@@ -896,7 +898,9 @@ export default function Register() {
                         {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
                     </div>
                     <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-1">確認密碼</label>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
+                            確認密碼 <span className="text-red-500">*</span>
+                        </label>
                         <div className="relative">
                             <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                             <input
