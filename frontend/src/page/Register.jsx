@@ -78,6 +78,9 @@ export default function Register() {
                 if (path === 'contact.phone') {
                     newState.passenger = { ...newState.passenger, phone: newState.contact.phone };
                 }
+            } else if (path === 'contact.relationship') {
+                // 如果關係改為非本人，清空乘客姓名與電話
+                newState.passenger = { ...newState.passenger, name: '', phone: '', sameAsContact: false };
             }
 
             // 特別邏輯：如果啟用了「自動加入陪同者」，同步更新陪同者清單中的聯絡人資訊
