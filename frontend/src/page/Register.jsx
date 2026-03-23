@@ -476,7 +476,7 @@ export default function Register() {
                             type="tel"
                             value={form.contact.phone}
                             onChange={(e) => updateField('contact.phone', e.target.value)}
-                            placeholder="0912345678"
+                            placeholder="請輸入手機號碼（帳號）"
                             className={`w-full border p-3 pl-10 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors['contact.phone'] ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
                         />
                     </div>
@@ -536,375 +536,375 @@ export default function Register() {
                     </div>
                 </div>
 
-            <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">地址 <span className="text-red-500">*</span></label>
-                <div className="flex gap-2">
-                    <input
-                        type="text"
-                        value={form.passenger.address}
-                        onClick={() => setShowMapHome(true)}
-                        readOnly
-                        placeholder="點擊以選擇住家地址"
-                        className={`flex-1 border p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition cursor-pointer hover:bg-gray-50 ${errors['passenger.address'] ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
-                    />
-                    <button
-                        type="button"
-                        onClick={() => setShowMapHome(true)}
-                        className="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl hover:bg-slate-200 transition flex items-center gap-2"
-                    >
-                        <Map className="w-4 h-4" />
-                        <span className="hidden md:inline">地圖選擇</span>
-                    </button>
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">地址 <span className="text-red-500">*</span></label>
+                    <div className="flex gap-2">
+                        <input
+                            type="text"
+                            value={form.passenger.address}
+                            onClick={() => setShowMapHome(true)}
+                            readOnly
+                            placeholder="點擊以選擇住家地址"
+                            className={`flex-1 border p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition cursor-pointer hover:bg-gray-50 ${errors['passenger.address'] ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowMapHome(true)}
+                            className="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl hover:bg-slate-200 transition flex items-center gap-2"
+                        >
+                            <Map className="w-4 h-4" />
+                            <span className="hidden md:inline">地圖選擇</span>
+                        </button>
+                    </div>
+                    {errors['passenger.address'] && <p className="text-red-500 text-xs mt-1">{errors['passenger.address']}</p>}
+                    <label className="flex items-center gap-2 mt-2 cursor-pointer text-sm font-semibold text-gray-600 hover:text-blue-600 transition">
+                        <input
+                            type="checkbox"
+                            checked={form.passenger.auto_add_to_locations}
+                            onChange={(e) => handleAutoAddChange(e.target.checked)}
+                            className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        加入到常用聯絡資訊 (自動帶入常用地點)
+                    </label>
                 </div>
-                {errors['passenger.address'] && <p className="text-red-500 text-xs mt-1">{errors['passenger.address']}</p>}
-                <label className="flex items-center gap-2 mt-2 cursor-pointer text-sm font-semibold text-gray-600 hover:text-blue-600 transition">
-                    <input
-                        type="checkbox"
-                        checked={form.passenger.auto_add_to_locations}
-                        onChange={(e) => handleAutoAddChange(e.target.checked)}
-                        className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    加入到常用聯絡資訊 (自動帶入常用地點)
-                </label>
-            </div>
 
-            {/* 長照補助 */}
-            <div className="pt-2">
-                <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 cursor-pointer hover:bg-emerald-50 transition">
-                    <input
-                        type="checkbox"
-                        checked={form.passenger.is_longterm}
-                        onChange={(e) => updateField('passenger.is_longterm', e.target.checked)}
-                        className="w-5 h-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div>
-                        <span className="font-semibold text-gray-800">具有長照補助資格</span>
-                    </div>
-                </label>
-
-                {form.passenger.is_longterm && (
-                    <div className="mt-3 space-y-4 pl-4 border-l-4 border-emerald-200 animate-in fade-in duration-300">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">長照級別 <span className="text-red-500">*</span></label>
-                                <select
-                                    value={form.passenger.ltc_level}
-                                    onChange={(e) => updateField('passenger.ltc_level', e.target.value)}
-                                    className={`w-full border p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white transition ${errors['passenger.ltc_level'] ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
-                                >
-                                    <option value="">請選擇等級 (2-8)</option>
-                                    {LTC_LEVELS.slice(1).map(lv => <option key={lv} value={lv}>{lv} 級</option>)}
-                                </select>
-                                {errors['passenger.ltc_level'] && <p className="text-red-500 text-xs mt-1">{errors['passenger.ltc_level']}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">社會身份別 <span className="text-red-500">*</span></label>
-                                <select
-                                    value={form.passenger.social_status}
-                                    onChange={(e) => updateField('passenger.social_status', e.target.value)}
-                                    className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white"
-                                >
-                                    <option value="一般">一般</option>
-                                    <option value="低收入戶">低收入戶</option>
-                                    <option value="中低收入戶">中低收入戶</option>
-                                </select>
-                            </div>
-                        </div>
+                {/* 長照補助 */}
+                <div className="pt-2">
+                    <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 cursor-pointer hover:bg-emerald-50 transition">
+                        <input
+                            type="checkbox"
+                            checked={form.passenger.is_longterm}
+                            onChange={(e) => updateField('passenger.is_longterm', e.target.checked)}
+                            className="w-5 h-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                        />
                         <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-1">身分證字號（長照驗證用） <span className="text-red-500">*</span></label>
-                            <input
-                                type="text"
-                                value={form.passenger.id_card_number}
-                                onChange={(e) => updateField('passenger.id_card_number', e.target.value.toUpperCase())}
-                                placeholder="A123456789"
-                                maxLength={10}
-                                className={`w-full border p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors['passenger.id_card_number'] ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
-                            />
-                            {errors['passenger.id_card_number'] && <p className="text-red-500 text-xs mt-1">{errors['passenger.id_card_number']}</p>}
+                            <span className="font-semibold text-gray-800">具有長照補助資格</span>
                         </div>
-                    </div>
-                )}
+                    </label>
+
+                    {form.passenger.is_longterm && (
+                        <div className="mt-3 space-y-4 pl-4 border-l-4 border-emerald-200 animate-in fade-in duration-300">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-1">長照級別 <span className="text-red-500">*</span></label>
+                                    <select
+                                        value={form.passenger.ltc_level}
+                                        onChange={(e) => updateField('passenger.ltc_level', e.target.value)}
+                                        className={`w-full border p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white transition ${errors['passenger.ltc_level'] ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                                    >
+                                        <option value="">請選擇等級 (2-8)</option>
+                                        {LTC_LEVELS.slice(1).map(lv => <option key={lv} value={lv}>{lv} 級</option>)}
+                                    </select>
+                                    {errors['passenger.ltc_level'] && <p className="text-red-500 text-xs mt-1">{errors['passenger.ltc_level']}</p>}
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-1">社會身份別 <span className="text-red-500">*</span></label>
+                                    <select
+                                        value={form.passenger.social_status}
+                                        onChange={(e) => updateField('passenger.social_status', e.target.value)}
+                                        className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                                    >
+                                        <option value="一般">一般</option>
+                                        <option value="低收入戶">低收入戶</option>
+                                        <option value="中低收入戶">中低收入戶</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">身分證字號（長照驗證用） <span className="text-red-500">*</span></label>
+                                <input
+                                    type="text"
+                                    value={form.passenger.id_card_number}
+                                    onChange={(e) => updateField('passenger.id_card_number', e.target.value.toUpperCase())}
+                                    placeholder="請輸入乘客身分證字號"
+                                    maxLength={10}
+                                    className={`w-full border p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors['passenger.id_card_number'] ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                                />
+                                {errors['passenger.id_card_number'] && <p className="text-red-500 text-xs mt-1">{errors['passenger.id_card_number']}</p>}
+                            </div>
+                        </div>
+                    )}
+                </div>
             </div>
-        </div>
 
             {/* 3. 額外需求 */}
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
-        <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-            <div className="w-6 h-6 bg-amber-500 text-white rounded-full flex items-center justify-center text-xs font-bold">3</div>
-            額外需求
-        </h3>
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <div className="w-6 h-6 bg-amber-500 text-white rounded-full flex items-center justify-center text-xs font-bold">3</div>
+                    額外需求
+                </h3>
 
-        <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 cursor-pointer hover:bg-amber-50 transition">
-            <input
-                type="checkbox"
-                checked={form.passenger.need_stair}
-                onChange={(e) => updateField('passenger.need_stair', e.target.checked)}
-                className="w-5 h-5 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
-            />
-            <span className="font-semibold text-gray-800">需要爬梯機服務</span>
-        </label>
-
-        <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">其他備註</label>
-            <textarea
-                value={form.passenger.notes}
-                onChange={(e) => updateField('passenger.notes', e.target.value)}
-                placeholder="例如：需協助搬運行李、對某些氣味過敏..."
-                rows={2}
-                className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none"
-            />
-        </div>
-    </div>
-
-    {/* 4. 常用上車地點 */ }
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
-        <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                <div className="w-6 h-6 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-bold">4</div>
-                常用地點 <span className="text-xs text-gray-400 font-normal">（預約時可快速帶入）</span>
-            </h3>
-            <button
-                onClick={addLocation}
-                className="flex items-center gap-1 text-sm font-semibold text-orange-600 hover:text-orange-700 bg-orange-50 px-3 py-1.5 rounded-lg transition"
-            >
-                <Plus size={14} /> 新增地點
-            </button>
-        </div>
-
-        {form.passenger.common_locations.map((loc, index) => (
-            <div key={index} className="p-4 bg-gray-50 rounded-xl space-y-4 relative group">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 mb-1">類別</label>
-                        <select
-                            value={loc.label}
-                            onChange={(e) => updateLocation(index, 'label', e.target.value)}
-                            className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
-                        >
-                            <option value="">請選擇</option>
-                            <option value="住家">住家</option>
-                            <option value="醫院診所">醫院診所</option>
-                            <option value="其他">其他</option>
-                        </select>
-                    </div>
-                    <div className="md:col-span-2">
-                        <label className="block text-xs font-semibold text-gray-500 mb-1">詳細地址</label>
-                        <div className="relative">
-                            <input
-                                type="text"
-                                value={loc.address}
-                                onClick={() => setMapFrequentIndex(index)}
-                                readOnly
-                                placeholder="點擊以選擇地址"
-                                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none pr-10 cursor-pointer hover:bg-gray-100/50"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setMapFrequentIndex(index)}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-orange-500 hover:text-orange-700 p-1"
-                                title="在地圖上選取"
-                            >
-                                <Map size={16} />
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1">地點描述</label>
+                <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 cursor-pointer hover:bg-amber-50 transition">
                     <input
-                        type="text"
-                        value={loc.detail}
-                        onChange={(e) => updateLocation(index, 'detail', e.target.value)}
-                        placeholder="填寫地點詳細描述"
-                        className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+                        type="checkbox"
+                        checked={form.passenger.need_stair}
+                        onChange={(e) => updateField('passenger.need_stair', e.target.checked)}
+                        className="w-5 h-5 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span className="font-semibold text-gray-800">需要爬梯機服務</span>
+                </label>
+
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">其他備註</label>
+                    <textarea
+                        value={form.passenger.notes}
+                        onChange={(e) => updateField('passenger.notes', e.target.value)}
+                        placeholder="例如：需協助搬運行李、對某些氣味過敏..."
+                        rows={2}
+                        className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none"
                     />
                 </div>
-                <button
-                    onClick={() => {
-                        const deletedItem = form.passenger.common_locations[index];
-                        const updated = form.passenger.common_locations.filter((_, i) => i !== index);
-                        if (deletedItem._isAuto) {
-                            setForm(prev => ({
-                                ...prev,
-                                passenger: {
-                                    ...prev.passenger,
-                                    auto_add_to_locations: false,
-                                    common_locations: updated
-                                }
-                            }));
-                        } else {
-                            updateField('passenger.common_locations', updated);
-                        }
-                    }}
-                    className="absolute -top-2 -right-2 bg-white text-red-400 p-1.5 rounded-full shadow-sm border border-gray-100 hover:text-red-600 opacity-0 group-hover:opacity-100 transition"
-                >
-                    <Trash2 size={14} />
-                </button>
             </div>
-        ))}
-    </div>
 
-    {/* 5. 陪同者 */ }
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
-        <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                <div className="w-6 h-6 bg-violet-500 text-white rounded-full flex items-center justify-center text-xs font-bold">5</div>
-                常用陪同者 <span className="text-xs text-gray-400 font-normal">（選填）</span>
-            </h3>
-            <button
-                onClick={addCompanion}
-                className="flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg transition"
-            >
-                <Plus size={14} /> 新增
-            </button>
-        </div>
+            {/* 4. 常用上車地點 */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <div className="w-6 h-6 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-bold">4</div>
+                        常用地點 <span className="text-xs text-gray-400 font-normal">（預約時可快速帶入）</span>
+                    </h3>
+                    <button
+                        onClick={addLocation}
+                        className="flex items-center gap-1 text-sm font-semibold text-orange-600 hover:text-orange-700 bg-orange-50 px-3 py-1.5 rounded-lg transition"
+                    >
+                        <Plus size={14} /> 新增地點
+                    </button>
+                </div>
 
-        {form.passenger.companions.map((comp, index) => (
-            <div key={index} className="flex gap-3 items-start p-3 bg-gray-50 rounded-xl">
-                <div className="flex-1 space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
+                {form.passenger.common_locations.map((loc, index) => (
+                    <div key={index} className="p-4 bg-gray-50 rounded-xl space-y-4 relative group">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-500 mb-1">類別</label>
+                                <select
+                                    value={loc.label}
+                                    onChange={(e) => updateLocation(index, 'label', e.target.value)}
+                                    className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+                                >
+                                    <option value="">請選擇</option>
+                                    <option value="住家">住家</option>
+                                    <option value="醫院診所">醫院診所</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                            <div className="md:col-span-2">
+                                <label className="block text-xs font-semibold text-gray-500 mb-1">詳細地址</label>
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        value={loc.address}
+                                        onClick={() => setMapFrequentIndex(index)}
+                                        readOnly
+                                        placeholder="點擊以選擇地址"
+                                        className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none pr-10 cursor-pointer hover:bg-gray-100/50"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setMapFrequentIndex(index)}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-orange-500 hover:text-orange-700 p-1"
+                                        title="在地圖上選取"
+                                    >
+                                        <Map size={16} />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                         <div>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">姓名</label>
+                            <label className="block text-xs font-semibold text-gray-500 mb-1">地點描述</label>
                             <input
                                 type="text"
-                                value={comp.name}
-                                onChange={(e) => updateCompanion(index, 'name', e.target.value)}
-                                placeholder="對方的姓名"
-                                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                value={loc.detail}
+                                onChange={(e) => updateLocation(index, 'detail', e.target.value)}
+                                placeholder="填寫地點詳細描述"
+                                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none"
                             />
                         </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">關係</label>
-                            <select
-                                value={comp.relationship}
-                                onChange={(e) => updateCompanion(index, 'relationship', e.target.value)}
-                                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
-                            >
-                                <option value="">請選擇</option>
-                                {RELATIONSHIPS.slice(1).map(rel => <option key={rel} value={rel}>{rel}</option>)}
-                            </select>
-                        </div>
+                        <button
+                            onClick={() => {
+                                const deletedItem = form.passenger.common_locations[index];
+                                const updated = form.passenger.common_locations.filter((_, i) => i !== index);
+                                if (deletedItem._isAuto) {
+                                    setForm(prev => ({
+                                        ...prev,
+                                        passenger: {
+                                            ...prev.passenger,
+                                            auto_add_to_locations: false,
+                                            common_locations: updated
+                                        }
+                                    }));
+                                } else {
+                                    updateField('passenger.common_locations', updated);
+                                }
+                            }}
+                            className="absolute -top-2 -right-2 bg-white text-red-400 p-1.5 rounded-full shadow-sm border border-gray-100 hover:text-red-600 opacity-0 group-hover:opacity-100 transition"
+                        >
+                            <Trash2 size={14} />
+                        </button>
                     </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 mb-1">聯絡電話</label>
+                ))}
+            </div>
+
+            {/* 5. 陪同者 */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <div className="w-6 h-6 bg-violet-500 text-white rounded-full flex items-center justify-center text-xs font-bold">5</div>
+                        常用陪同者 <span className="text-xs text-gray-400 font-normal">（選填）</span>
+                    </h3>
+                    <button
+                        onClick={addCompanion}
+                        className="flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg transition"
+                    >
+                        <Plus size={14} /> 新增
+                    </button>
+                </div>
+
+                {form.passenger.companions.map((comp, index) => (
+                    <div key={index} className="flex gap-3 items-start p-3 bg-gray-50 rounded-xl">
+                        <div className="flex-1 space-y-2">
+                            <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label className="block text-xs font-semibold text-gray-500 mb-1">姓名</label>
+                                    <input
+                                        type="text"
+                                        value={comp.name}
+                                        onChange={(e) => updateCompanion(index, 'name', e.target.value)}
+                                        placeholder="請輸入陪同者姓名"
+                                        className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-gray-500 mb-1">關係</label>
+                                    <select
+                                        value={comp.relationship}
+                                        onChange={(e) => updateCompanion(index, 'relationship', e.target.value)}
+                                        className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                                    >
+                                        <option value="">請選擇</option>
+                                        {RELATIONSHIPS.slice(1).map(rel => <option key={rel} value={rel}>{rel}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-500 mb-1">聯絡電話</label>
+                                <input
+                                    type="tel"
+                                    value={comp.phone}
+                                    onChange={(e) => updateCompanion(index, 'phone', e.target.value)}
+                                    placeholder="請輸入陪同者聯絡電話"
+                                    className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                />
+                            </div>
+                        </div>
+                        <button
+                            onClick={() => removeCompanion(index)}
+                            className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition mt-5"
+                        >
+                            <Trash2 size={16} />
+                        </button>
+                    </div>
+                ))}
+            </div>
+
+            {/* 6. 指定司機 */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <div className="w-6 h-6 bg-pink-500 text-white rounded-full flex items-center justify-center text-xs font-bold">6</div>
+                        指定司機 <span className="text-xs text-gray-400 font-normal">（選填）</span>
+                    </h3>
+                </div>
+
+                <div className="space-y-3">
+                    <label className="block text-sm font-semibold text-gray-700">司機手機號碼</label>
+                    <div className="flex gap-2">
                         <input
                             type="tel"
-                            value={comp.phone}
-                            onChange={(e) => updateCompanion(index, 'phone', e.target.value)}
-                            placeholder="09xx-xxx-xxx"
-                            className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            value={form.passenger.designated_driver_phone}
+                            onChange={(e) => updateField('passenger.designated_driver_phone', e.target.value)}
+                            placeholder="輸入手機號碼查詢司機"
+                            className="flex-1 border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
                         />
+                        <button
+                            onClick={handleDriverLookup}
+                            className="bg-gray-100 text-gray-700 font-semibold px-4 py-3 rounded-xl hover:bg-gray-200 transition whitespace-nowrap"
+                        >
+                            查詢司機
+                        </button>
+                    </div>
+                    {form.passenger.designated_driver_name && (
+                        <div className="flex items-center gap-2 text-sm text-emerald-600 bg-emerald-50 p-3 rounded-xl border border-emerald-100">
+                            <CheckCircle2 size={16} />
+                            <span>成功綁定指定司機：<strong>{form.passenger.designated_driver_name}</strong></span>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* 密碼設定 */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <div className="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-xs font-bold">7</div>
+                    設定登入密碼
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">密碼 <span className="text-xs text-gray-400 font-normal">(至少6位，留空則預設為手機末6碼)</span></label>
+                        <div className="relative">
+                            <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <input
+                                type="password"
+                                value={form.password}
+                                onChange={(e) => updateField('password', e.target.value)}
+                                placeholder="請輸入密碼"
+                                className={`w-full border p-3 pl-10 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors.password ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                            />
+                        </div>
+                        {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
+                    </div>
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">確認密碼</label>
+                        <div className="relative">
+                            <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <input
+                                type="password"
+                                value={form.confirm_password}
+                                onChange={(e) => updateField('confirm_password', e.target.value)}
+                                placeholder="請再次輸入密碼"
+                                className={`w-full border p-3 pl-10 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors.confirm_password ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                            />
+                        </div>
+                        {errors.confirm_password && <p className="text-red-500 text-xs mt-1">{errors.confirm_password}</p>}
                     </div>
                 </div>
-                <button
-                    onClick={() => removeCompanion(index)}
-                    className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition mt-5"
-                >
-                    <Trash2 size={16} />
-                </button>
             </div>
-        ))}
-    </div>
 
-    {/* 6. 指定司機 */ }
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
-        <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                <div className="w-6 h-6 bg-pink-500 text-white rounded-full flex items-center justify-center text-xs font-bold">6</div>
-                指定司機 <span className="text-xs text-gray-400 font-normal">（選填）</span>
-            </h3>
-        </div>
-
-        <div className="space-y-3">
-            <label className="block text-sm font-semibold text-gray-700">司機手機號碼</label>
-            <div className="flex gap-2">
-                <input
-                    type="tel"
-                    value={form.passenger.designated_driver_phone}
-                    onChange={(e) => updateField('passenger.designated_driver_phone', e.target.value)}
-                    placeholder="輸入手機號碼查詢司機"
-                    className="flex-1 border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-                <button
-                    onClick={handleDriverLookup}
-                    className="bg-gray-100 text-gray-700 font-semibold px-4 py-3 rounded-xl hover:bg-gray-200 transition whitespace-nowrap"
-                >
-                    查詢司機
-                </button>
-            </div>
-            {form.passenger.designated_driver_name && (
-                <div className="flex items-center gap-2 text-sm text-emerald-600 bg-emerald-50 p-3 rounded-xl border border-emerald-100">
-                    <CheckCircle2 size={16} />
-                    <span>成功綁定指定司機：<strong>{form.passenger.designated_driver_name}</strong></span>
-                </div>
-            )}
-        </div>
-    </div>
-
-    {/* 密碼設定 */ }
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
-        <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-            <div className="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-xs font-bold">7</div>
-            設定登入密碼
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">密碼 <span className="text-xs text-gray-400 font-normal">(至少6位，留空則預設為手機末6碼)</span></label>
-                <div className="relative">
-                    <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            {/* 個資聲明 */}
+            <div className="bg-amber-50 rounded-2xl border border-amber-200 p-5">
+                <label className={`flex items-start gap-3 cursor-pointer ${errors.privacy_agreed ? 'text-red-600' : ''}`}>
                     <input
-                        type="password"
-                        value={form.password}
-                        onChange={(e) => updateField('password', e.target.value)}
-                        placeholder="請輸入密碼"
-                        className={`w-full border p-3 pl-10 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors.password ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                        type="checkbox"
+                        checked={form.privacy_agreed}
+                        onChange={(e) => updateField('privacy_agreed', e.target.checked)}
+                        className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-0.5"
                     />
-                </div>
-                {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
+                    <div>
+                        <span className="font-semibold text-gray-800">我已閱讀並同意個資聲明</span>
+                        <p className="text-xs text-gray-500 mt-1">
+                            您的個人資料將依據個人資料保護法相關規定進行蒐集、處理及利用，僅供安心搭車行服務使用。
+                        </p>
+                    </div>
+                </label>
+                {errors.privacy_agreed && <p className="text-red-500 text-xs mt-2 ml-8">{errors.privacy_agreed}</p>}
             </div>
-            <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">確認密碼</label>
-                <div className="relative">
-                    <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                        type="password"
-                        value={form.confirm_password}
-                        onChange={(e) => updateField('confirm_password', e.target.value)}
-                        placeholder="請再次輸入密碼"
-                        className={`w-full border p-3 pl-10 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors.confirm_password ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
-                    />
-                </div>
-                {errors.confirm_password && <p className="text-red-500 text-xs mt-1">{errors.confirm_password}</p>}
-            </div>
-        </div>
-    </div>
 
-    {/* 個資聲明 */ }
-    <div className="bg-amber-50 rounded-2xl border border-amber-200 p-5">
-        <label className={`flex items-start gap-3 cursor-pointer ${errors.privacy_agreed ? 'text-red-600' : ''}`}>
-            <input
-                type="checkbox"
-                checked={form.privacy_agreed}
-                onChange={(e) => updateField('privacy_agreed', e.target.checked)}
-                className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-0.5"
-            />
-            <div>
-                <span className="font-semibold text-gray-800">我已閱讀並同意個資聲明</span>
-                <p className="text-xs text-gray-500 mt-1">
-                    您的個人資料將依據個人資料保護法相關規定進行蒐集、處理及利用，僅供安心搭車行服務使用。
-                </p>
-            </div>
-        </label>
-        {errors.privacy_agreed && <p className="text-red-500 text-xs mt-2 ml-8">{errors.privacy_agreed}</p>}
-    </div>
-
-    {/* 下一步 */ }
-    <button
-        onClick={handleNextStep}
-        className="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold text-lg shadow-lg shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5 active:translate-y-0 transition-all"
-    >
-        下一步：手機驗證
-    </button>
+            {/* 下一步 */}
+            <button
+                onClick={handleNextStep}
+                className="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold text-lg shadow-lg shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5 active:translate-y-0 transition-all"
+            >
+                下一步：手機驗證
+            </button>
         </div >
     );
 
