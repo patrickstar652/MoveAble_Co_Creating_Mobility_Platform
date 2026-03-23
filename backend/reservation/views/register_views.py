@@ -49,9 +49,17 @@ class RegisterView(APIView):
                 'message': '此手機號碼已被註冊'
             }, status=status.HTTP_409_CONFLICT)
 
-        # 如果沒有提供密碼，使用手機號碼後 6 碼作為預設密碼
         if not password:
-            password = phone[-6:]
+            return Response({
+                'status': 'error',
+                'message': '請提供密碼'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if len(password) < 6:
+            return Response({
+                'status': 'error',
+                'message': '密碼長度至少需 6 位'
+            }, status=status.HTTP_400_BAD_REQUEST)
 
         # ========== 建立資料 (使用 transaction 確保一致性) ==========
         try:

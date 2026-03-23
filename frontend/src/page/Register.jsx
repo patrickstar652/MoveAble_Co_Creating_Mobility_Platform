@@ -362,8 +362,17 @@ export default function Register() {
         }
 
         // 密碼驗證
-        if (form.password && form.password.length < 6) newErrors['password'] = '密碼至少 6 位';
-        if (form.password && form.password !== form.confirm_password) newErrors['confirm_password'] = '兩次密碼不一致';
+        if (!form.password) {
+            newErrors['password'] = '請輸入密碼';
+        } else if (form.password.length < 6) {
+            newErrors['password'] = '密碼至少 6 位';
+        }
+
+        if (!form.confirm_password) {
+            newErrors['confirm_password'] = '請再次輸入密碼以確認';
+        } else if (form.password !== form.confirm_password) {
+            newErrors['confirm_password'] = '兩次密碼不一致';
+        }
 
         if (!form.privacy_agreed) newErrors.privacy_agreed = '請同意個資聲明';
 
@@ -873,7 +882,7 @@ export default function Register() {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-1">密碼 <span className="text-xs text-gray-400 font-normal">(至少6位，留空則預設為手機末6碼)</span></label>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">密碼 </label>
                         <div className="relative">
                             <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                             <input
