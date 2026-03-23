@@ -597,7 +597,7 @@ export default function Register() {
                             onChange={(e) => handleAutoAddChange(e.target.checked)}
                             className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
-                        加入到常用聯絡資訊 (自動帶入常用地點)
+                        加入到常用地點
                     </label>
                 </div>
 

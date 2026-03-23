@@ -6,7 +6,9 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from django.utils import timezone
-from django.db import transaction
+from django.db import transaction, connection, IntegrityError
+from django.core.management import call_command
+from io import StringIO
 import jwt
 import datetime
 from django.conf import settings
@@ -19,11 +21,27 @@ def coords_to_point(lat, lng):
         return None
     return f"POINT({lng} {lat})"
 
+def reset_reservation_sequences():
+    """重新校準 reservation app 的所有資料表 Sequence"""
+    try:
+        output = StringIO()
+        call_command('sqlsequencereset', 'reservation', stdout=output)
+        sql = output.getvalue()
+        with connection.cursor() as cursor:
+            for line in sql.split('\n'):
+                line = line.strip()
+                if line.startswith('SELECT'):
+                    cursor.execute(line)
+        return True
+    except Exception as e:
+        print(f"Auto reset sequences failed: {str(e)}")
+        return False
+
 
 class RegisterView(APIView):
     """
     註冊 API — 一次建立 Users + Passengers + Companions + FrequentLocations
-    簡訊驗證由前端處理 (目前為 demo 模式，任意 6 位數即可)
+    具備自我修復功能：若發生編號衝突，自動重置 Sequence 並重試。
     """
     permission_classes = [AllowAny]
 
@@ -61,104 +79,126 @@ class RegisterView(APIView):
                 'message': '密碼長度至少需 6 位'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # ========== 建立資料 (使用 transaction 確保一致性) ==========
+        # ========== 嘗試建立資料 ==========
         try:
-            with transaction.atomic():
-                now = timezone.now()
-
-                # 1. 建立 Users
-                user = Users.objects.create(
-                    user_name=contact.get('name', ''),
-                    phone_number=phone,
-                    password_hash=password,  # 簡易密碼（專題用）
-                    user_role='passenger',
-                    created_at=now,
-                    updated_at=now,
-                )
-
-                # 2. 建立 Passengers
-                same_as_contact = passenger_data.get('sameAsContact', True)
-                passenger_name = contact.get('name', '') if same_as_contact else passenger_data.get('name', '')
-                passenger_phone = contact.get('phone', '') if same_as_contact else passenger_data.get('phone', '')
-
-                # 處理指定司機
-                preferred_driver_id = passenger_data.get('preferred_driver_id')
-                preferred_driver = None
-                if preferred_driver_id:
-                    try:
-                        preferred_driver = Drivers.objects.get(driver_id=preferred_driver_id)
-                    except Drivers.DoesNotExist:
-                        pass # 容錯處理，若查無該司機則為 None
-
-                passenger = Passengers.objects.create(
-                    user=user,
-                    passenger_name=passenger_name,
-                    passenger_phone=passenger_phone,
-                    id_number=passenger_data.get('id_card_number', ''),
-                    is_ltc_eligible=passenger_data.get('is_longterm', False),
-                    ltc_subsidy_type=passenger_data.get('social_status', 'none'),
-                    home_address=passenger_data.get('address', ''),
-                    home_location=coords_to_point(passenger_data.get('lat'), passenger_data.get('lng')),
-                    need_stair=passenger_data.get('need_stair', False),
-                    preferred_driver=preferred_driver,
-                    notes=passenger_data.get('notes', '') or None,
-                    created_by=None,
-                    created_at=now,
-                    updated_at=now,
-                )
-
-                # 3. 建立 Companions
-                companions_data = passenger_data.get('companions', [])
-                for comp in companions_data:
-                    if comp.get('name'):
-                        Companions.objects.create(
-                            passenger=passenger,
-                            companion_name=comp.get('name', ''),
-                            companion_phone_number=comp.get('phone', ''),
-                            relationship=comp.get('relationship', ''),
-                            is_primary_contactor=False,
-                        )
-
-                # 4. 建立 FrequentLocations
-                locations_data = passenger_data.get('common_locations', [])
-                for loc in locations_data:
-                    if loc.get('address'):
-                        FrequentLocations.objects.create(
-                            passenger=passenger,
-                            name=loc.get('label', '未命名'),
-                            address=loc.get('address', ''),
-                            location=coords_to_point(loc.get('lat'), loc.get('lng')),
-                            detail=loc.get('detail', ''),
-                        )
-
-            # ========== 產生 JWT Token ==========
-            payload = {
-                'user_id': user.user_id,
-                'user_role': user.user_role,
-                'exp': datetime.datetime.utcnow() + datetime.timedelta(days=1),
-                'iat': datetime.datetime.utcnow(),
-            }
-            token = jwt.encode(payload, settings.SECRET_KEY, algorithm='HS256')
-
-            # ========== 回應 ==========
+            return self._perform_registration(data, phone, password, contact, passenger_data)
+        except IntegrityError as e:
+            # 偵測是否為 ID 衝突 (Primary Key violation)
+            error_str = str(e).lower()
+            if 'pkey' in error_str or 'duplicate key' in error_str:
+                print(f"偵測到編號衝突 ({error_str})，正在自動修復 Sequence 並重試...")
+                reset_reservation_sequences()
+                try:
+                    # 重跑一次
+                    return self._perform_registration(data, phone, password, contact, passenger_data)
+                except Exception as retry_e:
+                    return Response({
+                        'status': 'error',
+                        'message': f'自動修復後重試失敗：{str(retry_e)}'
+                    }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+            # 其他 IntegrityError
             return Response({
-                'status': 'success',
-                'message': '註冊成功',
-                'token': token,
-                'user': {
-                    'user_id': user.user_id,
-                    'phone_number': user.phone_number,
-                    'user_role': user.user_role,
-                    'passenger_id': passenger.passenger_id,
-                    'passenger_name': passenger.passenger_name,
-                }
-            }, status=status.HTTP_201_CREATED)
+                'status': 'error',
+                'message': f'資料完整性錯誤：{str(e)}'
+            }, status=status.HTTP_400_BAD_REQUEST)
 
         except Exception as e:
             return Response({
                 'status': 'error',
                 'message': f'註冊失敗：{str(e)}'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def _perform_registration(self, data, phone, password, contact, passenger_data):
+        """核心註冊邏輯，包在 transaction 內"""
+        with transaction.atomic():
+            now = timezone.now()
+
+            # 1. 建立 Users
+            user = Users.objects.create(
+                user_name=contact.get('name', ''),
+                phone_number=phone,
+                password_hash=password,
+                user_role='passenger',
+                created_at=now,
+                updated_at=now,
+            )
+
+            # 2. 建立 Passengers
+            same_as_contact = passenger_data.get('sameAsContact', True)
+            passenger_name = contact.get('name', '') if same_as_contact else passenger_data.get('name', '')
+            passenger_phone = contact.get('phone', '') if same_as_contact else passenger_data.get('phone', '')
+
+            preferred_driver_id = passenger_data.get('preferred_driver_id')
+            preferred_driver = None
+            if preferred_driver_id:
+                try:
+                    preferred_driver = Drivers.objects.get(driver_id=preferred_driver_id)
+                except Drivers.DoesNotExist:
+                    pass
+
+            passenger = Passengers.objects.create(
+                user=user,
+                passenger_name=passenger_name,
+                passenger_phone=passenger_phone,
+                id_number=passenger_data.get('id_card_number', ''),
+                is_ltc_eligible=passenger_data.get('is_longterm', False),
+                ltc_subsidy_type=passenger_data.get('social_status', 'none'),
+                home_address=passenger_data.get('address', ''),
+                home_location=coords_to_point(passenger_data.get('lat'), passenger_data.get('lng')),
+                need_stair=passenger_data.get('need_stair', False),
+                preferred_driver=preferred_driver,
+                notes=passenger_data.get('notes', '') or None,
+                created_by=None,
+                created_at=now,
+                updated_at=now,
+            )
+
+            # 3. 建立 Companions
+            companions_data = passenger_data.get('companions', [])
+            for comp in companions_data:
+                if comp.get('name'):
+                    Companions.objects.create(
+                        passenger=passenger,
+                        companion_name=comp.get('name', ''),
+                        companion_phone_number=comp.get('phone', ''),
+                        relationship=comp.get('relationship', ''),
+                        is_primary_contactor=False,
+                    )
+
+            # 4. 建立 FrequentLocations
+            locations_data = passenger_data.get('common_locations', [])
+            for loc in locations_data:
+                if loc.get('address'):
+                    FrequentLocations.objects.create(
+                        passenger=passenger,
+                        name=loc.get('label', '未命名'),
+                        address=loc.get('address', ''),
+                        location=coords_to_point(loc.get('lat'), loc.get('lng')),
+                        detail=loc.get('detail', ''),
+                    )
+
+        # ========== 產生 JWT Token ==========
+        payload = {
+            'user_id': user.user_id,
+            'user_role': user.user_role,
+            'exp': datetime.datetime.utcnow() + datetime.timedelta(days=1),
+            'iat': datetime.datetime.utcnow(),
+        }
+        token = jwt.encode(payload, settings.SECRET_KEY, algorithm='HS256')
+
+        return Response({
+            'status': 'success',
+            'message': '註冊成功',
+            'token': token,
+            'user': {
+                'user_id': user.user_id,
+                'phone_number': user.phone_number,
+                'user_role': user.user_role,
+                'passenger_id': passenger.passenger_id,
+                'passenger_name': passenger.passenger_name,
+            }
+        }, status=status.HTTP_201_CREATED)
 
 class CheckPhoneView(APIView):
     """
