@@ -20,6 +20,7 @@ const isValidCoords = (coords) => {
 
 export default function LocationPicker({
     onLocationSelect,
+    onSelect,
     initialLocation = null,
     initialAddress = "",
     onClose,
@@ -151,6 +152,32 @@ export default function LocationPicker({
         });
     }, []);
 
+    const fuzzySearchPlace = useCallback(async (query) => {
+        if (!placesServiceRef.current) throw new Error("Places Service 尚未就緒");
+
+        return new Promise((resolve, reject) => {
+            const request = {
+                query: query,
+                fields: ['name', 'geometry', 'formatted_address', 'place_id'],
+            };
+
+            placesServiceRef.current.findPlaceFromQuery(request, (results, status) => {
+                if (status === window.google.maps.places.PlacesServiceStatus.OK && results && results.length > 0) {
+                    const place = results[0];
+                    const coords = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
+                    resolve({
+                        coords,
+                        address: place.formatted_address || place.name,
+                        place_name: place.name,
+                        google_place_id: place.place_id
+                    });
+                } else {
+                    reject(new Error("找不到符合的地點"));
+                }
+            });
+        });
+    }, []);
+
     const handleMapClick = useCallback(async (event) => {
         if (!event.latLng) return;
         const coords = { lat: event.latLng.lat(), lng: event.latLng.lng() };
@@ -213,18 +240,36 @@ export default function LocationPicker({
         setIsSearching(true);
         setError("");
         try {
-            const result = await geocodeAddress(searchQuery);
+            let result;
+            try {
+                // 優先使用模糊地標搜尋
+                result = await fuzzySearchPlace(searchQuery);
+            } catch (err) {
+                // 若模糊搜尋失敗，回退至精確地址解析
+                result = await geocodeAddress(searchQuery);
+            }
+            
             setSelectedLocation(result.coords);
             setIsPinVisible(true);
             setSelectedAddress(result.address);
-            setPlaceDetails(null);
+            if (result.google_place_id) {
+                setPlaceDetails({
+                    google_place_id: result.google_place_id,
+                    place_name: result.place_name,
+                    address: result.address,
+                    location: result.coords
+                });
+            } else {
+                setPlaceDetails(null);
+            }
+            
             if (mapRef.current) {
                 mapRef.current.panTo(result.coords);
-                mapRef.current.setZoom(15);
+                mapRef.current.setZoom(16);
             }
             searchNearbyPlaces(result.coords);
         } catch (err) {
-            setError(err.message);
+            setError(err.message || "找不到符合的地點或地址");
         } finally {
             setIsSearching(false);
         }
@@ -243,6 +288,7 @@ export default function LocationPicker({
                 setSelectedLocation(coords);
                 setIsPinVisible(true);
                 setSelectedAddress(addr);
+                setSearchQuery(addr);
                 searchNearbyPlaces(coords);
                 setPlaceDetails(null);
                 if (mapRef.current) {
@@ -261,13 +307,16 @@ export default function LocationPicker({
     const handleConfirm = () => {
         if (selectedLocation && selectedAddress) {
             const finalAddress = selectedAddress.replace(/\s*\(.*\)$/, '').replace(/座標:\s*.*$/, '').trim();
-            onLocationSelect({
-                lat: selectedLocation.lat,
-                lng: selectedLocation.lng,
-                address: finalAddress,
-                place_name: placeDetails?.place_name || null,
-                google_place_id: placeDetails?.google_place_id || null
-            });
+            const callback = onLocationSelect || onSelect;
+            if (callback) {
+                callback({
+                    lat: selectedLocation.lat,
+                    lng: selectedLocation.lng,
+                    address: finalAddress,
+                    place_name: placeDetails?.place_name || null,
+                    google_place_id: placeDetails?.google_place_id || null
+                });
+            }
             if (onClose) onClose();
         }
     };
@@ -277,6 +326,7 @@ export default function LocationPicker({
 
     return (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4">
+            <style>{`.pac-container { z-index: 10000 !important; }`}</style>
             <div className="w-full max-w-4xl h-[80vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
                 <div className="p-4 border-b flex items-center justify-between bg-slate-50">
                     <h2 className="text-lg font-bold text-slate-800">選擇地點</h2>
@@ -286,7 +336,7 @@ export default function LocationPicker({
                 </div>
 
                 <div className="p-4 bg-white space-y-3">
-                    <div className="flex gap-2">
+                    <form onSubmit={handleSearch} className="flex gap-2">
                         <Autocomplete onLoad={onAutocompleteLoad} onPlaceChanged={onPlaceChanged} className="flex-1">
                             <input
                                 type="text"
@@ -296,13 +346,13 @@ export default function LocationPicker({
                                 className="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                             />
                         </Autocomplete>
-                        <button onClick={handleGetCurrentLocation} className="px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-sm font-bold hover:bg-blue-100 transition whitespace-nowrap">
-                             📍 定位
+                        <button type="button" onClick={handleGetCurrentLocation} disabled={isLocating} className="px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-sm font-bold hover:bg-blue-100 transition whitespace-nowrap disabled:opacity-50">
+                             {isLocating ? "定位中..." : "📍 定位"}
                         </button>
-                        <button onClick={handleSearch} className="px-4 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-900 transition">
+                        <button type="submit" className="px-4 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-900 transition whitespace-nowrap">
                             搜尋
                         </button>
-                    </div>
+                    </form>
                     {selectedAddress && (
                         <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg truncate">
                              已選：{selectedAddress}

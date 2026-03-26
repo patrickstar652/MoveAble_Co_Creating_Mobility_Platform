@@ -18,6 +18,7 @@ class RidePurposeEnum(models.TextChoices):
 
 
 class RideStatusEnum(models.TextChoices):
+    PENDING = 'pending', '待處理'
     SCHEDULED = 'scheduled', '已排程'
     ONGOING = 'ongoing', '進行中'
     COMPLETED = 'completed', '已完成'
@@ -163,8 +164,8 @@ class Passengers(models.Model):
     id_number = models.CharField(max_length=20, blank=True, null=True)
     is_ltc_eligible = models.BooleanField(default=False)
     ltc_subsidy_type = models.TextField(default='none', blank=True, null=True)
+    care_level = models.CharField(max_length=10, blank=True, null=True)
     home_address = models.TextField(blank=True, null=True)
-    note = models.TextField(blank=True, null=True)
     need_stair = models.BooleanField(default=False)
     home_location = models.TextField(blank=True, null=True) # PostGIS geography point
     preferred_driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
@@ -217,7 +218,7 @@ class Rides(models.Model):
     status = models.CharField(
         max_length=20,
         choices=RideStatusEnum.choices,
-        default=RideStatusEnum.SCHEDULED,
+        default=RideStatusEnum.PENDING,
     )
     ride_type = models.CharField(max_length=10, blank=True, null=True)  # 'go' / 'return'
     team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
@@ -232,6 +233,14 @@ class Rides(models.Model):
 
     def __str__(self):
         return f'Ride #{self.ride_id} - {self.status}'
+
+    def save(self, *args, **kwargs):
+        if self.status in ['pending', 'scheduled']:
+            if self.driver_id is not None:
+                self.status = 'scheduled'
+            else:
+                self.status = 'pending'
+        super().save(*args, **kwargs)
 
 
 class RideCompanions(models.Model):
@@ -414,19 +423,6 @@ class FrequentLocations(models.Model):
 # ============================================================
 # 12. 系統日誌
 # ============================================================
-
-class SystemErrorLog(models.Model):
-    error_id = models.BigAutoField(primary_key=True)
-    error_type = models.CharField(max_length=100)
-    error_message = models.TextField()
-    chinese_description = models.TextField()
-    path = models.CharField(max_length=255, blank=True, null=True)
-    user_id = models.BigIntegerField(blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = 'system_error_logs'
-        verbose_name = '系統錯誤日誌'
         verbose_name_plural = '系統錯誤日誌'
 
     def __str__(self):

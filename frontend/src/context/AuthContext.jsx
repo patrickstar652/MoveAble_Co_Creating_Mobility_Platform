@@ -18,11 +18,13 @@ export function AuthProvider({ children }) {
     const [loading, setLoading] = useState(true);
 
     // Axios 攔截器設定 (將 Token 加入所有的 HTTP Request Header)
+    // 改為在初始化時設定一次即可，攔截器內部直接讀取 localStorage 確保最新
     useEffect(() => {
         const requestInterceptor = axios.interceptors.request.use(
             (config) => {
-                if (token) {
-                    config.headers.Authorization = `Bearer ${token}`;
+                const savedToken = localStorage.getItem('token');
+                if (savedToken) {
+                    config.headers.Authorization = `Bearer ${savedToken}`;
                 }
                 return config;
             },
@@ -32,7 +34,6 @@ export function AuthProvider({ children }) {
         const responseInterceptor = axios.interceptors.response.use(
             (response) => response,
             (error) => {
-                // 如果後端返回 401 Unauthorized (可能是 token 過期)，自動登出
                 if (error.response && error.response.status === 401) {
                     performLogout();
                 }
@@ -44,7 +45,7 @@ export function AuthProvider({ children }) {
             axios.interceptors.request.eject(requestInterceptor);
             axios.interceptors.response.eject(responseInterceptor);
         };
-    }, [token]);
+    }, []);
 
     // 初始化時從 localStorage 讀取 Token 和 User
     useEffect(() => {
@@ -145,13 +146,20 @@ export function AuthProvider({ children }) {
         performLogout();
     };
 
+    const updateUser = (newUserData) => {
+        const updatedUser = { ...user, ...newUserData };
+        setUser(updatedUser);
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+    };
+
     const value = {
         user,
         token,
         isLoggedIn,
         loading,
         login,
-        logout
+        logout,
+        updateUser
     };
 
     return (

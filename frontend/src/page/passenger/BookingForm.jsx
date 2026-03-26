@@ -56,14 +56,38 @@ export default function BookingForm() {
 
     // ===== 此次搭乘資料 (需24小時前預約) =====
     const getMin24h = () => {
-        const n = new Date();
-        const min = new Date(n.getTime() + 24 * 60 * 60 * 1000);
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Taipei',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: 'numeric', minute: 'numeric',
+            hour12: false
+        });
+
+        const now = new Date();
+        const target = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+        let minutes = target.getMinutes();
+        const remainder = minutes % 10;
+        if (remainder !== 0) {
+            target.setMinutes(minutes + (10 - remainder));
+        }
+
+        const parts = formatter.formatToParts(target);
+        const findPart = (type) => parts.find(p => p.type === type)?.value;
+
+        const year = findPart('year');
+        const month = findPart('month');
+        const day = findPart('day');
+        let hour = findPart('hour');
+        if (hour === '24') hour = '00';
+        const minute = findPart('minute');
+
         return {
-            date: min.toISOString().split('T')[0],
-            time: min.toTimeString().slice(0, 5),
+            date: `${year}-${month}-${day}`,
+            time: `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
         };
     };
-    const min24h = getMin24h();
+    const [min24h] = useState(() => getMin24h());
 
     const [form, setForm] = useState({
         pickup_date: prefilledData.date || min24h.date,
@@ -302,21 +326,19 @@ export default function BookingForm() {
     const updateField = (field, value) => {
         setForm(prev => {
             const next = { ...prev, [field]: value };
-            // 如果改了日期，自動修正時間以確保符合 24h 規則
+
+            // 日期變動：如果低於 24h 的 min 時間，給予提示
             if (field === 'pickup_date') {
-                const m = getMin24h();
-                if (value === m.date && next.pickup_time < m.time) {
-                    next.pickup_time = m.time;
-                    setTimeWarning(`最早可預約時間已自動調整為 ${m.time}，預約需提前 24 小時`);
+                if (value === min24h.date && next.pickup_time && next.pickup_time < min24h.time) {
+                    next.pickup_time = min24h.time;
+                    setTimeWarning(`最早可預約時間已自動調整為 ${min24h.time}，預約需提前 24 小時`);
                     setTimeout(() => setTimeWarning(''), 3500);
                 }
             }
-            // 如果改了時間，檢查是否仍在 24h 之內
-            if (field === 'pickup_time') {
-                const m = getMin24h();
-                if (next.pickup_date === m.date && value < m.time) {
-                    next.pickup_time = m.time;
-                    setTimeWarning(`該時段在 24 小時內無法預約，已自動調整為 ${m.time}`);
+            // 時間變動：只顯示警告，不強制覆寫 value 以免打斷原生時間選取器的滾輪操作
+            if (field === 'pickup_time' && value) {
+                if (next.pickup_date === min24h.date && value < min24h.time) {
+                    setTimeWarning(`該時段在 24 小時內無法預約，請選擇 ${min24h.time} 之後的時間`);
                     setTimeout(() => setTimeWarning(''), 3500);
                 }
             }
@@ -359,42 +381,49 @@ export default function BookingForm() {
     const addNewCompanion = async () => {
         if (newCompanion.name.trim() && newCompanion.phone.trim()) {
             const toAdd = { ...newCompanion, name: newCompanion.name.trim(), fromProfile: false };
-            setForm(prev => ({
-                ...prev,
-                companions: [...prev.companions, toAdd],
-            }));
 
-            if (newCompanion.saveToProfile && user && user.user_id) {
+            if (user && user.user_id) {
                 try {
                     let relationshipString = newCompanion.relationship || "其他";
-                    await axios.post(`${API_BASE_URL}/companions/`, {
+                    const response = await axios.post(`${API_BASE_URL}/companions/`, {
                         user_id: user.user_id,
                         companion_name: newCompanion.name.trim(),
                         companion_phone_number: newCompanion.phone.trim(),
                         relationship: relationshipString
                     });
 
-                    const resComps = await axios.get(`${API_BASE_URL}/companions/?user_id=${user.user_id}`);
-                    const mappedComps = (resComps.data || []).map(comp => {
-                        let rel = comp.relationship || "";
-                        let cName = comp.companion_name || "";
+                    if (response.data && response.data.companion_id) {
+                        toAdd.id = response.data.companion_id;
+                    }
 
-                        // If companion_name is missing, try parsing from relationship (for legacy data)
-                        if (!cName && rel.includes("（") && rel.includes("）")) {
-                            const parts = rel.split("（");
-                            cName = parts[0];
-                            rel = parts[1].replace("）", "");
-                        } else if (!cName && rel) {
-                            cName = rel;
-                        }
-                        return { id: comp.companion_id, name: cName || "未知", relationship: rel, phone: comp.companion_phone_number || "" };
-                    });
-                    setProfileCompanions(mappedComps);
+                    if (newCompanion.saveToProfile) {
+                        const resComps = await axios.get(`${API_BASE_URL}/companions/?user_id=${user.user_id}`);
+                        const mappedComps = (resComps.data || []).map(comp => {
+                            let rel = comp.relationship || "";
+                            let cName = comp.companion_name || "";
+
+                            if (!cName && rel.includes("（") && rel.includes("）")) {
+                                const parts = rel.split("（");
+                                cName = parts[0];
+                                rel = parts[1].replace("）", "");
+                            } else if (!cName && rel) {
+                                cName = rel;
+                            }
+                            return { id: comp.companion_id, name: cName || "未知", relationship: rel, phone: comp.companion_phone_number || "" };
+                        });
+                        setProfileCompanions(mappedComps);
+                    }
                 } catch (err) {
                     console.error("無法將陪同者儲存至基本資料", err);
+                    alert("新增陪同者失敗，請稍後再試！");
+                    return;
                 }
             }
 
+            setForm(prev => ({
+                ...prev,
+                companions: [...prev.companions, toAdd],
+            }));
             setNewCompanion({ name: "", relationship: "", phone: "", saveToProfile: true });
             setShowAddForm(false);
         }
@@ -481,14 +510,14 @@ export default function BookingForm() {
                 dropoff_description: form.dropoff_description,
                 note: form.special_notes || "",
                 need_stair: form.special_needs.includes("需要爬梯機"),
-                status: "scheduled",
-                // 如果有選擇陪同者，傳第一個的 ID
-                companion: form.companions.length > 0 ? form.companions[0].id : null,
+                status: "pending",
+                ride_type: "go",
+                companion_ids: form.companions.map(c => c.id).filter(Boolean),
                 is_subsidized: false,
             };
 
-            await axios.post(`${API_BASE_URL}/rides/`, payload);
-            return true;
+            const response = await axios.post(`${API_BASE_URL}/rides/`, payload);
+            return response.data?.ride_id || response.data?.id || true;
         } catch (err) {
             console.error("儲存預約失敗:", err);
             const errorData = err.response?.data;
@@ -750,6 +779,7 @@ export default function BookingForm() {
                                         <input
                                             type="time"
                                             value={form.pickup_time}
+                                            step="600"
                                             min={form.pickup_date === min24h.date ? min24h.time : undefined}
                                             onChange={(e) => updateField('pickup_time', e.target.value)}
                                             className="w-full bg-slate-50 border-2 border-transparent focus:border-blue-100 focus:bg-white rounded-2xl py-4 pl-12 pr-4 font-bold text-slate-800 transition-all outline-none"
@@ -779,13 +809,7 @@ export default function BookingForm() {
                                             >
                                                 <Star size={10} fill="currentColor" /> 常用地點
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowMapPickup(true)}
-                                                className="text-[10px] font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition-colors px-2 py-0.5 rounded flex items-center gap-1"
-                                            >
-                                                <Map size={10} /> 在地圖選取
-                                            </button>
+
                                         </div>
                                     </div>
 
@@ -812,10 +836,11 @@ export default function BookingForm() {
                                         </div>
                                         <input
                                             type="text"
+                                            readOnly
                                             value={form.pickup_location}
-                                            onChange={(e) => updateField('pickup_location', e.target.value)}
-                                            placeholder="從哪裡出發？"
-                                            className="w-full bg-slate-50 border-2 border-transparent focus:border-blue-100 focus:bg-white rounded-2xl py-5 pl-12 pr-4 font-bold text-slate-800 transition-all outline-none placeholder:text-slate-300"
+                                            onClick={() => setShowMapPickup(true)}
+                                            placeholder="從哪裡出發？(點擊選擇地址)"
+                                            className="w-full bg-slate-50 border-2 border-transparent focus:border-blue-100 focus:bg-white rounded-2xl py-5 pl-12 pr-4 font-bold text-slate-800 transition-all outline-none placeholder:text-slate-300 cursor-pointer"
                                         />
                                     </div>
                                     <div className="space-y-1">
@@ -865,13 +890,7 @@ export default function BookingForm() {
                                             >
                                                 <Star size={10} fill="currentColor" /> 常用地點
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowMapDropoff(true)}
-                                                className="text-[10px] font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition-colors px-2 py-0.5 rounded flex items-center gap-1"
-                                            >
-                                                <Map size={10} /> 在地圖選取
-                                            </button>
+
                                         </div>
                                     </div>
 
@@ -898,10 +917,11 @@ export default function BookingForm() {
                                         </div>
                                         <input
                                             type="text"
+                                            readOnly
                                             value={form.dropoff_location}
-                                            onChange={(e) => updateField('dropoff_location', e.target.value)}
-                                            placeholder="要去哪裡？"
-                                            className="w-full bg-slate-50 border-2 border-transparent focus:border-blue-100 focus:bg-white rounded-2xl py-5 pl-12 pr-4 font-bold text-slate-800 transition-all outline-none placeholder:text-slate-300"
+                                            onClick={() => setShowMapDropoff(true)}
+                                            placeholder="要去哪裡？(點擊選擇地址)"
+                                            className="w-full bg-slate-50 border-2 border-transparent focus:border-blue-100 focus:bg-white rounded-2xl py-5 pl-12 pr-4 font-bold text-slate-800 transition-all outline-none placeholder:text-slate-300 cursor-pointer"
                                         />
                                     </div>
                                     <div className="space-y-1">
@@ -1190,10 +1210,10 @@ export default function BookingForm() {
                         <div className="flex gap-3">
                             <button
                                 onClick={async () => {
-                                    const success = await saveRide();
-                                    if (success) {
+                                    const rideId = await saveRide();
+                                    if (rideId) {
                                         setShowServiceModal(false);
-                                        navigate("/booking/success");
+                                        navigate("/booking/pending", { state: { rideId, form } });
                                     }
                                 }}
                                 className="flex-1 py-3.5 border-2 border-slate-200 text-slate-600 rounded-2xl font-bold hover:bg-slate-50 transition-all"
@@ -1202,11 +1222,11 @@ export default function BookingForm() {
                             </button>
                             <button
                                 onClick={async () => {
-                                    const success = await saveRide();
-                                    if (success) {
+                                    const rideId = await saveRide();
+                                    if (rideId) {
                                         setShowServiceModal(false);
                                         alert("加值服務功能開發中，敬請期待！");
-                                        navigate("/booking/success");
+                                        navigate("/booking/pending", { state: { rideId, form } });
                                     }
                                 }}
                                 className="flex-1 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl font-bold shadow-lg shadow-blue-200 hover:scale-[1.02] transition-all"

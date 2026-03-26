@@ -8,6 +8,7 @@ import DriverSelection from "./page/passenger/DriverSelection.jsx";
 import ReservationHistory from "./page/passenger/ReservationHistory.jsx";
 import BookingHome from "./page/passenger/BookingHome.jsx";
 import BookingForm from "./page/passenger/BookingForm.jsx";
+import PendingRide from "./page/passenger/PendingRide.jsx";
 import BookingSuccess from "./page/passenger/BookingSuccess.jsx";
 import Register from './page/Register';
 import Member from './component/Member';
@@ -60,6 +61,10 @@ const router = createBrowserRouter([
       {
         path: "booking/form",
         element: <BookingForm />,
+      },
+      {
+        path: "booking/pending",
+        element: <PendingRide />,
       },
       {
         path: "booking/success",

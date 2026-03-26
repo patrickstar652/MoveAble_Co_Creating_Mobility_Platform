@@ -1,13 +1,13 @@
 # Views 模組
 # 各組的 view 分別放在各自的檔案中
 
-from .auth_views import LoginView, LogoutView
+from .auth_views import LoginView, LogoutView, UserUpdateView
 from .register_views import RegisterView, CheckPhoneView, CheckIDView
 from .passenger_views import (
     RideListCreateView, RideDetailView,
     FrequentLocationListCreateView, FrequentLocationDetailView,
-    PassengerDetailView, ProductListView,
+    PassengerDetailView, PassengerListCreateView, ProductListView,
     CompanionListView
 )
 from .driver_views import DriverOrdersView, TeamDispatchView, DriverStatusUpdateView, DriverListView, DriverLookupView
-from .admin_views import NotificationListView, SystemErrorLogListView
+from .admin_views import NotificationListView

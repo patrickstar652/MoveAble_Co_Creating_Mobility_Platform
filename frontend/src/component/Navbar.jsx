@@ -38,7 +38,7 @@ const getIconForLabel = (label) => {
 // 根據角色 ID 取得角色名稱
 const getRoleName = (roleId) => {
   switch (roleId) {
-    case 1: return '乘客';
+    case 1: return '會員';
     case 2: return '司機';
     case 3: return '管理員';
     case 4: return '組長';
@@ -301,7 +301,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
                 onClick={() => setShowUserMenu(!showUserMenu)}
               >
                 <span className="hidden md:block text-sm font-bold text-gray-700">
-                  {user?.name || user?.passenger_name || user?.driver_name || '用戶'}
+                  {user?.user_name || user?.passenger_name || user?.driver_name || '用戶'}
                   <span className="text-xs font-normal text-gray-500 ml-1">
                     ({getRoleName(roleId)})
                   </span>
@@ -315,10 +315,17 @@ const Navbar = ({ activeNav, setActiveNav }) => {
               {showUserMenu && (
                 <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
                   <div className="px-4 py-2 border-b border-gray-100">
-                    <p className="text-sm font-bold text-gray-900">{user?.name || user?.passenger_name || user?.driver_name || '用戶'}</p>
+                    <p className="text-sm font-bold text-gray-900">{user?.user_name || user?.passenger_name || user?.driver_name || '用戶'}</p>
                     <p className="text-xs text-gray-500">{user?.email}</p>
                     <p className="text-xs text-blue-600 font-medium mt-1">{getRoleName(roleId)}</p>
                   </div>
+                  <button
+                    onClick={() => { navigate('/member'); setShowUserMenu(false); }}
+                    className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2 transition-colors"
+                  >
+                    <User size={16} />
+                    <span>個人資料</span>
+                  </button>
                   <button
                     onClick={handleLogout}
                     className="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"

@@ -1,7 +1,7 @@
 # ==========================================
 # 乘客組 — 行程 (Rides) API
 # ==========================================
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.response import Response
 from django.utils import timezone
 
@@ -84,6 +84,16 @@ class RideListCreateView(generics.ListCreateAPIView):
                 created_at=timezone.now(),
                 updated_at=timezone.now(),
             )
+            
+            companion_ids = self.request.data.get('companion_ids', [])
+            if isinstance(companion_ids, list) and companion_ids:
+                from ..models import RideCompanions, Companions
+                for comp_id in companion_ids:
+                    try:
+                        comp_obj = Companions.objects.get(pk=comp_id)
+                        RideCompanions.objects.create(ride=ride, companion=comp_obj)
+                    except Companions.DoesNotExist:
+                        continue
         except Exception as e:
             with open('/tmp/backend_error.log', 'a') as f:
                 f.write(f"Save error: {str(e)}\nData: {serializer.validated_data}\n")
@@ -130,12 +140,11 @@ class FrequentLocationListCreateView(generics.ListCreateAPIView):
         
         user_id = self.request.query_params.get('user_id')
         if user_id:
-            try:
-                # Optimize to avoid heavy JOINs during filtering
-                passenger = Passengers.objects.only('passenger_id').get(user=user_id)
-                queryset = queryset.filter(passenger_id=passenger.passenger_id)
-            except Passengers.DoesNotExist:
+            # Get ALL passengers for this user (a user may have multiple)
+            passenger_ids = Passengers.objects.filter(user=user_id).values_list('passenger_id', flat=True)
+            if not passenger_ids:
                 return queryset.none()
+            queryset = queryset.filter(passenger_id__in=passenger_ids)
             
         return queryset
 
@@ -149,6 +158,28 @@ class FrequentLocationDetailView(generics.RetrieveUpdateDestroyAPIView):
 # ==========================================
 # 4. 乘客資料 API
 # ==========================================
+class PassengerListCreateView(generics.ListCreateAPIView):
+    serializer_class = PassengerSerializer
+
+    def get_queryset(self):
+        queryset = Passengers.objects.all().order_by('-created_at')
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            queryset = queryset.filter(user_id=user_id)
+        return queryset
+
+    def list(self, request, *args, **kwargs):
+        try:
+            queryset = self.get_queryset()
+            serializer = self.get_serializer(queryset, many=True)
+            return Response(serializer.data)
+        except Exception as e:
+            print(f"[PassengerListCreateView] list failed: {e}")
+            return Response(
+                {'status': 'error', 'message': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
 class PassengerDetailView(generics.RetrieveUpdateAPIView):
     queryset = Passengers.objects.all()
     serializer_class = PassengerSerializer
@@ -181,23 +212,30 @@ class CompanionListView(generics.ListCreateAPIView):
             
         return queryset
 
-    def perform_create(self, serializer):
-        user_id = self.request.data.get('user_id')
-        passenger_id = self.request.data.get('passenger_id')
-        companion_name = self.request.data.get('companion_name', '')
-        relationship = self.request.data.get('relationship', '')
-        phone = self.request.data.get('companion_phone_number', '')
+    def create(self, request, *args, **kwargs):
+        from rest_framework.response import Response
+        from rest_framework import status
+        user_id = request.data.get('user_id')
+        passenger_id = request.data.get('passenger_id')
+        companion_name = request.data.get('companion_name', '')
+        relationship = request.data.get('relationship', '')
+        phone = request.data.get('companion_phone_number', '')
         
         passenger = None
         if passenger_id:
-            passenger = Passengers.objects.get(pk=passenger_id)
+            try:
+                passenger = Passengers.objects.get(pk=passenger_id)
+            except Passengers.DoesNotExist:
+                return Response({'error': '找不到指定乘客'}, status=status.HTTP_404_NOT_FOUND)
         elif user_id:
             passenger = Passengers.objects.filter(user_id=user_id).first()
         
-        Companions.objects.create(
+        companion = Companions.objects.create(
             passenger=passenger,
             companion_name=companion_name,
             companion_phone_number=phone,
             relationship=relationship,
             is_primary_contactor=False,
         )
+        serializer = self.get_serializer(companion)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

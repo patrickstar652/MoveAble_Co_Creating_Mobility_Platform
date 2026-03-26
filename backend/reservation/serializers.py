@@ -1,8 +1,8 @@
 from rest_framework import serializers
 from .models import (
-    Users, Passengers, Drivers, Rides, Companions,
+    Users, Passengers, Drivers, Rides, Companions, RideCompanions,
     Notifications, DriverStatus, Teams, RideAssignments,
-    FrequentLocations, Products, SystemErrorLog
+    FrequentLocations, Products
 )
 
 
@@ -63,6 +63,11 @@ class FrequentLocationSerializer(serializers.ModelSerializer):
 # ========== 乘客 ==========
 class PassengerSerializer(serializers.ModelSerializer):
     frequent_locations = FrequentLocationSerializer(many=True, read_only=True)
+    user_id = serializers.SerializerMethodField()
+    preferred_driver_name = serializers.SerializerMethodField()
+    preferred_driver_phone = serializers.SerializerMethodField()
+    phone = serializers.CharField(source='passenger_phone', required=False, allow_null=True, allow_blank=True)
+    note = serializers.CharField(source='notes', required=False, allow_null=True, allow_blank=True)
 
     home_lat = serializers.SerializerMethodField()
     home_lng = serializers.SerializerMethodField()
@@ -72,6 +77,15 @@ class PassengerSerializer(serializers.ModelSerializer):
  
     def get_home_lng(self, obj):
         return point_to_coords(obj.home_location)[1]
+
+    def get_user_id(self, obj):
+        return obj.user_id
+
+    def get_preferred_driver_name(self, obj):
+        return obj.preferred_driver.driver_name if obj.preferred_driver else ''
+
+    def get_preferred_driver_phone(self, obj):
+        return obj.preferred_driver.user.phone_number if obj.preferred_driver and obj.preferred_driver.user else ''
  
     def to_internal_value(self, data):
         lat = data.get('home_lat') or data.get('lat') # 支援兩種名稱
@@ -84,10 +98,10 @@ class PassengerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Passengers
         fields = [
-            'passenger_id', 'user', 'passenger_name', 'id_number',
-            'is_ltc_eligible', 'ltc_subsidy_type',
+            'passenger_id', 'user', 'user_id', 'passenger_name', 'id_number',
+            'is_ltc_eligible', 'ltc_subsidy_type', 'care_level',
             'home_address', 'home_lat', 'home_lng',
-            'note', 'need_stair', 'preferred_driver', 'notes', 'created_at',
+            'phone', 'note', 'need_stair', 'preferred_driver', 'preferred_driver_name', 'preferred_driver_phone', 'notes', 'created_at',
             'frequent_locations',
         ]
         read_only_fields = ['passenger_id', 'created_at']
@@ -147,6 +161,32 @@ class RideSerializer(serializers.ModelSerializer):
             return obj.companion.relationship
         return None
 
+    companions = serializers.SerializerMethodField()
+
+    def get_companions(self, obj):
+        rcs = RideCompanions.objects.filter(ride=obj).select_related('companion')
+        return [
+            {
+                'id': rc.companion.companion_id,
+                'name': rc.companion.companion_name,
+                'phone': rc.companion.companion_phone_number,
+                'relationship': rc.companion.relationship
+            } for rc in rcs if rc.companion
+        ]
+
+    driver_phone = serializers.SerializerMethodField()
+    driver_plate = serializers.SerializerMethodField()
+
+    def get_driver_phone(self, obj):
+        if obj.driver and obj.driver.user:
+            return obj.driver.user.phone_number
+        return None
+
+    def get_driver_plate(self, obj):
+        if obj.driver:
+            return obj.driver.plate_number
+        return None
+
     pickup_lat = serializers.SerializerMethodField()
     pickup_lng = serializers.SerializerMethodField()
     dropoff_lat = serializers.SerializerMethodField()
@@ -184,10 +224,11 @@ class RideSerializer(serializers.ModelSerializer):
         fields = [
             'ride_id',
             'passenger', 'passenger_name', 'passenger_phone',
-            'driver', 'driver_name',
+            'driver', 'driver_name', 'driver_phone', 'driver_plate',
             'is_subsidized',
             'ride_purpose', 'ride_date',
             'companion', 'companion_name', 'companion_phone', 'companion_relationship',
+            'companions',
             'pickup_address', 'dropoff_address',
             'pickup_description', 'dropoff_description',
             'pickup_lat', 'pickup_lng', 'dropoff_lat', 'dropoff_lng',
@@ -202,6 +243,11 @@ class RideSerializer(serializers.ModelSerializer):
 
 # ========== 陪同者 ==========
 class CompanionSerializer(serializers.ModelSerializer):
+    passenger_id = serializers.SerializerMethodField()
+
+    def get_passenger_id(self, obj):
+        return obj.passenger_id
+
     class Meta:
         model = Companions
         fields = '__all__'
@@ -232,9 +278,4 @@ class RideAssignmentSerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Products
-        fields = '__all__'
-# ========== 系統日誌 ==========
-class SystemErrorLogSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = SystemErrorLog
         fields = '__all__'

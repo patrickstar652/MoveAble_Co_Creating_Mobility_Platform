@@ -4,8 +4,8 @@
 from rest_framework import generics
 from rest_framework.response import Response
 
-from ..models import Notifications, SystemErrorLog
-from ..serializers import NotificationSerializer, SystemErrorLogSerializer
+from ..models import Notifications
+from ..serializers import NotificationSerializer
 
 
 # ==========================================
@@ -31,11 +31,3 @@ class NotificationListView(generics.ListAPIView):
             except Notifications.DoesNotExist:
                 return Response({'error': 'Not found'}, status=404)
         return Response({'error': 'Missing id'}, status=400)
-
-
-# ==========================================
-# 系統錯誤日誌
-# ==========================================
-class SystemErrorLogListView(generics.ListAPIView):
-    queryset = SystemErrorLog.objects.all().order_by('-created_at')
-    serializer_class = SystemErrorLogSerializer

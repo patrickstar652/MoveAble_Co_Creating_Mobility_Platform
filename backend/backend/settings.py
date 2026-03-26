@@ -60,7 +60,6 @@ MIDDLEWARE = [
     # 'django.contrib.auth.middleware.AuthenticationMiddleware',
     # 'django.contrib.messages.middleware.MessageMiddleware',  # 依賴 session，一起移除
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'reservation.middleware.ErrorLoggingMiddleware',
 ]
 
 ROOT_URLCONF = 'backend.urls'

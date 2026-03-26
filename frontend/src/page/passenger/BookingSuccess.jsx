@@ -1,71 +1,187 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
-import { CheckCircle, Calendar, MapPin, ArrowRight, Home } from "lucide-react";
+import React, { useState } from "react";
+import { useNavigate, useLocation, Navigate } from "react-router-dom";
+import { 
+    CheckCircle, 
+    Calendar, 
+    MapPin, 
+    ArrowRight, 
+    Home,
+    User,
+    Car,
+    Phone,
+    ChevronDown,
+    ChevronUp,
+    HeartPulse,
+    Clock,
+    Users,
+    Edit3
+} from "lucide-react";
 
 export default function BookingSuccess() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const { ride, form } = location.state || {};
+    
+    // 控制折疊面板
+    const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
+
+    // 回滾保護
+    if (!ride) {
+        return <Navigate to="/booking/form" replace />;
+    }
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-emerald-50 to-white flex items-center justify-center px-5">
-            <div className="max-w-md w-full text-center space-y-8 py-12">
+        <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex items-center justify-center p-5 pb-20">
+            <div className="max-w-md w-full text-center space-y-6 pt-10">
                 {/* 成功圖示 */}
-                <div className="relative mx-auto w-28 h-28">
+                <div className="relative mx-auto w-24 h-24 mb-2">
                     <div className="absolute inset-0 bg-emerald-200 rounded-full animate-ping opacity-20"></div>
-                    <div className="relative w-28 h-28 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center shadow-2xl shadow-emerald-200">
-                        <CheckCircle size={56} className="text-white" strokeWidth={2.5} />
+                    <div className="relative w-24 h-24 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center shadow-2xl shadow-emerald-200">
+                        <CheckCircle size={50} className="text-white" strokeWidth={2.5} />
                     </div>
                 </div>
 
                 {/* 標題 */}
                 <div>
-                    <h1 className="text-3xl font-black text-slate-900 mb-2">預約成功！</h1>
-                    <p className="text-slate-500 font-medium">系統正在為您安排司機，請留意通知</p>
+                    <h1 className="text-2xl font-black text-slate-900 tracking-tight">司機已確認派車！</h1>
+                    <p className="text-slate-500 font-bold mt-1">
+                        訂單編號: {`RES-${String(ride.ride_id || ride.id).padStart(6, "0")}`}
+                    </p>
                 </div>
 
-                {/* 預約摘要卡片 */}
-                <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100 p-6 text-left space-y-4">
-                    <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">預約摘要</div>
-
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-500">
-                            <Calendar size={18} />
-                        </div>
-                        <div>
-                            <div className="text-[10px] text-slate-400 font-bold">預約時間</div>
-                            <div className="font-bold text-slate-800">待系統確認</div>
-                        </div>
+                {/* 司機資訊卡片 (重點突出) */}
+                <div className="bg-white rounded-3xl shadow-xl shadow-blue-100/50 border border-blue-50 overflow-hidden text-left relative">
+                    <div className="bg-blue-600 text-white px-5 py-2.5 text-xs font-black uppercase tracking-widest flex items-center gap-2">
+                        <Car size={14} /> 為您派發的司機
                     </div>
+                    <div className="p-6 pb-5 space-y-5">
+                        <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center flex-shrink-0 text-slate-400">
+                                <User size={28} />
+                            </div>
+                            <div className="flex-1">
+                                <h2 className="text-xl font-black text-slate-800">{ride.driver_name || "未知司機"}</h2>
+                                <p className="text-sm font-bold text-slate-500 mt-0.5">{ride.driver_plate || "車牌尚未提供"}</p>
+                            </div>
+                        </div>
 
-                    <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-500 mt-1">
-                            <MapPin size={18} />
-                        </div>
-                        <div className="flex-1">
-                            <div className="text-[10px] text-slate-400 font-bold">行程路線</div>
-                            <div className="font-bold text-slate-800">依照您填寫的上下車地點安排</div>
-                        </div>
+                        {/* 聯絡司機按鈕 */}
+                        {ride.driver_phone && (
+                            <a 
+                                href={`tel:${ride.driver_phone}`}
+                                className="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 font-black py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
+                            >
+                                <Phone size={18} />
+                                撥打司機電話
+                            </a>
+                        )}
                     </div>
+                </div>
 
-                    <div className="bg-blue-50 rounded-xl p-3 text-center">
-                        <div className="text-xs text-blue-600 font-bold">📋 訂單編號將於確認後以通知發送</div>
+                {/* 折疊式預訂詳情 */}
+                <div className="bg-white rounded-3xl shadow-lg shadow-slate-200/40 border border-slate-100 overflow-hidden text-left transition-all">
+                    <button 
+                        onClick={() => setIsDetailsExpanded(!isDetailsExpanded)}
+                        className="w-full flex items-center justify-between p-5 focus:outline-none bg-slate-50/50 hover:bg-slate-50 transition-colors"
+                    >
+                        <span className="font-black text-slate-700 flex items-center gap-2 text-sm">
+                            <Calendar size={16} className="text-slate-400" /> 檢視個人預約摘要
+                        </span>
+                        {isDetailsExpanded ? <ChevronUp size={20} className="text-slate-400" /> : <ChevronDown size={20} className="text-slate-400" />}
+                    </button>
+                    
+                    {/* 折疊內容區塊 */}
+                    <div className={`transition-all duration-300 ease-in-out ${isDetailsExpanded ? "max-h-[1000px] opacity-100" : "max-h-0 opacity-0 overflow-hidden"}`}>
+                        <div className="p-6 border-t border-slate-100 space-y-6 text-sm">
+                            {/* 地點資訊 */}
+                            <div className="relative pl-6 space-y-6">
+                                {/* 連接線 */}
+                                <div className="absolute left-1.5 top-3 bottom-3 w-0.5 bg-slate-100 rounded-full"></div>
+                                
+                                {/* 上車 */}
+                                <div className="relative">
+                                    <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-50"></div>
+                                    <p className="text-[10px] font-black uppercase text-slate-400 mb-0.5">上車地點</p>
+                                    <p className="font-bold text-slate-800">{form?.pickup_location || ride.pickup_address}</p>
+                                </div>
+                                
+                                {/* 下車 */}
+                                <div className="relative">
+                                    <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-50"></div>
+                                    <p className="text-[10px] font-black uppercase text-slate-400 mb-0.5">下車地點</p>
+                                    <p className="font-bold text-slate-800">{form?.dropoff_location || ride.dropoff_address}</p>
+                                </div>
+                            </div>
+
+                            {/* 日期與用途 */}
+                            <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-50">
+                                <div>
+                                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+                                        <Clock size={12} /> 乘車時間
+                                    </p>
+                                    {form ? (
+                                        <p className="font-bold text-slate-800">{form.pickup_date} <span className="text-blue-600">{form.pickup_time}</span></p>
+                                    ) : (
+                                        <p className="font-bold text-slate-800">{new Date(ride.ride_date).toLocaleString('zh-TW', { hour12: false }).slice(0, 16)}</p>
+                                    )}
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+                                        <HeartPulse size={12} /> 行程設計
+                                    </p>
+                                    <p className="font-bold text-slate-800">
+                                        {ride.ride_purpose === 'medical' ? '醫療用途' : '非醫療用途'}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* 陪同者與備註 */}
+                            <div className="pt-2 border-t border-slate-50 space-y-4">
+                                {ride.companions && ride.companions.length > 0 && (
+                                    <div>
+                                        <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+                                            <Users size={12} /> 陪同者
+                                        </p>
+                                        <div className="flex flex-wrap gap-2">
+                                            {ride.companions.map((comp, idx) => (
+                                                <span key={idx} className="bg-slate-50 px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600">
+                                                    {comp.name} ({comp.relationship || '未註明'})
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                {ride.note && (
+                                    <div>
+                                        <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+                                            <Edit3 size={12} /> 備註事項
+                                        </p>
+                                        <p className="text-sm font-bold text-slate-700 bg-amber-50/50 p-3 rounded-xl border border-amber-100/50">
+                                            {ride.note}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
                     </div>
                 </div>
 
                 {/* 操作按鈕 */}
-                <div className="space-y-3">
+                <div className="space-y-3 pt-2">
                     <button
-                        onClick={() => navigate("/history")}
-                        className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-700 text-white py-4 rounded-2xl font-bold text-lg shadow-xl shadow-blue-200 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                        onClick={() => navigate("/history", { replace: true })}
+                        className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white py-4 rounded-2xl font-bold text-lg shadow-xl shadow-slate-200 hover:scale-[1.02] active:scale-[0.98] transition-all"
                     >
                         查看行程管理
                         <ArrowRight size={20} />
                     </button>
                     <button
-                        onClick={() => navigate("/booking")}
-                        className="w-full flex items-center justify-center gap-2 bg-white border-2 border-slate-200 text-slate-600 py-3.5 rounded-2xl font-bold hover:bg-slate-50 transition-all"
+                        onClick={() => navigate("/booking", { replace: true })}
+                        className="w-full flex items-center justify-center gap-2 bg-transparent text-slate-500 py-3.5 rounded-2xl font-bold hover:bg-slate-100 transition-all"
                     >
                         <Home size={18} />
-                        回到首頁
+                        回到預約首頁
                     </button>
                 </div>
             </div>

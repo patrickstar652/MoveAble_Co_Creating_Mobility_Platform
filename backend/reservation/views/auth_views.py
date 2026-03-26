@@ -11,6 +11,67 @@ from django.conf import settings
 from ..models import Users, Drivers, Passengers
 
 
+class UserUpdateView(APIView):
+    """更新用戶資料 (姓名、密碼)"""
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        try:
+            user = Users.objects.get(pk=pk)
+            return Response({
+                'status': 'success',
+                'user': {
+                    'user_id': user.user_id,
+                    'user_name': user.user_name or '',
+                    'phone_number': user.phone_number,
+                    'user_role': user.user_role,
+                }
+            })
+        except Users.DoesNotExist:
+            return Response({'status': 'error', 'message': '查無此用戶'}, status=404)
+
+    def patch(self, request, pk):
+        try:
+            user = Users.objects.get(pk=pk)
+        except Users.DoesNotExist:
+            return Response({'status': 'error', 'message': '查無此用戶'}, status=404)
+
+        if 'user_name' in request.data:
+            user.user_name = request.data['user_name']
+
+        if 'phone_number' in request.data:
+            new_phone = request.data['phone_number'].replace('-', '').strip()
+            if new_phone != user.phone_number:
+                if Users.objects.filter(phone_number=new_phone).exclude(pk=user.pk).exists():
+                    return Response({'status': 'error', 'message': '此手機號碼已被使用'}, status=400)
+                user.phone_number = new_phone
+
+        old_password = request.data.get('old_password')
+        new_password = request.data.get('new_password')
+
+        if old_password and new_password:
+            if user.password_hash != old_password:
+                return Response({'status': 'error', 'message': '舊密碼錯誤'}, status=400)
+            user.password_hash = new_password
+
+        user.save()
+
+        # Sync Passenger name as well if the name changed and user has one primary passenger
+        if 'user_name' in request.data:
+            first_passenger = Passengers.objects.filter(user_id=user.user_id).first()
+            if first_passenger:
+                first_passenger.passenger_name = request.data['user_name']
+                first_passenger.save()
+
+        return Response({
+            'status': 'success',
+            'message': '更新成功',
+            'user': {
+                'user_name': user.user_name,
+            }
+        })
+
+
 class LoginView(APIView):
     """簡易登入 API — 使用 phone_number + password"""
     permission_classes = [AllowAny]
@@ -49,6 +110,7 @@ class LoginView(APIView):
         # 建構回應
         response_data = {
             'user_id': user.user_id,
+            'user_name': user.user_name or '',    # ← 加入姓名
             'phone_number': user.phone_number,
             'user_role': user.user_role,
             'driver_id': None,
@@ -70,13 +132,11 @@ class LoginView(APIView):
             except Drivers.DoesNotExist:
                 pass
 
-        elif user.user_role == 'passenger':
-            try:
-                passenger = Passengers.objects.get(user=user)
-                response_data['passenger_id'] = passenger.passenger_id
-                response_data['passenger_name'] = passenger.passenger_name
-            except Passengers.DoesNotExist:
-                pass
+        elif user.user_role in ['passenger', 'member']:
+            patient = Passengers.objects.filter(user=user).first()
+            if patient:
+                response_data['passenger_id'] = patient.passenger_id
+                response_data['passenger_name'] = patient.passenger_name
 
         # 管理員不需要額外 profile
 

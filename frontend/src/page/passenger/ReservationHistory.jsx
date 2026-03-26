@@ -619,20 +619,24 @@ export default function ReservationHistory() {
               {/* Companion */}
               <div className="pt-2 border-t border-slate-50">
                 <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">陪同者資訊</div>
-                {detailModal.data.rawData.companion_name ? (
-                  <div className="bg-blue-50/50 rounded-2xl p-4 border border-blue-100/50 grid grid-cols-2 gap-4">
-                    <div>
-                      <div className="text-[9px] font-bold text-blue-400 uppercase mb-1">姓名 / 關係</div>
-                      <div className="text-sm font-bold text-slate-800">
-                        {detailModal.data.rawData.companion_name} ({detailModal.data.rawData.companion_relationship || '未註明'})
+                {detailModal.data.rawData.companions && detailModal.data.rawData.companions.length > 0 ? (
+                  <div className="space-y-3">
+                    {detailModal.data.rawData.companions.map((comp, idx) => (
+                      <div key={idx} className="bg-blue-50/50 rounded-2xl p-4 border border-blue-100/50 grid grid-cols-2 gap-4">
+                        <div>
+                          <div className="text-[9px] font-bold text-blue-400 uppercase mb-1">姓名 / 關係</div>
+                          <div className="text-sm font-bold text-slate-800">
+                            {comp.name} ({comp.relationship || '未註明'})
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] font-bold text-blue-400 uppercase mb-1">聯繫電話</div>
+                          <div className="text-sm font-bold text-slate-800">
+                            {comp.phone || '無'}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <div>
-                      <div className="text-[9px] font-bold text-blue-400 uppercase mb-1">聯繫電話</div>
-                      <div className="text-sm font-bold text-slate-800">
-                        {detailModal.data.rawData.companion_phone || '無'}
-                      </div>
-                    </div>
+                    ))}
                   </div>
                 ) : (
                   <div className="text-sm font-medium text-slate-400 italic bg-slate-50 p-4 rounded-2xl text-center">

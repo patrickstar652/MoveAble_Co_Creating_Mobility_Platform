@@ -1,11 +1,11 @@
 from django.urls import path
 from .views import (
-    LoginView, LogoutView, RegisterView, CheckPhoneView, CheckIDView,
+    LoginView, LogoutView, UserUpdateView, RegisterView, CheckPhoneView, CheckIDView,
     RideListCreateView, RideDetailView,
     DriverOrdersView, TeamDispatchView, DriverStatusUpdateView, DriverListView, DriverLookupView,
-    NotificationListView, SystemErrorLogListView,
+    NotificationListView,
     FrequentLocationListCreateView, FrequentLocationDetailView,
-    PassengerDetailView, ProductListView,
+    PassengerDetailView, PassengerListCreateView, ProductListView,
     CompanionListView
 )
 
@@ -22,7 +22,9 @@ urlpatterns = [
     path('reservations/', RideListCreateView.as_view(), name='reservation-list-create'), # Alias for frontend
     path('rides/<int:pk>/', RideDetailView.as_view(), name='ride-detail'),
     path('reservations/<int:pk>/', RideDetailView.as_view(), name='reservation-detail'), # Alias for frontend
+    path('passengers/', PassengerListCreateView.as_view(), name='passenger-list-create'),
     path('passengers/<int:pk>/', PassengerDetailView.as_view(), name='passenger-detail'),
+    path('users/<int:pk>/', UserUpdateView.as_view(), name='user-update'),
 
     # ========== 司機組 ==========
     path('driver-orders/', DriverOrdersView.as_view(), name='driver-orders'),
@@ -44,5 +46,4 @@ urlpatterns = [
 
     # ========== 通知 ==========
     path('notifications/', NotificationListView.as_view(), name='notifications'),
-    path("admin/error-logs/", SystemErrorLogListView.as_view(), name="error-logs"),
 ]
