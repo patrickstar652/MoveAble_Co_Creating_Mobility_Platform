@@ -2,7 +2,6 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import Layout from "./Layout.jsx";
 
 // ========== 乘客組頁面 ==========
-import Reservation from "./page/passenger/Reservation.jsx";
 import Form from "./page/passenger/Form.jsx";
 import DriverSelection from "./page/passenger/DriverSelection.jsx";
 import ReservationHistory from "./page/passenger/ReservationHistory.jsx";
