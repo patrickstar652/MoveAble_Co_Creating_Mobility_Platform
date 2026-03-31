@@ -185,7 +185,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('ride_id', models.BigAutoField(primary_key=True, serialize=False)),
                 ('is_subsidized', models.BooleanField(default=False)),
-                ('ride_purpose', models.CharField(choices=[('medical', '就醫'), ('non_medical', '非就醫')], max_length=20)),
+                ('ride_purpose', models.CharField(choices=[('medical', '醫療'), ('non_medical', '非醫療')], max_length=20)),
                 ('ride_date', models.DateTimeField()),
                 ('pickup_address', models.TextField()),
                 ('dropoff_address', models.TextField()),

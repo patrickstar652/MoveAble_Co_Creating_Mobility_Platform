@@ -176,11 +176,10 @@ class RegisterView(APIView):
                 for comp in companions_data:
                     if comp.get('name'):
                         Companions.objects.create(
-                            passenger=passenger,
-                            companion_name=comp.get('name', ''),
+                            user=user,
+                            name=comp.get('name', ''),
                             companion_phone_number=comp.get('phone', ''),
                             relationship=comp.get('relationship', ''),
-                            is_primary_contactor=False,
                         )
 
                 # 4. 建立 FrequentLocations

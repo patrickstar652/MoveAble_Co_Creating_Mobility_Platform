@@ -13,8 +13,8 @@ class UserRoleEnum(models.TextChoices):
 
 
 class RidePurposeEnum(models.TextChoices):
-    MEDICAL = 'medical', '就醫'
-    NON_MEDICAL = 'non_medical', '非就醫'
+    MEDICAL = 'medical', '醫療'
+    NON_MEDICAL = 'non_medical', '非醫療'
 
 
 class RideStatusEnum(models.TextChoices):
@@ -184,11 +184,10 @@ class Passengers(models.Model):
 
 class Companions(models.Model):
     companion_id = models.BigAutoField(primary_key=True)
-    passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
-    companion_name = models.CharField(db_column='name', max_length=255, blank=True, null=True) # Map to the new 'name' column
+    user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)
+    name = models.CharField(max_length=255, blank=True, null=True)
     companion_phone_number = models.CharField(max_length=20, blank=True, null=True)
     relationship = models.TextField(blank=True, null=True)
-    is_primary_contactor = models.BooleanField(default=False)
 
     class Meta:
         managed = False
@@ -206,7 +205,6 @@ class Rides(models.Model):
     driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
     ride_purpose = models.CharField(max_length=20, choices=RidePurposeEnum.choices)
     ride_date = models.DateTimeField()
-    companion = models.ForeignKey(Companions, models.DO_NOTHING, blank=True, null=True)
     pickup_address = models.TextField()
     dropoff_address = models.TextField()
     pickup_location = models.TextField(blank=True, null=True)  # PostGIS point stored as text
@@ -271,6 +269,7 @@ class RideAssignments(models.Model):
     )
     created_at = models.DateTimeField(blank=True, null=True)
     responded_at = models.DateTimeField(blank=True, null=True)
+    rejection_reason = models.TextField(blank=True, null=True)
 
     class Meta:
         managed = False
@@ -290,12 +289,17 @@ class Products(models.Model):
     product_description = models.TextField(blank=True, null=True)
     notes = models.TextField(blank=True, null=True)
     price = models.DecimalField(max_digits=19, decimal_places=2, default=0)
+    unit = models.CharField(max_length=20, default='份')
+    min_purchase_quantity = models.IntegerField(default=1)
+    target_quantity = models.IntegerField(default=0)
+    current_quantity = models.IntegerField(default=0)
+    product_status = models.CharField(max_length=20, default='ongoing')
     estimated_cycle_days = models.IntegerField(blank=True, null=True)
     end_time = models.DateTimeField(blank=True, null=True)
-    created_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'products'
 
     def __str__(self):
@@ -317,9 +321,11 @@ class BuyRecord(models.Model):
         default=OrderStatusEnum.CONFIRMED,
     )
     created_at = models.DateTimeField(blank=True, null=True)
+    last_purchase_date = models.DateTimeField(blank=True, null=True)
+    actual_cycle_days = models.IntegerField(blank=True, null=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'buy_record'
 
 
@@ -327,13 +333,15 @@ class WishItems(models.Model):
     wish_item_id = models.BigAutoField(primary_key=True)
     passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
     wish_title = models.CharField(max_length=255)
-    wish_description = models.TextField(blank=True, null=True)
     preferred_product = models.ForeignKey(Products, models.DO_NOTHING, blank=True, null=True)
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
+    wish_item_image_url = models.TextField(blank=True, null=True)
+    wish_item_url = models.TextField(blank=True, null=True)
+    wish_count = models.IntegerField(blank=True, null=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'wish_items'
 
     def __str__(self):
@@ -409,9 +417,9 @@ class TeamSplitRequests(models.Model):
 class FrequentLocations(models.Model):
     location_id = models.BigAutoField(primary_key=True)
     passenger = models.ForeignKey(Passengers, models.DO_NOTHING, related_name='frequent_locations')
-    name = models.CharField(max_length=100)  # 例如 "家", "公司", "榮總"
+    name = models.CharField(max_length=100)
     address = models.TextField()
-    location = models.TextField(blank=True, null=True) # PostGIS geography point
+    location = models.TextField(blank=True, null=True)
     detail = models.CharField(max_length=255, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -420,10 +428,26 @@ class FrequentLocations(models.Model):
 
     def __str__(self):
         return f'{self.name} ({self.passenger.passenger_name})'
+
 # ============================================================
 # 12. 系統日誌
 # ============================================================
+class SystemErrorLog(models.Model):
+    error_id = models.BigAutoField(primary_key=True)
+    error_type = models.CharField(max_length=100)
+    error_message = models.TextField(blank=True, null=True)
+    chinese_description = models.TextField(blank=True, null=True)
+    path = models.CharField(max_length=255, blank=True, null=True)
+    user_id = models.BigIntegerField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = True
+        db_table = 'system_error_logs'
         verbose_name_plural = '系統錯誤日誌'
 
     def __str__(self):
         return f'[{self.error_type}] {self.chinese_description} ({self.created_at})'
+
+
+

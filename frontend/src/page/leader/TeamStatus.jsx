@@ -20,10 +20,14 @@ const getDriverStatusText = (status) => {
 
 const getOrderStatusText = (status) => {
   const statusMap = {
-    'pending': '預約中',
-    'confirmed': '預約成功',
-    'completed': '已完成',
-    'cancelled': '已取消',
+    pending: "尋找司機中",
+    scheduled: "預約成功",
+    en_route: "司機前往中",
+    arrived: "抵達上車地點",
+    in_progress: "行程進行中",
+    completed: "已完成",
+    cancelled: "已取消",
+    abandoned: "無車可派",
   };
   return statusMap[status] || status;
 };

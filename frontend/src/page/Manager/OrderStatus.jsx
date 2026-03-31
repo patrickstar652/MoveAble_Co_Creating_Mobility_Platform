@@ -19,6 +19,17 @@ import {
   Settings
 } from 'lucide-react';
 
+const STATUS_MAP = {
+  pending: "尋找司機中",
+  scheduled: "預約成功",
+  en_route: "司機前往中",
+  arrived: "抵達上車地點",
+  in_progress: "行程進行中",
+  completed: "已完成",
+  cancelled: "已取消",
+  abandoned: "無車可派",
+};
+
 export default function OrderStatus() {
   // Tab State
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'assignment'
@@ -51,7 +62,7 @@ export default function OrderStatus() {
       pickupLocation: '台北車站東三門',
       dropoffLocation: '台北101',
       dateTime: '2025-11-22 14:30',
-      status: '預約成功',
+      status: 'scheduled',
       serviceType: '復康',
       specialRequests: '需要輪椅空間',
       createdAt: '2025-11-22 10:15',
@@ -67,7 +78,7 @@ export default function OrderStatus() {
       pickupLocation: '內湖科技園區',
       dropoffLocation: '松山機場',
       dateTime: '2025-11-22 15:00',
-      status: '預約中',
+      status: 'pending',
       serviceType: '長照',
       specialRequests: '插管',
       createdAt: '2025-11-22 14:45',
@@ -83,7 +94,7 @@ export default function OrderStatus() {
       pickupLocation: '新光三越',
       dropoffLocation: '台大醫院',
       dateTime: '2025-11-22 16:30',
-      status: '預約成功',
+      status: 'scheduled',
       serviceType: '自費',
       specialRequests: '',
       createdAt: '2025-11-22 11:30',
@@ -99,7 +110,7 @@ export default function OrderStatus() {
       pickupLocation: '南京復興站',
       dropoffLocation: '忠孝敦化站',
       dateTime: '2025-11-22 17:00',
-      status: '預約中',
+      status: 'pending',
       serviceType: '復康',
       specialRequests: '爬梯機',
       createdAt: '2025-11-22 15:20',
@@ -115,7 +126,7 @@ export default function OrderStatus() {
       pickupLocation: '火車站前',
       dropoffLocation: '首都飯店',
       dateTime: '2025-11-21 18:00',
-      status: '預約成功',
+      status: 'scheduled',
       serviceType: '長照',
       specialRequests: '需要輪椅空間、插管',
       createdAt: '2025-11-21 16:45',
@@ -131,7 +142,7 @@ export default function OrderStatus() {
       pickupLocation: '東門站',
       dropoffLocation: '信義誠品',
       dateTime: '2025-11-23 09:00',
-      status: '預約中',
+      status: 'pending',
       serviceType: '自費',
       specialRequests: '',
       createdAt: '2025-11-22 16:00',
@@ -195,13 +206,13 @@ export default function OrderStatus() {
   });
 
   // Helper Functions
-  const isOrderOverdue = (order) => order.waitingMinutes >= 30 && order.status === '預約中';
+  const isOrderOverdue = (order) => order.waitingMinutes >= 30 && order.status === 'pending';
 
   const getStatusColor = (status) => {
     switch (status) {
-      case '預約成功':
+      case 'scheduled':
         return 'bg-emerald-100 text-emerald-700 border-emerald-300';
-      case '預約中':
+      case 'pending':
         return 'bg-amber-100 text-amber-700 border-amber-300';
       default:
         return 'bg-slate-100 text-slate-700 border-slate-300';
@@ -237,7 +248,7 @@ export default function OrderStatus() {
     setTimeout(() => {
       setOrders(prev => prev.map(order =>
         order.id === selectedOrder.id
-          ? { ...order, status: '預約成功', driverName: selectedDriver.name, driverPhone: selectedDriver.phone, waitingMinutes: 0 }
+          ? { ...order, status: 'scheduled', driverName: selectedDriver.name, driverPhone: selectedDriver.phone, waitingMinutes: 0 }
           : order
       ));
       setTimeout(() => {
@@ -260,8 +271,8 @@ export default function OrderStatus() {
   // Stats
   const stats = {
     total: orders.length,
-    confirmed: orders.filter(o => o.status === '預約成功').length,
-    pending: orders.filter(o => o.status === '預約中').length,
+    confirmed: orders.filter(o => o.status === 'scheduled').length,
+    pending: orders.filter(o => o.status === 'pending').length,
     overdue: orders.filter(isOrderOverdue).length,
     availableDrivers: drivers.filter(d => d.status === '空閒中').length,
   };
@@ -354,8 +365,8 @@ export default function OrderStatus() {
                   className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 >
                   <option value="全部">全部狀態</option>
-                  <option value="預約成功">預約成功</option>
-                  <option value="預約中">預約中</option>
+                  <option value="scheduled">{STATUS_MAP.scheduled}</option>
+                  <option value="pending">{STATUS_MAP.pending}</option>
                 </select>
               </div>
               <div>
@@ -415,9 +426,9 @@ export default function OrderStatus() {
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`inline-block rounded-full px-4 py-1 text-sm font-semibold border ${getStatusColor(order.status)}`}>
-                            {order.status}
+                            {STATUS_MAP[order.status] || order.status}
                           </span>
-                          {order.status === '預約中' && (
+                          {order.status === 'pending' && (
                             <button
                               onClick={() => {
                                 setActiveTab('assignment');
@@ -543,13 +554,13 @@ export default function OrderStatus() {
               </div>
 
               <div className="divide-y divide-slate-100">
-                {orders.filter(o => o.status === '預約中').length === 0 ? (
+                {orders.filter(o => o.status === 'pending').length === 0 ? (
                   <div className="p-12 text-center">
                     <CheckCircle size={48} className="mx-auto text-emerald-400 mb-4" />
                     <p className="text-slate-600 font-medium">目前沒有待處理的訂單</p>
                   </div>
                 ) : (
-                  orders.filter(o => o.status === '預約中').map(order => (
+                  orders.filter(o => o.status === 'pending').map(order => (
                     <div
                       key={order.id}
                       className={`p-6 hover:bg-slate-50 transition-colors ${isOrderOverdue(order) ? 'bg-red-50/50' : ''}`}
@@ -640,7 +651,7 @@ export default function OrderStatus() {
               <div className="absolute inset-0 bg-emerald-500 z-20 flex flex-col items-center justify-center text-white animate-in fade-in duration-300">
                 <CheckCircle size={64} className="mb-4 animate-bounce" />
                 <p className="text-2xl font-bold">指派成功！</p>
-                <p className="text-emerald-100 mt-2">訂單狀態已更新為「預約成功」</p>
+                <p className="text-emerald-100 mt-2">訂單狀態已更新為「{STATUS_MAP.scheduled}」</p>
               </div>
             )}
 

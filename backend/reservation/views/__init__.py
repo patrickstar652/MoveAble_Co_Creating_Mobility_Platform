@@ -7,7 +7,8 @@ from .passenger_views import (
     RideListCreateView, RideDetailView,
     FrequentLocationListCreateView, FrequentLocationDetailView,
     PassengerDetailView, PassengerListCreateView, ProductListView,
-    CompanionListView
+    CompanionListView, CompanionDetailView,
+    BuyRecordListCreateView, BuyRecordDetailView, WishItemListCreateView
 )
 from .driver_views import DriverOrdersView, TeamDispatchView, DriverStatusUpdateView, DriverListView, DriverLookupView
 from .admin_views import NotificationListView

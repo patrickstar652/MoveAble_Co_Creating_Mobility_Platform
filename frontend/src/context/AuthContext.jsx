@@ -11,41 +11,40 @@ const API_BASE_URL = 'http://127.0.0.1:8000/api';
 // 設置 Axios 預設 Base URL
 axios.defaults.baseURL = API_BASE_URL;
 
+// Axios 攔截器設定 (將 Token 加入所有的 HTTP Request Header)
+// 放在元件外部，確保在任何元件執行 useEffect 前就已經註冊完成
+axios.interceptors.request.use(
+    (config) => {
+        const savedToken = localStorage.getItem('token');
+        if (savedToken) {
+            config.headers.Authorization = `Bearer ${savedToken}`;
+        }
+        return config;
+    },
+    (error) => Promise.reject(error)
+);
+
+axios.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        // 如果是 401 Unauthorized，表示 Token 失效
+        // 注意：這裡無法直接呼叫 performLogout，因為在元件外部
+        // 但可以透過 localStorage 或自定義事件處理，或由元件內部的攔截器處理
+        if (error.response && error.response.status === 401) {
+            localStorage.removeItem('user');
+            localStorage.removeItem('token');
+            // 可以選擇重新整理頁面觸發狀態重置
+            window.location.href = '/login'; 
+        }
+        return Promise.reject(error);
+    }
+);
+
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [token, setToken] = useState(null);
     const [isLoggedIn, setIsLoggedIn] = useState(false);
     const [loading, setLoading] = useState(true);
-
-    // Axios 攔截器設定 (將 Token 加入所有的 HTTP Request Header)
-    // 改為在初始化時設定一次即可，攔截器內部直接讀取 localStorage 確保最新
-    useEffect(() => {
-        const requestInterceptor = axios.interceptors.request.use(
-            (config) => {
-                const savedToken = localStorage.getItem('token');
-                if (savedToken) {
-                    config.headers.Authorization = `Bearer ${savedToken}`;
-                }
-                return config;
-            },
-            (error) => Promise.reject(error)
-        );
-
-        const responseInterceptor = axios.interceptors.response.use(
-            (response) => response,
-            (error) => {
-                if (error.response && error.response.status === 401) {
-                    performLogout();
-                }
-                return Promise.reject(error);
-            }
-        );
-
-        return () => {
-            axios.interceptors.request.eject(requestInterceptor);
-            axios.interceptors.response.eject(responseInterceptor);
-        };
-    }, []);
 
     // 初始化時從 localStorage 讀取 Token 和 User
     useEffect(() => {

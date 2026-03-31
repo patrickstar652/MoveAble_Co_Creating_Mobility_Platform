@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
-import { 
-    CheckCircle, 
-    Calendar, 
-    MapPin, 
-    ArrowRight, 
+import dayjs from 'dayjs';
+import {
+    CheckCircle,
+    Calendar,
+    MapPin,
+    ArrowRight,
     Home,
     User,
     Car,
@@ -21,7 +22,7 @@ export default function BookingSuccess() {
     const navigate = useNavigate();
     const location = useLocation();
     const { ride, form } = location.state || {};
-    
+
     // 控制折疊面板
     const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
 
@@ -67,7 +68,7 @@ export default function BookingSuccess() {
 
                         {/* 聯絡司機按鈕 */}
                         {ride.driver_phone && (
-                            <a 
+                            <a
                                 href={`tel:${ride.driver_phone}`}
                                 className="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 font-black py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
                             >
@@ -80,7 +81,7 @@ export default function BookingSuccess() {
 
                 {/* 折疊式預訂詳情 */}
                 <div className="bg-white rounded-3xl shadow-lg shadow-slate-200/40 border border-slate-100 overflow-hidden text-left transition-all">
-                    <button 
+                    <button
                         onClick={() => setIsDetailsExpanded(!isDetailsExpanded)}
                         className="w-full flex items-center justify-between p-5 focus:outline-none bg-slate-50/50 hover:bg-slate-50 transition-colors"
                     >
@@ -89,7 +90,7 @@ export default function BookingSuccess() {
                         </span>
                         {isDetailsExpanded ? <ChevronUp size={20} className="text-slate-400" /> : <ChevronDown size={20} className="text-slate-400" />}
                     </button>
-                    
+
                     {/* 折疊內容區塊 */}
                     <div className={`transition-all duration-300 ease-in-out ${isDetailsExpanded ? "max-h-[1000px] opacity-100" : "max-h-0 opacity-0 overflow-hidden"}`}>
                         <div className="p-6 border-t border-slate-100 space-y-6 text-sm">
@@ -97,14 +98,14 @@ export default function BookingSuccess() {
                             <div className="relative pl-6 space-y-6">
                                 {/* 連接線 */}
                                 <div className="absolute left-1.5 top-3 bottom-3 w-0.5 bg-slate-100 rounded-full"></div>
-                                
+
                                 {/* 上車 */}
                                 <div className="relative">
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-50"></div>
                                     <p className="text-[10px] font-black uppercase text-slate-400 mb-0.5">上車地點</p>
                                     <p className="font-bold text-slate-800">{form?.pickup_location || ride.pickup_address}</p>
                                 </div>
-                                
+
                                 {/* 下車 */}
                                 <div className="relative">
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-50"></div>
@@ -120,14 +121,14 @@ export default function BookingSuccess() {
                                         <Clock size={12} /> 乘車時間
                                     </p>
                                     {form ? (
-                                        <p className="font-bold text-slate-800">{form.pickup_date} <span className="text-blue-600">{form.pickup_time}</span></p>
+                                        <p className="font-bold text-slate-800">{dayjs(form.pickup_date).format('YYYY/MM/DD')} <span className="text-blue-600">{dayjs(form.pickup_time).format('HH:mm')}</span></p>
                                     ) : (
                                         <p className="font-bold text-slate-800">{new Date(ride.ride_date).toLocaleString('zh-TW', { hour12: false }).slice(0, 16)}</p>
                                     )}
                                 </div>
                                 <div>
                                     <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">
-                                        <HeartPulse size={12} /> 行程設計
+                                        <HeartPulse size={12} /> 行程用途
                                     </p>
                                     <p className="font-bold text-slate-800">
                                         {ride.ride_purpose === 'medical' ? '醫療用途' : '非醫療用途'}
@@ -151,7 +152,7 @@ export default function BookingSuccess() {
                                         </div>
                                     </div>
                                 )}
-                                
+
                                 {ride.note && (
                                     <div>
                                         <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">

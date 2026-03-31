@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import (
     Users, Passengers, Drivers, Rides, Companions, RideCompanions,
     Notifications, DriverStatus, Teams, RideAssignments,
-    FrequentLocations, Products
+    FrequentLocations, Products, BuyRecord, WishItems
 )
 
 
@@ -147,31 +147,34 @@ class RideSerializer(serializers.ModelSerializer):
         return None
 
     def get_companion_name(self, obj):
-        if obj.companion:
-            return obj.companion.companion_name
-        return None
+        # 配合 companion FK 從 rides 移除，改從 ridecompanions_set 抓第一個作為主要陪同者
+        rc = obj.ridecompanions_set.first() if hasattr(obj, 'ridecompanions_set') else None
+        return rc.companion.name if rc and rc.companion else None
 
     def get_companion_phone(self, obj):
-        if obj.companion:
-            return obj.companion.companion_phone_number
-        return None
+        rc = obj.ridecompanions_set.first() if hasattr(obj, 'ridecompanions_set') else None
+        return rc.companion.companion_phone_number if rc and rc.companion else None
 
     def get_companion_relationship(self, obj):
-        if obj.companion:
-            return obj.companion.relationship
-        return None
+        rc = obj.ridecompanions_set.first() if hasattr(obj, 'ridecompanions_set') else None
+        return rc.companion.relationship if rc and rc.companion else None
 
     companions = serializers.SerializerMethodField()
 
     def get_companions(self, obj):
-        rcs = RideCompanions.objects.filter(ride=obj).select_related('companion')
+        # 配合 view 中的 prefetch_related('ridecompanions_set__companion')
+        # 使用 all() 讀取快取資料，避免每筆行程都產生 SQL 查詢 (N+1問題)
+        rcs = getattr(obj, 'ridecompanions_set', None)
+        if not rcs:
+            return []
+            
         return [
             {
                 'id': rc.companion.companion_id,
-                'name': rc.companion.companion_name,
+                'name': rc.companion.name,
                 'phone': rc.companion.companion_phone_number,
                 'relationship': rc.companion.relationship
-            } for rc in rcs if rc.companion
+            } for rc in rcs.all() if rc.companion
         ]
 
     driver_phone = serializers.SerializerMethodField()
@@ -204,32 +207,56 @@ class RideSerializer(serializers.ModelSerializer):
     def get_dropoff_lng(self, obj):
         return point_to_coords(obj.dropoff_location)[1]
  
-    def to_internal_value(self, data):
+    def validate(self, data):
+        # 1. 座標轉換 (to_internal_value 已處理部分，這裡進行最後確認)
         p_lat = data.get('pickup_lat')
         p_lng = data.get('pickup_lng')
         d_lat = data.get('dropoff_lat')
         d_lng = data.get('dropoff_lng')
-        
-        ret = super().to_internal_value(data)
-        
+
         if p_lat is not None and p_lng is not None:
-            ret['pickup_location'] = coords_to_point(p_lat, p_lng)
+            data['pickup_location'] = coords_to_point(p_lat, p_lng)
         if d_lat is not None and d_lng is not None:
-            ret['dropoff_location'] = coords_to_point(d_lat, d_lng)
-            
+            data['dropoff_location'] = coords_to_point(d_lat, d_lng)
+
+        # 2. 長照認證邏輯校驗
+        passenger = data.get('passenger')
+        is_subsidized = data.get('is_subsidized', False)
+        ride_purpose = data.get('ride_purpose')
+
+        if passenger:
+            # 如果沒有長照認證
+            if not passenger.is_ltc_eligible:
+                # 強制關閉補助
+                data['is_subsidized'] = False
+                # 強制改為非醫療用途
+                data['ride_purpose'] = 'non_medical'
+            else:
+                # 有長照認證，但如果不是醫療用途，也不准補助 (根據合理商務邏輯)
+                if ride_purpose != 'medical':
+                    data['is_subsidized'] = False
+
+        return data
+
+    def to_internal_value(self, data):
+        # 保持原本的座標處理
+        ret = super().to_internal_value(data)
         return ret
  
+    passenger_is_ltc_eligible = serializers.ReadOnlyField(source='passenger.is_ltc_eligible')
+
     class Meta:
         model = Rides
         fields = [
             'ride_id',
-            'passenger', 'passenger_name', 'passenger_phone',
+            'passenger', 'passenger_name', 'passenger_phone', 'passenger_is_ltc_eligible',
             'driver', 'driver_name', 'driver_phone', 'driver_plate',
             'is_subsidized',
             'ride_purpose', 'ride_date',
-            'companion', 'companion_name', 'companion_phone', 'companion_relationship',
+            'companion_name', 'companion_phone', 'companion_relationship',
             'companions',
             'pickup_address', 'dropoff_address',
+            'pickup_location', 'dropoff_location',
             'pickup_description', 'dropoff_description',
             'pickup_lat', 'pickup_lng', 'dropoff_lat', 'dropoff_lng',
             'note', 'need_stair',
@@ -243,10 +270,10 @@ class RideSerializer(serializers.ModelSerializer):
 
 # ========== 陪同者 ==========
 class CompanionSerializer(serializers.ModelSerializer):
-    passenger_id = serializers.SerializerMethodField()
+    user_id = serializers.SerializerMethodField()
 
-    def get_passenger_id(self, obj):
-        return obj.passenger_id
+    def get_user_id(self, obj):
+        return obj.user_id
 
     class Meta:
         model = Companions
@@ -278,4 +305,21 @@ class RideAssignmentSerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Products
+        fields = '__all__'
+
+
+# ========== 購買記錄 ==========
+class BuyRecordSerializer(serializers.ModelSerializer):
+    product_name = serializers.ReadOnlyField(source='product.product_name')
+    price = serializers.ReadOnlyField(source='product.price')
+
+    class Meta:
+        model = BuyRecord
+        fields = '__all__'
+
+
+# ========== 許願清單 ==========
+class WishItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WishItems
         fields = '__all__'

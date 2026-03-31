@@ -25,6 +25,7 @@ export default function BookingHome() {
     }, [location.search]);
     const [latestReservation, setLatestReservation] = useState(null);
     const [activeTrip, setActiveTrip] = useState(null); // 進行中或即將到來的行程
+    const [returnTripTarget, setReturnTripTarget] = useState(null); // 專門用於回程建議的去程紀錄
     const [returnStatus, setReturnStatus] = useState("normal"); // 'normal' | 'return_needed'
     const [products, setProducts] = useState([]);
     const [isProductLoading, setIsProductLoading] = useState(false);
@@ -41,6 +42,14 @@ export default function BookingHome() {
     const [locationTarget, setLocationTarget] = useState('pickup'); // 'pickup' | 'dropoff'
     const [locationSearchTerm, setLocationSearchTerm] = useState('');
     const [locationFilterTab, setLocationFilterTab] = useState('全部');
+    const [dismissedReturnTripIds, setDismissedReturnTripIds] = useState(() => {
+        try {
+            const saved = localStorage.getItem("dismissedReturnTrips");
+            return saved ? JSON.parse(saved) : [];
+        } catch (e) {
+            return [];
+        }
+    }); // 紀錄使用者點擊「不需回程」的行程 ID 清單 (持久化)
 
     // Fetch latest reservation to decide state
     useEffect(() => {
@@ -62,41 +71,50 @@ export default function BookingHome() {
                     console.error("Failed to fetch frequent locations");
                 }
 
-                // 1. 優先找「正在進行中」的行程 (Heading, Arrived, Onboard)
+                // 1. 優先找「司機前來中」與「已抵達」的行程 (en_route, arrived)
                 const activeTrips = data.filter(item =>
-                    ['heading', 'arrived', 'onboard', '司機前往中', '司機已抵達', '行程中', '進行中'].includes(item.status)
+                    ['en_route', 'arrived'].includes(item.status)
                 ).sort((a, b) => new Date(a.ride_date || a.datetime) - new Date(b.ride_date || b.datetime));
 
-                // 2. 其次找「即將到來」的行程 (Scheduled / Confirmed)
+                // 2. 其次找「即將到來」的行程 (scheduled, pending)
                 const upcomingTrips = data.filter(item =>
-                    ['scheduled', 'confirmed', 'pending', '預約完成', '預約成功', '預約中'].includes(item.status)
+                    ['scheduled', 'pending'].includes(item.status)
                 ).sort((a, b) => new Date(a.ride_date || a.datetime) - new Date(b.ride_date || b.datetime));
 
                 if (activeTrips.length > 0) {
                     setActiveTrip({ ...activeTrips[0], type: 'active' });
                     setLatestReservation(activeTrips[0]);
-                    setReturnStatus('normal');
                 } else if (upcomingTrips.length > 0) {
                     setActiveTrip({ ...upcomingTrips[0], type: 'upcoming' });
                     setLatestReservation(upcomingTrips[0]);
-                    setReturnStatus('normal');
                 } else {
                     setActiveTrip(null);
-                    // 3. 如果沒有進行中/即將到來，找最後一筆「去程完成」來判斷是否需要回程
-                    const completedOutbound = data.filter(item =>
-                        ['completed', '已抵達目的地', '去程完成'].includes(item.status)
-                    ).sort((a, b) => new Date(b.ride_date || b.datetime) - new Date(a.ride_date || a.datetime))[0];
+                    setLatestReservation(null);
+                }
 
-                    if (completedOutbound) {
-                        const now = new Date();
-                        const completedTime = new Date(completedOutbound.ride_date || completedOutbound.datetime);
-                        if (now - completedTime < 12 * 60 * 60 * 1000) {
-                            setReturnStatus('return_needed');
-                            setLatestReservation(completedOutbound);
-                        } else {
-                            setReturnStatus('normal');
-                        }
+                // [NEW] 獨立判斷是否需要「回程建議」
+                // 規則：最近 12 小時內有「去程」完成，且目前沒有「進行中/已預約」的回程
+                const completedOutbound = data.filter(item =>
+                    item.status === 'completed' && (item.ride_type === 'go' || !item.ride_type)
+                ).sort((a, b) => new Date(b.ride_date || b.datetime) - new Date(a.ride_date || a.datetime))[0];
+
+                if (completedOutbound) {
+                    const now = new Date();
+                    const completedTime = new Date(completedOutbound.ride_date || completedOutbound.datetime);
+                    const hasActiveReturn = data.some(item =>
+                        item.ride_type === 'return' && ['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'].includes(item.status)
+                    );
+
+                    if (now - completedTime < 12 * 60 * 60 * 1000 && !hasActiveReturn) {
+                        setReturnStatus('return_needed');
+                        setReturnTripTarget(completedOutbound);
+                    } else {
+                        setReturnStatus('normal');
+                        setReturnTripTarget(null);
                     }
+                } else {
+                    setReturnStatus('normal');
+                    setReturnTripTarget(null);
                 }
             } catch (err) {
                 console.error("Failed to fetch data", err);
@@ -133,42 +151,48 @@ export default function BookingHome() {
 
     const translateStatus = (status) => {
         const map = {
-            pending: "預約中",
-            confirmed: "預約成功",
+            pending: "尋找司機中",
+            scheduled: "預約成功",
+            en_route: "司機前往中",
+            arrived: "抵達上車地點",
+            in_progress: "行程進行中",
+            completed: "已完成",
             cancelled: "已取消",
-            heading: "司機前往中",
-            arrived: "司機已抵達",
-            onboard: "進行中",
-            completed: "已抵達目的地",
-            finished: "已完成",
+            abandoned: "無車可派",
         };
         return map[status] || status || "未知";
     };
 
     const handleCallReturn = () => {
-        if (!latestReservation) return;
-        setReturnPickup((latestReservation.dropoff_address || latestReservation.dropoff_location) || "");
-        setReturnDropoff((latestReservation.pickup_address || latestReservation.pickup_location) || "");
+        if (!returnTripTarget) return;
+        setReturnPickup((returnTripTarget.dropoff_address || returnTripTarget.dropoff_location) || "");
+        setReturnDropoff((returnTripTarget.pickup_address || returnTripTarget.pickup_location) || "");
         setIsReturnModalOpen(true);
     };
 
     const confirmReturnRide = async () => {
-        if (!latestReservation) return;
+        if (!returnTripTarget) return;
         setIsSubmittingReturn(true);
         try {
-            // Support object or ID for passenger
-            const passengerId = typeof latestReservation.passenger === 'object'
-                ? latestReservation.passenger.passenger_id
-                : (latestReservation.passenger || user?.user_id);
+            // 從去程紀錄中拷貝資料
+            const passengerId = typeof returnTripTarget.passenger === 'object'
+                ? returnTripTarget.passenger.passenger_id
+                : (returnTripTarget.passenger || user?.user_id);
 
             const payload = {
                 passenger: passengerId,
                 pickup_address: returnPickup,
                 dropoff_address: returnDropoff,
-                ride_date: new Date(Date.now() + 10 * 60000).toISOString(), // Schedule 10 mins from now
-                ride_purpose: latestReservation.ride_purpose || 'medical',
-                status: 'pending', // pending for the driver to accept/see
-                ride_type: 'return'
+                pickup_location: returnTripTarget.dropoff_location, // 精確對調座標
+                dropoff_location: returnTripTarget.pickup_location,
+                ride_date: new Date().toISOString(), // 使用當下時間作為下單時間
+                ride_purpose: (returnTripTarget.ride_purpose === 'medical' || returnTripTarget.ride_purpose === '醫療') ? 'medical' : 'non_medical',
+                is_subsidized: returnTripTarget.is_subsidized || false,
+                companion: returnTripTarget.companion, // 繼承隨行人員 ID
+                companions: returnTripTarget.rawData?.companions || returnTripTarget.companions || [], // 繼承隨行列表
+                status: 'pending',
+                ride_type: 'return',
+                driver: null // 確保不帶入去程司機，重新派單
             };
 
             await axios.post(`${API_BASE_URL}/reservations/`, payload);
@@ -211,7 +235,7 @@ export default function BookingHome() {
                                 <div className="space-y-6">
 
                                     {/* 1. Purple Return Trip Card (Premium Gradient) */}
-                                    {returnStatus === 'return_needed' && latestReservation && (
+                                    {returnStatus === 'return_needed' && returnTripTarget && !dismissedReturnTripIds.includes(returnTripTarget.ride_id) && (
                                         <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 text-white shadow-2xl shadow-indigo-300/40 p-1 transition-transform hover:scale-[1.01] duration-300">
                                             <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-150 contrast-150 mix-blend-overlay"></div>
                                             <div className="absolute -top-24 -right-24 w-64 h-64 bg-indigo-400 rounded-full blur-[80px] opacity-40"></div>
@@ -240,7 +264,7 @@ export default function BookingHome() {
                                                         <div className="flex-1 min-w-0">
                                                             <div className="text-[10px] text-indigo-300 uppercase tracking-widest mb-1">目前位置</div>
                                                             <div className="font-bold text-white text-lg truncate">
-                                                                {(latestReservation.dropoff_address || latestReservation.dropoff_location) || "目的地"}
+                                                                {(returnTripTarget.dropoff_address || returnTripTarget.dropoff_location) || "目的地"}
                                                             </div>
                                                         </div>
                                                         <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/80">
@@ -249,19 +273,32 @@ export default function BookingHome() {
                                                         <div className="flex-1 min-w-0 text-right">
                                                             <div className="text-[10px] text-indigo-300 uppercase tracking-widest mb-1">返回</div>
                                                             <div className="font-bold text-white text-lg truncate">
-                                                                {(latestReservation.pickup_address || latestReservation.pickup_location) || "出發地"}
+                                                                {(returnTripTarget.pickup_address || returnTripTarget.pickup_location) || "出發地"}
                                                             </div>
                                                         </div>
                                                     </div>
                                                 </div>
 
-                                                <button
-                                                    onClick={handleCallReturn}
-                                                    className="w-full bg-white text-indigo-600 font-bold py-4 px-6 rounded-2xl shadow-lg hover:bg-slate-50 hover:shadow-xl hover:-translate-y-0.5 transition-all active:scale-[0.98] active:translate-y-0 flex items-center justify-center gap-3 text-lg"
-                                                >
-                                                    <Phone size={20} strokeWidth={2.5} fill="currentColor" className="text-indigo-500" />
-                                                    我要回程
-                                                </button>
+                                                <div className="flex flex-col gap-3">
+                                                    <button
+                                                        onClick={handleCallReturn}
+                                                        className="w-full bg-white text-indigo-600 font-bold py-4 px-6 rounded-2xl shadow-lg hover:bg-slate-50 hover:shadow-xl hover:-translate-y-0.5 transition-all active:scale-[0.98] active:translate-y-0 flex items-center justify-center gap-3 text-lg"
+                                                    >
+                                                        <Phone size={20} strokeWidth={2.5} fill="currentColor" className="text-indigo-500" />
+                                                        我要回程
+                                                    </button>
+                                                    <button
+                                                        onClick={() => {
+                                                            const newIds = [...dismissedReturnTripIds, returnTripTarget.ride_id];
+                                                            setDismissedReturnTripIds(newIds);
+                                                            localStorage.setItem("dismissedReturnTrips", JSON.stringify(newIds));
+                                                        }}
+                                                        className="w-full bg-white/10 text-white/80 font-bold py-3 px-6 rounded-2xl hover:bg-white/20 transition-all text-sm flex items-center justify-center gap-2"
+                                                    >
+                                                        <X size={16} />
+                                                        不需回程
+                                                    </button>
+                                                </div>
                                             </div>
                                         </div>
                                     )}
@@ -306,19 +343,28 @@ export default function BookingHome() {
 
                                     {/* Enhanced "Latest Trip" / "No Trips" Card */}
                                     <div className="h-full">
-                                        <div className={`rounded-[2rem] shadow-xl shadow-slate-200/60 border p-8 h-full flex flex-col relative overflow-hidden transition-colors duration-500 ${returnStatus === 'normal' && ['heading', 'arrived', 'onboard'].includes(latestReservation?.status)
-                                            ? 'bg-gradient-to-br from-emerald-50 to-green-100 border-emerald-200'
-                                            : 'bg-white border-slate-100'
-                                            }`}>
+                                        <div className={`rounded-[2rem] shadow-xl border p-8 h-full flex flex-col relative overflow-hidden transition-all duration-500 ${(() => {
+                                            const status = latestReservation?.status;
+                                            if (status === 'en_route') return 'bg-gradient-to-br from-amber-50 to-orange-100 border-amber-200 shadow-amber-200/50';
+                                            if (['arrived', 'in_progress'].includes(status)) return 'bg-gradient-to-br from-emerald-50 to-green-100 border-emerald-200 shadow-emerald-200/50';
+                                            if (['pending', 'scheduled'].includes(status)) return 'bg-gradient-to-br from-blue-50 to-white border-blue-100 shadow-blue-200/40';
+                                            return 'bg-white border-slate-100 shadow-slate-200/60';
+                                        })()}`}>
 
                                             {/* Header */}
                                             <div className="flex items-center justify-between mb-8 relative z-10">
-                                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                                    <div className={`w-2 h-2 rounded-full ${returnStatus === 'normal' && ['pending', 'confirmed', 'heading', 'arrived', 'onboard'].includes(latestReservation?.status) ? 'bg-blue-500 animate-pulse' : 'bg-emerald-400'} shadow-sm`}></div>
-                                                    {returnStatus === 'normal' && ['pending', 'confirmed', 'heading', 'arrived', 'onboard'].includes(latestReservation?.status) ? '即將到來' : '最近一筆行程'}
+                                                <h3 className={`text-xs font-bold uppercase tracking-widest flex items-center gap-2 ${['en_route', 'arrived', 'in_progress', 'pending', 'scheduled'].includes(latestReservation?.status) ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                    <div className={`w-2 h-2 rounded-full ${(() => {
+                                                        const status = latestReservation?.status;
+                                                        if (status === 'en_route') return 'bg-amber-500 animate-pulse';
+                                                        if (['arrived', 'in_progress'].includes(status)) return 'bg-emerald-500 animate-pulse';
+                                                        if (['pending', 'scheduled'].includes(status)) return 'bg-blue-500 animate-pulse';
+                                                        return 'bg-slate-300';
+                                                    })()} shadow-sm`}></div>
+                                                    {['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'].includes(latestReservation?.status) ? '即將到來' : '最近一筆行程'}
                                                 </h3>
                                                 <div
-                                                    className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 cursor-pointer hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                                                    className="w-8 h-8 rounded-full bg-white/50 backdrop-blur-sm shadow-sm flex items-center justify-center text-slate-400 cursor-pointer hover:bg-white hover:text-slate-600 transition-colors"
                                                     onClick={() => navigate('/history', { state: { tab: 'upcoming' } })}
                                                 >
                                                     <ChevronRight size={18} />
@@ -336,15 +382,43 @@ export default function BookingHome() {
                                                     </div>
 
                                                     <div>
-                                                        <div className="flex items-baseline gap-1 mb-2">
-                                                            <span className="text-4xl font-black text-slate-800 tracking-tight">
-                                                                {(latestReservation.ride_date || latestReservation.datetime) ? new Date(latestReservation.ride_date || latestReservation.datetime).getDate() : '--'}
-                                                            </span>
-                                                            <span className="text-sm font-bold text-slate-400 uppercase">
-                                                                {(latestReservation.ride_date || latestReservation.datetime) ? formatDate(latestReservation.ride_date || latestReservation.datetime).split(' ')[0] : ''}
+                                                        <div className="flex items-baseline justify-between mb-4">
+                                                            <div className="flex items-baseline gap-1">
+                                                                <span className="text-4xl font-black text-slate-800 tracking-tight">
+                                                                    {(latestReservation.ride_date || latestReservation.datetime) ? new Date(latestReservation.ride_date || latestReservation.datetime).getDate() : '--'}
+                                                                </span>
+                                                                <span className="text-sm font-bold text-slate-400 uppercase">
+                                                                    {(latestReservation.ride_date || latestReservation.datetime) ? formatDate(latestReservation.ride_date || latestReservation.datetime).split(' ')[0] : ''}
+                                                                </span>
+                                                            </div>
+                                                            <div className={`${(() => {
+                                                                const status = latestReservation?.status;
+                                                                if (status === 'en_route') return 'bg-amber-500 shadow-amber-200';
+                                                                if (['arrived', 'in_progress'].includes(status)) return 'bg-emerald-500 shadow-emerald-200';
+                                                                return 'bg-blue-600 shadow-blue-200';
+                                                            })()} text-white px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-lg animate-in slide-in-from-right-4 duration-500`}>
+                                                                <Clock size={14} strokeWidth={3} />
+                                                                <span className="text-lg font-black tracking-tight">
+                                                                    {formatTime(latestReservation.ride_date || latestReservation.datetime)}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Passenger Info Badge */}
+                                                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50/80 border border-slate-100 mb-6 group-hover:bg-white transition-colors">
+                                                            <UserIcon size={14} className="text-slate-400 group-hover:text-blue-500" />
+                                                            <span className="text-[16px] font-black text-slate-600 group-hover:text-slate-800 transition-colors">
+                                                                乘車人：{latestReservation.passenger_name || '我的行程'}
                                                             </span>
                                                         </div>
-                                                        <div className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold mb-6 ${['heading', 'arrived', 'onboard'].includes(latestReservation.status) ? 'bg-emerald-500 text-white shadow-sm' : 'bg-emerald-50 text-emerald-600'}`}>
+
+                                                        <div className={`block w-fit px-3 py-2 rounded-xl text-sm font-black uppercase tracking-widest mb-8 ${(() => {
+                                                            const status = latestReservation?.status;
+                                                            if (status === 'en_route') return 'bg-amber-100 text-amber-700 ring-2 ring-amber-200/50';
+                                                            if (['arrived', 'in_progress'].includes(status)) return 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-200/50';
+                                                            if (['pending', 'scheduled'].includes(status)) return 'bg-blue-100 text-blue-700 ring-2 ring-blue-200/50';
+                                                            return 'bg-slate-100 text-slate-600';
+                                                        })()}`}>
                                                             {translateStatus(latestReservation.status)}
                                                         </div>
 

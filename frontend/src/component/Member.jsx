@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
-import { Map, User, Users, MapPin, Plus, Lock, Phone, X, CheckCircle2, Pencil, Edit2 } from 'lucide-react';
+import { Map, User, Users, MapPin, Plus, Lock, Phone, X, CheckCircle2, Pencil, Edit2, History, Package, Clock, ShoppingCart, MessageSquare, Edit3 } from 'lucide-react';
 import PassengerModal from './PassengerModal';
 import LocationPicker from './LocationPicker';
 import Navbar from './Navbar';
@@ -37,7 +37,7 @@ const INITIAL_MEMBER_DATA = {
 const Member = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { isLoggedIn, user, updateUser } = useAuth();
+    const { isLoggedIn, user, updateUser, login, logout } = useAuth();
     const [currentPage, setCurrentPage] = useState(location.pathname === '/member' ? 'memberCenter' : 'login');
 
     React.useEffect(() => {
@@ -57,8 +57,8 @@ const Member = () => {
     const [editingPassenger, setEditingPassenger] = useState(null);
     const [allCompanions, setAllCompanions] = useState([]);
     const [showAddCompanion, setShowAddCompanion] = useState(null);
-    const [newCompanion, setNewCompanion] = useState({ companion_name: '', relationship: '', companion_phone_number: '' });
-    
+    const [newCompanion, setNewCompanion] = useState({ name: '', relationship: '', companion_phone_number: '' });
+
     const [isEditingProfile, setIsEditingProfile] = useState(false);
     const [isEditingPhone, setIsEditingPhone] = useState(false);
     const [tempPhone, setTempPhone] = useState('');
@@ -71,6 +71,11 @@ const Member = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [frequentLocations, setFrequentLocations] = useState([]);
+    const [historyOrders, setHistoryOrders] = useState([]);
+    const [ongoingProducts, setOngoingProducts] = useState([]);
+    const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+    const [editingOrder, setEditingOrder] = useState(null);
+    const [orderModalType, setOrderModalType] = useState('edit');
     const [newLocation, setNewLocation] = useState({ name: '', address: '', lat: null, lng: null });
     const [showMapPicker, setShowMapPicker] = useState(false);
 
@@ -86,20 +91,50 @@ const Member = () => {
         }
     }, [user, managedPassengers, currentPage]);
 
+    const handleLogin = async () => {
+        if (!loginData.phone_number || !loginData.password) {
+            setErrorMessage('請輸入手機號碼和密碼');
+            return;
+        }
+        setIsLoading(true);
+        setErrorMessage('');
+        const r = await login(loginData.phone_number, loginData.password);
+        setIsLoading(false);
+        if (!r.success) setErrorMessage(r.message);
+    };
+
     React.useEffect(() => {
         const fetchData = async () => {
             if (!user?.user_id) return;
             try {
-                const [locRes, pRes, cRes] = await Promise.all([
+                setIsLoading(true);
+                const [locRes, pRes, cRes, buyRes, prodRes] = await Promise.all([
                     axios.get(`${API_BASE_URL}/frequent-locations/?user_id=${user.user_id}`),
                     axios.get(`${API_BASE_URL}/passengers/?user_id=${user.user_id}`),
-                    axios.get(`${API_BASE_URL}/companions/?user_id=${user.user_id}`)
+                    axios.get(`${API_BASE_URL}/companions/?user_id=${user.user_id}`),
+                    axios.get(`${API_BASE_URL}/buy/?user_id=${user.user_id}`),
+                    axios.get(`${API_BASE_URL}/products/`)
                 ]);
                 setFrequentLocations(locRes.data);
                 setAllPassengers(pRes.data || []);
                 setAllCompanions(cRes.data || []);
+                
+                const products = prodRes.data || [];
+                setOngoingProducts(products);
+                
+                const ordersWithUnit = (buyRes.data || []).map(order => {
+                    const matched = products.find(p => (p.product_id || p.id) === order.product);
+                    return {
+                        ...order,
+                        displayUnit: matched?.unit || '份'
+                    };
+                });
+                setHistoryOrders(ordersWithUnit.sort((a,b) => (b.buy_record_id || b.id) - (a.buy_record_id || a.id)));
+                
+                setIsLoading(false);
             } catch (error) {
                 console.error('獲取資料失敗:', error);
+                setIsLoading(false);
             }
         };
         if (currentPage === 'memberCenter' && user?.user_id) fetchData();
@@ -167,17 +202,18 @@ const Member = () => {
     };
 
     const handleAddCompanion = async () => {
-        if (!newCompanion.companion_name || !newCompanion.companion_phone_number) return alert('請填寫必填欄位');
+        if (!newCompanion.name) return alert('請填寫稱呼');
+        if (!newCompanion.relationship) return alert('請選擇關係');
         try {
             const res = await axios.post(`${API_BASE_URL}/companions/`, {
                 passenger_id: showAddCompanion,
-                companion_name: newCompanion.companion_name,
+                companion_name: newCompanion.name,
                 companion_phone_number: newCompanion.companion_phone_number,
                 relationship: newCompanion.relationship,
             });
             setAllCompanions(prev => [...prev, res.data]);
             setShowAddCompanion(null);
-            setNewCompanion({ companion_name: '', relationship: '', companion_phone_number: '' });
+            setNewCompanion({ name: '', relationship: '', companion_phone_number: '' });
             alert('新增陪同者成功！');
         } catch (err) { alert('新增失敗'); }
     };
@@ -233,8 +269,8 @@ const Member = () => {
                         <p className="text-sm font-bold text-slate-400">檢視或編輯姓名與聯絡電話</p>
                     </div>
                     {!isEditingProfile && (
-                        <button onClick={() => { setIsEditingProfile(true); setTempPhone(user?.phone_number || ''); }} 
-                                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-blue-100 text-blue-600 rounded-xl text-sm font-black hover:bg-blue-50 transition-all">
+                        <button onClick={() => { setIsEditingProfile(true); setTempPhone(user?.phone_number || ''); }}
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-blue-100 text-blue-600 rounded-xl text-sm font-black hover:bg-blue-50 transition-all">
                             <Pencil size={14} /> 編輯
                         </button>
                     )}
@@ -255,7 +291,7 @@ const Member = () => {
                             <div className="space-y-3">
                                 <div className="relative">
                                     <input type="text" value={tempPhone} onChange={e => setTempPhone(e.target.value)} disabled={isPhoneVerified} className={inputStyle + (isPhoneVerified ? " bg-emerald-50 text-emerald-700" : " bg-white")} placeholder="0911222333" />
-                                    {isPhoneVerified && <div className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 font-black text-xs flex items-center gap-1"><CheckCircle2 size={14}/>已驗證</div>}
+                                    {isPhoneVerified && <div className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 font-black text-xs flex items-center gap-1"><CheckCircle2 size={14} />已驗證</div>}
                                 </div>
                                 {!isPhoneVerified && (
                                     <button onClick={() => { setPhoneOtpSent(true); alert('測試驗證碼 1234'); }} className="w-full py-2 bg-blue-600 text-white rounded-lg text-xs font-bold">獲取驗證碼</button>
@@ -279,16 +315,16 @@ const Member = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="md:col-span-2">
                     <label className={labelStyle}>舊密碼</label>
-                    <input type="password" value={memberUpdateData.oldPassword} onChange={e => setMemberUpdateData({...memberUpdateData, oldPassword: e.target.value})} className={inputStyle} placeholder="目前的密碼" />
+                    <input type="password" value={memberUpdateData.oldPassword} onChange={e => setMemberUpdateData({ ...memberUpdateData, oldPassword: e.target.value })} className={inputStyle} placeholder="目前的密碼" />
                 </div>
                 <div>
                     <label className={labelStyle}>新密碼</label>
-                    <input type="password" value={memberUpdateData.newPassword} onChange={e => setMemberUpdateData({...memberUpdateData, newPassword: e.target.value})} className={inputStyle} placeholder="至少 6 位" />
+                    <input type="password" value={memberUpdateData.newPassword} onChange={e => setMemberUpdateData({ ...memberUpdateData, newPassword: e.target.value })} className={inputStyle} placeholder="至少 6 位" />
                 </div>
                 <div>
                     <label className={labelStyle}>確認新密碼</label>
-                    <input type="password" value={memberUpdateData.confirmPassword} onChange={e => setMemberUpdateData({...memberUpdateData, confirmPassword: e.target.value})} 
-                           className={inputStyle + (memberUpdateData.confirmPassword && memberUpdateData.newPassword !== memberUpdateData.confirmPassword ? " border-red-300 bg-red-50" : "")} placeholder="再次輸入" />
+                    <input type="password" value={memberUpdateData.confirmPassword} onChange={e => setMemberUpdateData({ ...memberUpdateData, confirmPassword: e.target.value })}
+                        className={inputStyle + (memberUpdateData.confirmPassword && memberUpdateData.newPassword !== memberUpdateData.confirmPassword ? " border-red-300 bg-red-50" : "")} placeholder="再次輸入" />
                     {memberUpdateData.confirmPassword && memberUpdateData.newPassword !== memberUpdateData.confirmPassword && <p className="text-[10px] font-black text-red-500 mt-1">密碼不一致</p>}
                 </div>
                 <div className="md:col-span-2 flex justify-end">
@@ -305,10 +341,10 @@ const Member = () => {
             <div className={cardStyle + " !p-0 overflow-hidden"}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-6 bg-slate-50/60 border-b border-slate-100">
                     <div>
-                        <h2 className="text-lg font-black text-slate-800 flex items-center gap-2"><User className="text-blue-600" size={20}/> 個案清單</h2>
+                        <h2 className="text-lg font-black text-slate-800 flex items-center gap-2"><User className="text-blue-600" size={20} /> 個案清單</h2>
                         <p className="text-xs font-bold text-slate-400 mt-0.5">與您帳號分開管理的所有個案</p>
                     </div>
-                    <button onClick={() => { setEditingPassenger(null); setShowAddPassenger(true); }} className={btnSecondary}><Plus size={14}/>新增個案</button>
+                    <button onClick={() => { setEditingPassenger(null); setShowAddPassenger(true); }} className={btnSecondary}><Plus size={14} />新增個案</button>
                 </div>
                 <div className="divide-y divide-slate-50">
                     {managedPassengers.length === 0 ? (
@@ -318,7 +354,7 @@ const Member = () => {
                         </div>
                     ) : managedPassengers.map(p => (
                         <div key={p.passenger_id} onClick={() => { setEditingPassenger(p); setShowAddPassenger(true); }}
-                             className="flex items-center gap-4 px-6 py-4 hover:bg-slate-50/80 transition-colors cursor-pointer group">
+                            className="flex items-center gap-4 px-6 py-4 hover:bg-slate-50/80 transition-colors cursor-pointer group">
                             <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0 font-black text-lg">
                                 {p.passenger_name?.[0] || '?'}
                             </div>
@@ -343,22 +379,34 @@ const Member = () => {
             <div className={cardStyle + " !p-0 overflow-hidden"}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-6 bg-slate-50/60 border-b border-slate-100">
                     <div>
-                        <h2 className="text-lg font-black text-slate-800 flex items-center gap-2"><Users className="text-indigo-600" size={20}/> 陪同者清單</h2>
+                        <h2 className="text-lg font-black text-slate-800 flex items-center gap-2"><Users className="text-indigo-600" size={20} /> 陪同者清單</h2>
                         <p className="text-xs font-bold text-slate-400 mt-0.5">親友關聯資料</p>
                     </div>
+                    {managedPassengers.length > 0 && (
+                        <button onClick={() => setShowAddCompanion(managedPassengers[0].passenger_id)} className={btnSecondary}><Plus size={14} />新增陪同者</button>
+                    )}
                 </div>
                 <div className="divide-y divide-slate-50">
-                    {managedCompanions.map(c => (
-                        <div key={c.companion_id} className="flex items-center gap-4 px-6 py-4">
-                            <div className="w-11 h-11 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-black">
-                                {c.companion_name?.[0]}
+                    {managedCompanions.map(c => {
+                        const displayName = c.name || c.companion_name || '';
+                        const displayRel = c.relationship || '';
+                        const initial = displayName?.[0] || displayRel?.[0] || 'C';
+                        
+                        return (
+                            <div key={c.companion_id} className="flex items-center gap-4 px-6 py-4">
+                                <div className="w-11 h-11 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-black">
+                                    {initial}
+                                </div>
+                                <div className="flex-1">
+                                    <p className="font-black text-slate-800">
+                                        {displayName || '未具名'} 
+                                        <span className="text-xs text-slate-400 font-bold ml-1">{displayRel}</span>
+                                    </p>
+                                    <p className="text-xs text-slate-400 font-bold">{c.companion_phone_number}</p>
+                                </div>
                             </div>
-                            <div className="flex-1">
-                                <p className="font-black text-slate-800">{c.companion_name} <span className="text-xs text-slate-400 font-bold ml-1">{c.relationship}</span></p>
-                                <p className="text-xs text-slate-400 font-bold">{c.companion_phone_number}</p>
-                            </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
         </div>
@@ -367,12 +415,12 @@ const Member = () => {
     const renderLocationsTab = () => (
         <div className="space-y-6 animate-in fade-in duration-500">
             <div className={cardStyle}>
-                <h2 className="text-2xl font-black text-slate-800 flex items-center gap-3 mb-8"><MapPin className="text-blue-600" size={28}/> 常用地點</h2>
+                <h2 className="text-2xl font-black text-slate-800 flex items-center gap-3 mb-8"><MapPin className="text-blue-600" size={28} /> 常用地點</h2>
                 <div className="grid grid-cols-1 gap-4 mb-10">
                     {frequentLocations.map(loc => (
                         <div key={loc.location_id} className={innerCardStyle + " flex items-center justify-between"}>
                             <div className="flex items-center gap-4">
-                                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><MapPin size={24}/></div>
+                                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><MapPin size={24} /></div>
                                 <div>
                                     <div className="font-black text-slate-800">{loc.name}</div>
                                     <div className="text-sm font-bold text-slate-400 truncate max-w-xs">{loc.address}</div>
@@ -386,9 +434,19 @@ const Member = () => {
                 <div className="bg-slate-50 p-8 rounded-[2rem] border border-slate-200">
                     <h3 className="text-sm font-black text-blue-600 uppercase tracking-widest mb-6">新增地點</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                        <input type="text" placeholder="地點名稱" value={newLocation.name} onChange={e=>setNewLocation({...newLocation, name: e.target.value})} className={inputStyle} />
+                        <select
+                            value={newLocation.name}
+                            onChange={e => setNewLocation({ ...newLocation, name: e.target.value })}
+                            className={inputStyle}
+                        >
+                            <option value="">選擇地點名稱</option>
+                            <option value="家">家</option>
+                            <option value="醫院診所">醫院診所</option>
+                            <option value="公司">公司</option>
+                            <option value="其他">其他</option>
+                        </select>
                         <div className="lg:col-span-2 relative">
-                            <input type="text" readOnly placeholder="地址" value={newLocation.address} onClick={()=>setShowMapPicker(true)} className={inputStyle + " cursor-pointer"} />
+                            <input type="text" readOnly placeholder="地址" value={newLocation.address} onClick={() => setShowMapPicker(true)} className={inputStyle + " cursor-pointer"} />
                             <Map size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500" />
                         </div>
                     </div>
@@ -398,16 +456,159 @@ const Member = () => {
         </div>
     );
 
+    const renderOrdersTab = () => {
+        const statusMap = {
+            'confirmed': '待確認',
+            'shipped': '待出貨',
+            'completed': '已出貨',
+            'failed': '無法出貨',
+            'cancelled': '已取消',
+        };
+
+        const handleCancelOrder = async (id) => {
+            if (!window.confirm("確定要取消這筆訂單嗎？")) return;
+            try {
+                await axios.patch(`${API_BASE_URL}/buy/${id}/`, { order_status: 'cancelled' });
+                alert("訂單已取消");
+                // Refresh data
+                const res = await axios.get(`${API_BASE_URL}/buy/?user_id=${user.user_id}`);
+                setHistoryOrders(res.data);
+            } catch (error) { alert("取消失敗"); }
+        };
+
+        const openOrderModal = (order, type) => {
+            setOrderModalType(type);
+            setEditingOrder({
+                ...order,
+                newAmount: order.amount || 1,
+                newNotes: order.notes || '',
+                newCycle: order.estimated_cycle_days || 30,
+                newAddress: order.delivery_address || ''
+            });
+            setIsOrderModalOpen(true);
+        };
+
+        return (
+            <div className="space-y-6 animate-in fade-in duration-500">
+                <div className={cardStyle}>
+                    <h2 className="text-2xl font-black text-slate-800 flex items-center gap-3 mb-8"><History className="text-blue-600" size={28} /> 購買紀錄</h2>
+                    <div className="space-y-4">
+                        {historyOrders.length > 0 ? historyOrders.map(order => (
+                            <div key={order.buy_record_id || order.id} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm relative">
+                                <div className="flex justify-between items-center mb-4">
+                                    <span className="text-[10px] font-black bg-slate-50 text-slate-400 px-2 py-1 rounded-lg">訂單ID #{order.buy_record_id || order.id}</span>
+                                    <span className={`text-xs font-black px-3 py-1 rounded-full ${
+                                        order.order_status === 'completed' ? 'bg-green-100 text-green-600' : 
+                                        order.order_status === 'confirmed' ? 'bg-blue-100 text-blue-600' : 
+                                        'bg-slate-100 text-slate-400'
+                                    }`}>
+                                        {statusMap[order.order_status] || order.order_status}
+                                    </span>
+                                </div>
+                                <div className="flex gap-4">
+                                    <div className="bg-slate-50 w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 border border-slate-100"><Package className="text-slate-300" size={32} /></div>
+                                    <div className="flex-1">
+                                        <div className="font-black text-slate-800 text-lg leading-tight mb-1">{order.product_name || "團購商品"}</div>
+                                        <div className="flex flex-col gap-2 text-xs text-slate-500 font-bold mt-1">
+                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                                <span className="flex items-center gap-1 text-slate-700 font-black"><Package size={12} className="text-slate-400"/> {order.amount} {order.displayUnit || '份'}</span>
+                                                <span className="flex items-center gap-1 text-slate-700 font-black"><Clock size={12} className="text-slate-400"/> 消耗週期：{order.estimated_cycle_days || 0} 天</span>
+                                                <span className="text-blue-700 font-black text-sm bg-blue-50 px-2 py-0.5 rounded-md">總計：${Math.round(order.total_price)}</span>
+                                            </div>
+                                            <div className="flex flex-col gap-1.5 border-t border-slate-50 pt-2">
+                                                <div className="flex items-start gap-1">
+                                                    <MapPin size={12} className="mt-0.5 shrink-0 text-slate-400"/> 
+                                                    <span className="leading-relaxed text-left">配送地址：{order.delivery_address || '未填寫'}</span>
+                                                </div>
+                                                {order.notes && (
+                                                    <div className="flex items-start gap-1 text-orange-500">
+                                                        <MessageSquare size={12} className="mt-0.5 shrink-0"/> 
+                                                        <span className="leading-relaxed text-left">備註：{order.notes}</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="flex justify-end items-center mt-4 gap-2">
+                                            {order.order_status === 'confirmed' && (
+                                                <>
+                                                    <button onClick={() => openOrderModal(order, 'edit')} className="flex items-center gap-1 text-blue-600 text-xs font-bold border border-blue-100 px-3 py-1.5 rounded-xl hover:bg-blue-50 transition shadow-sm"><Edit3 size={14}/> 修改</button>
+                                                    <button onClick={() => handleCancelOrder(order.buy_record_id || order.id)} className="flex items-center gap-1 text-red-400 text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-red-50 transition">取消</button>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )) : (
+                            <div className="py-20 text-center bg-white rounded-[40px] border-2 border-dashed border-slate-100 text-slate-300 font-bold">
+                                還沒有購買紀錄喔！
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
     const renderLoginPage = () => (
-        <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 p-4">
+        <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 p-4 text-left">
             <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-sm border border-gray-100">
                 <h2 className="text-2xl font-bold mb-6 text-center text-gray-800">會員登入</h2>
-                {errorMessage && <div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm">{errorMessage}</div>}
-                <div className="space-y-4">
-                    <input type="tel" placeholder="手機號碼" value={loginData.phone_number} onChange={e=>setLoginData({...loginData, phone_number: e.target.value})} className="w-full border p-2.5 rounded-lg" />
-                    <input type="password" placeholder="密碼" value={loginData.password} onChange={e=>setLoginData({...loginData, password: e.target.value})} className="w-full border p-2.5 rounded-lg" />
-                    <button onClick={async () => { setIsLoading(true); const r = await login(loginData.phone_number, loginData.password); setIsLoading(false); if(!r.success) setErrorMessage(r.message); }} className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-bold">登入</button>
-                    <button onClick={() => navigate('/register')} className="w-full bg-emerald-50 text-emerald-700 py-2.5 rounded-lg font-bold">我要註冊</button>
+
+                {errorMessage && (
+                    <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-lg text-sm">
+                        {errorMessage}
+                    </div>
+                )}
+
+                <div className="space-y-4 text-left font-sans">
+                    <div className="space-y-1">
+                        <label className="text-sm font-medium text-gray-700">手機號碼</label>
+                        <input
+                            type="tel"
+                            placeholder="請輸入手機號碼"
+                            value={loginData.phone_number}
+                            onChange={(e) => setLoginData(prev => ({ ...prev, phone_number: e.target.value }))}
+                            onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                            className="w-full border p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <label className="text-sm font-medium text-gray-700">密碼</label>
+                        <input
+                            type="password"
+                            placeholder="請輸入密碼"
+                            value={loginData.password}
+                            onChange={(e) => setLoginData(prev => ({ ...prev, password: e.target.value }))}
+                            onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                            className="w-full border p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        />
+
+                    </div>
+                    <button
+                        onClick={handleLogin}
+                        disabled={isLoading}
+                        className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-semibold hover:bg-blue-700 transition shadow-md disabled:opacity-50"
+                    >
+                        {isLoading ? '登入中...' : '登入'}
+                    </button>
+                    <div className="mt-3 pt-4 border-t border-gray-100">
+                        <p className="text-center text-sm text-gray-500 mb-2">還沒有帳號？</p>
+                        <button
+                            onClick={() => navigate('/register')}
+                            className="w-full bg-emerald-50 text-emerald-700 py-2.5 rounded-lg font-semibold hover:bg-emerald-100 transition border border-emerald-200"
+                        >
+                            我要加入
+                        </button>
+                    </div>
+                    <div className="mt-3 text-center">
+                        <button
+                            onClick={() => navigate('/')}
+                            className="text-sm text-gray-400 hover:text-gray-600"
+                        >
+                            返回首頁
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -415,14 +616,33 @@ const Member = () => {
 
     if (currentPage === 'login') return renderLoginPage();
     if (currentPage === 'forgotPassword') return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-            <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md">
+        <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 p-4 text-left">
+            <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border border-gray-100 text-left font-sans">
                 <h2 className="text-2xl font-bold mb-4">重設密碼</h2>
-                <div className="space-y-4">
-                    <p className="text-gray-500 text-sm">請輸入手機號碼</p>
-                    <input type="text" className="w-full border p-2.5 rounded-lg" placeholder="0911222333" />
-                    <button onClick={()=>setCurrentPage('login')} className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-bold">返回登入</button>
-                </div>
+                {resetStep === 1 ? (
+                    <div className="space-y-4">
+                        <p className="text-gray-500 text-sm">請輸入註冊的手機號碼以接收驗證碼</p>
+                        <input type="text" placeholder="0912-345-678" className="w-full border p-2.5 rounded-lg mt-1" />
+                        <button onClick={() => setResetStep(2)} className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-bold">發送驗證碼</button>
+                    </div>
+                ) : resetStep === 2 ? (
+                    <div className="space-y-4">
+                        <p className="text-green-600 text-sm">驗證碼已送至手機，請輸入正確驗證碼</p>
+                        <input type="text" placeholder="輸入 6 位驗證碼" className="w-full border p-2.5 rounded-lg text-center tracking-widest" />
+                        <button onClick={() => setResetStep(3)} className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-bold">驗證</button>
+                    </div>
+                ) : (
+                    <div className="space-y-4">
+                        <p className="text-gray-500 text-sm">請設定新密碼 (至少6個字)</p>
+                        <input type="password" placeholder="新密碼" className="w-full border p-2.5 rounded-lg" />
+                        <input type="password" placeholder="再次確認新密碼" className="w-full border p-2.5 rounded-lg" />
+                        <button
+                            onClick={() => { alert('密碼更新成功，請重新登入'); setCurrentPage('login'); }}
+                            className="w-full bg-green-600 text-white py-2.5 rounded-lg font-bold"
+                        >重設密碼</button>
+                    </div>
+                )}
+                <button onClick={() => setCurrentPage('login')} className="w-full mt-4 text-gray-400 text-sm hover:text-gray-600">取消</button>
             </div>
         </div>
     );
@@ -442,6 +662,9 @@ const Member = () => {
                         <button onClick={() => setActiveSidebarTab('locations')} className={`w-full text-left px-5 py-4 rounded-2xl font-black transition-all flex items-center gap-3 ${activeSidebarTab === 'locations' ? 'bg-white text-blue-700 shadow-md border border-slate-100 scale-[1.02]' : 'text-slate-500 hover:bg-slate-200/50'}`}>
                             <MapPin size={20} /> 常用地點
                         </button>
+                        <button onClick={() => setActiveSidebarTab('orders')} className={`w-full text-left px-5 py-4 rounded-2xl font-black transition-all flex items-center gap-3 ${activeSidebarTab === 'orders' ? 'bg-white text-blue-700 shadow-md border border-slate-100 scale-[1.02]' : 'text-slate-500 hover:bg-slate-200/50'}`}>
+                            <History size={20} /> 購買紀錄
+                        </button>
                     </nav>
                 </div>
 
@@ -454,6 +677,7 @@ const Member = () => {
                         {activeSidebarTab === 'memberData' && renderMemberDataTab()}
                         {activeSidebarTab === 'passengerData' && renderPassengerDataTab()}
                         {activeSidebarTab === 'locations' && renderLocationsTab()}
+                        {activeSidebarTab === 'orders' && renderOrdersTab()}
                     </div>
                 </div>
             </div>
@@ -467,15 +691,39 @@ const Member = () => {
             />
 
             {showAddCompanion && (
-                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[2rem] w-full max-w-sm shadow-2xl p-8">
-                        <h3 className="text-xl font-black text-slate-800 mb-6">新增陪同親友</h3>
-                        <div className="space-y-4 text-left">
-                            <input type="text" value={newCompanion.companion_name} onChange={e=>setNewCompanion({...newCompanion, companion_name: e.target.value})} className={inputStyle} placeholder="親友姓名" />
-                            <input type="text" value={newCompanion.companion_phone_number} onChange={e=>setNewCompanion({...newCompanion, companion_phone_number: e.target.value})} className={inputStyle} placeholder="親友電話" />
-                            <div className="flex justify-end gap-3 mt-4">
-                                <button onClick={() => setShowAddCompanion(null)} className="px-4 py-2 text-sm font-bold text-slate-500">取消</button>
-                                <button onClick={handleAddCompanion} className="px-6 py-2 bg-slate-900 text-white rounded-xl font-bold">儲存</button>
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
+                    <div className="bg-white rounded-[2.5rem] w-full max-w-sm shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+                        <div className="bg-gradient-to-br from-indigo-500 to-blue-600 p-8 text-white relative">
+                            <button onClick={() => setShowAddCompanion(null)} className="absolute right-6 top-6 text-white/50 hover:text-white transition-colors"><X size={24} /></button>
+                            <Users size={40} className="mb-4 text-indigo-100" />
+                            <h3 className="text-2xl font-black">新增陪同親友</h3>
+                            <p className="text-indigo-100/80 text-sm font-bold mt-1">請填寫親友的基本聯絡資訊</p>
+                        </div>
+                        <div className="p-8 space-y-6 text-left">
+                            <div>
+                                <label className={labelStyle}>稱呼</label>
+                                <input type="text" value={newCompanion.name} onChange={e => setNewCompanion({ ...newCompanion, name: e.target.value })} className={inputStyle} placeholder="例如：李先生 / 王小姐" />
+                            </div>
+                            <div>
+                                <label className={labelStyle}>與個案關係</label>
+                                <select value={newCompanion.relationship} onChange={e => setNewCompanion({ ...newCompanion, relationship: e.target.value })} className={inputStyle}>
+                                    <option value="">請選擇</option>
+                                    <option value="配偶">配偶</option>
+                                    <option value="父母">父母</option>
+                                    <option value="子女">子女</option>
+                                    <option value="親戚">親戚</option>
+                                    <option value="朋友">朋友</option>
+                                    <option value="看護">看護</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className={labelStyle}>聯絡電話 </label>
+                                <input type="text" value={newCompanion.companion_phone_number} onChange={e => setNewCompanion({ ...newCompanion, companion_phone_number: e.target.value })} className={inputStyle} placeholder="請輸入電話號碼" />
+                            </div>
+                            <div className="flex gap-3 pt-4">
+                                <button onClick={() => setShowAddCompanion(null)} className="flex-1 py-4 text-sm font-bold text-slate-400 bg-slate-50 rounded-2xl hover:bg-slate-100 transition-all">取消</button>
+                                <button onClick={handleAddCompanion} className="flex-2 py-4 px-10 bg-indigo-600 text-white rounded-2xl font-black shadow-lg shadow-indigo-100 hover:scale-[1.02] active:scale-[0.98] transition-all">確認儲存</button>
                             </div>
                         </div>
                     </div>
@@ -484,6 +732,70 @@ const Member = () => {
 
             {showMapPicker && (
                 <LocationPicker onClose={() => setShowMapPicker(false)} onLocationSelect={loc => { setNewLocation(prev => ({ ...prev, address: loc.address, lat: loc.lat, lng: loc.lng })); setShowMapPicker(false); }} />
+            )}
+
+            {/* 訂單編輯 Modal */}
+            {isOrderModalOpen && editingOrder && (
+                <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-[100] backdrop-blur-sm text-left font-sans">
+                    <div className="bg-white w-full max-w-md rounded-[40px] p-8 shadow-2xl animate-in zoom-in-95 duration-200">
+                        <h2 className="text-xl font-black mb-6 flex items-center gap-2 text-slate-800">
+                            <Edit3 className="text-blue-600"/> 修改訂單資訊
+                        </h2>
+                        <div className="space-y-6">
+                            <div className="bg-slate-50 p-4 rounded-3xl border border-slate-100">
+                                <label className="text-[10px] font-black text-slate-400 uppercase">訂購品項</label>
+                                <div className="font-bold text-slate-800">{editingOrder.product_name}</div>
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase block mb-3">修改數量</label>
+                                <div className="flex items-center gap-6">
+                                    <button onClick={() => setEditingOrder(p => ({...p, newAmount: Math.max(1, p.newAmount - 1)}))} className="w-12 h-12 border-2 rounded-full flex items-center justify-center hover:bg-slate-50 transition"><Plus size={20}/></button>
+                                    <span className="text-3xl font-black w-8 text-center">{editingOrder.newAmount}</span>
+                                    <button onClick={() => setEditingOrder(p => ({...p, newAmount: p.newAmount + 1}))} className="w-12 h-12 bg-slate-800 text-white rounded-full flex items-center justify-center active:scale-90 transition"><Plus size={20}/></button>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">消耗週期 (天)</label>
+                                    <input type="number" value={editingOrder.newCycle} onChange={e => setEditingOrder(p => ({...p, newCycle: parseInt(e.target.value)}))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
+                                </div>
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">預估金額</label>
+                                    <div className="py-2 font-black text-blue-600 text-xl">${Math.round((editingOrder.total_price / editingOrder.amount) * editingOrder.newAmount)}</div>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">配送地址</label>
+                                <input type="text" value={editingOrder.newAddress} onChange={e => setEditingOrder(p => ({...p, newAddress: e.target.value}))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">訂單備註</label>
+                                <input type="text" value={editingOrder.newNotes} onChange={e => setEditingOrder(p => ({...p, newNotes: e.target.value}))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
+                            </div>
+                            <div className="flex gap-3 pt-4">
+                                <button onClick={() => setIsOrderModalOpen(false)} className="flex-1 py-4 font-bold text-slate-500 bg-slate-50 rounded-3xl transition">取消</button>
+                                <button onClick={async () => {
+                                    try {
+                                        const unitPrice = editingOrder.total_price / editingOrder.amount;
+                                        const targetId = editingOrder.buy_record_id || editingOrder.id;
+                                        await axios.patch(`${API_BASE_URL}/buy/${targetId}/`, {
+                                            amount: editingOrder.newAmount,
+                                            notes: editingOrder.newNotes,
+                                            estimated_cycle_days: editingOrder.newCycle,
+                                            delivery_address: editingOrder.newAddress,
+                                            total_price: Math.round(unitPrice * editingOrder.newAmount)
+                                        });
+                                        alert("訂單修改成功");
+                                        setIsOrderModalOpen(false);
+                                        // Refresh
+                                        const res = await axios.get(`${API_BASE_URL}/buy/?user_id=${user.user_id}`);
+                                        setHistoryOrders(res.data);
+                                    } catch (err) { alert("修改失敗"); }
+                                }} className="flex-1 py-4 font-black text-white bg-blue-600 rounded-3xl shadow-lg transition active:scale-95">確認修改</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );

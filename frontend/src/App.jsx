@@ -3,7 +3,6 @@ import Layout from "./Layout.jsx";
 
 // ========== 乘客組頁面 ==========
 import Form from "./page/passenger/Form.jsx";
-import DriverSelection from "./page/passenger/DriverSelection.jsx";
 import ReservationHistory from "./page/passenger/ReservationHistory.jsx";
 import BookingHome from "./page/passenger/BookingHome.jsx";
 import BookingForm from "./page/passenger/BookingForm.jsx";
@@ -34,6 +33,10 @@ import AdminErrorLogs from "./page/Manager/AdminErrorLogs.jsx";
 // ========== 共用 ==========
 import PlatformHome from "./page/PlatformHome.jsx";
 
+// ========== 加值服務 & 管理者頁面 ==========
+import ValueAddedService from "./page/passenger/ValueAdded/ValueAddedService.jsx";
+import ValueAddedManager from "./page/Manager/ValueAdded/ValueAddedManager.jsx";
+
 const router = createBrowserRouter([
   {
     path: "/",
@@ -54,10 +57,6 @@ const router = createBrowserRouter([
         element: <Form />,
       },
       {
-        path: "drivers",
-        element: <DriverSelection />,
-      },
-      {
         path: "booking/form",
         element: <BookingForm />,
       },
@@ -72,6 +71,10 @@ const router = createBrowserRouter([
       {
         path: "history",
         element: <ReservationHistory />,
+      },
+      {
+        path: "value-added",
+        element: <ValueAddedService />,
       },
 
       // ========== 司機組路由 ==========
@@ -126,6 +129,10 @@ const router = createBrowserRouter([
       {
         path: "manager/driver-requests",
         element: <DriverRequestReview />,
+      },
+      {
+        path: "manager/value-added",
+        element: <ValueAddedManager />,
       },
     ],
   },

@@ -83,7 +83,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
       { label: '首頁', path: '/booking' },
       { label: '預約搭車', path: '/booking/form' },
       { label: '行程管理', path: '/history' },
-      { label: '加值服務', path: '/booking?tab=services' },
+      { label: '加值服務', path: '/value-added' },
     ],
     2: [
       { label: '行程表', path: '/driver/schedule' },
@@ -108,8 +108,24 @@ const Navbar = ({ activeNav, setActiveNav }) => {
 
   const items = navItems[roleId] || navItems[1];
   const isActive = (path) => {
-    if (path === '/' && location.pathname !== '/') return false;
-    return location.pathname.startsWith(path);
+    const currentPath = location.pathname;
+    const currentSearch = location.search;
+    const fullCurrentPath = currentPath + currentSearch;
+
+    // 1. 如果路徑包含查詢參數 (如 ?tab=services)，要求完全包含
+    if (path.includes('?')) {
+      return fullCurrentPath.includes(path);
+    }
+
+    // 2. 對於乘客首頁 '/booking'，要求精確比對 pathname 且不帶查詢參數
+    // 這樣當在 '/booking/form' 時，'/booking' 就不會被視為 active
+    if (path === '/booking') {
+      return currentPath === '/booking' && !currentSearch;
+    }
+
+    // 3. 通用邏輯：根目錄需完全符合，其餘使用 startsWith
+    if (path === '/' && currentPath !== '/') return false;
+    return currentPath.startsWith(path);
   };
 
   // --- Notification Logic ---

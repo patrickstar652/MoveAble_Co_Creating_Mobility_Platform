@@ -3,17 +3,39 @@
 # ==========================================
 from rest_framework import generics, status
 from rest_framework.response import Response
+from rest_framework.pagination import PageNumberPagination
 from django.utils import timezone
 
-from ..models import Rides, Passengers, Drivers, Notifications, FrequentLocations, Products, Companions
-from ..serializers import RideSerializer, FrequentLocationSerializer, PassengerSerializer, ProductSerializer, CompanionSerializer
+from ..models import Rides, Passengers, Drivers, Notifications, FrequentLocations, Products, Companions, BuyRecord, WishItems
+from ..serializers import (
+    RideSerializer, FrequentLocationSerializer, PassengerSerializer,
+    ProductSerializer, CompanionSerializer, BuyRecordSerializer, WishItemSerializer
+)
 
+
+# ==========================================
+# 0. 自定義分頁 (Pagination)
+# ==========================================
+class StandardResultsSetPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = 'page_size'
+    max_page_size = 100
 
 # ==========================================
 # 1. 行程列表與新增
 # ==========================================
 class RideListCreateView(generics.ListCreateAPIView):
     serializer_class = RideSerializer
+    pagination_class = StandardResultsSetPagination
+
+    def paginate_queryset(self, queryset):
+        """
+        僅在請求中包含 'page' 參數時才啟動分頁。
+        這能確保舊有的前端組件（預期收到陣列）不會因為分頁格式變更而壞掉。
+        """
+        if self.request.query_params.get('page') is None:
+            return None
+        return super().paginate_queryset(queryset)
 
     def create(self, request, *args, **kwargs):
         with open('/tmp/backend_entry.log', 'a') as f:
@@ -30,36 +52,46 @@ class RideListCreateView(generics.ListCreateAPIView):
         return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
+        # 1. 優化查詢：一次抓取所有關聯資料 (含司機及司機的手機/使用者資料)
+        # 2. 解決 N+1：使用 prefetch_related 抓取陪同者
         queryset = Rides.objects.all().select_related(
-            'passenger', 'driver', 'companion', 'team'
+            'passenger', 'driver', 'driver__user', 'team'
+        ).prefetch_related(
+            'ridecompanions_set__companion'
         ).order_by('-created_at')
 
-        # 依乘客 ID 篩選
+        # 依使用者 ID 篩選 (核心篩選)
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            try:
+                # 透過 passenger.user_id 對應的所有乘客個案
+                passenger_ids = Passengers.objects.filter(user=user_id).values_list('passenger_id', flat=True)
+                queryset = queryset.filter(passenger_id__in=passenger_ids)
+            except Exception:
+                return queryset.none()
+
+        # [NEW] 依 Tab 篩選 (讓前端不再需要全載後過濾)
+        tab = self.request.query_params.get('tab')
+        if tab == 'upcoming':
+            # 只顯示進行中或預計出發的行程
+            queryset = queryset.filter(status__in=['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'])
+        elif tab == 'history':
+            # 顯示已完成或已取消的紀錄
+            queryset = queryset.filter(status__in=['completed', 'cancelled', 'abandoned'])
+
+        # 原有細項篩選
         passenger_id = self.request.query_params.get('passenger_id')
         if passenger_id:
             queryset = queryset.filter(passenger_id=passenger_id)
 
-        # 依使用者 ID 篩選 (透過 passenger.user_id)
-        user_id = self.request.query_params.get('user_id')
-        if user_id:
-            try:
-                # Optimize to avoid heavy JOINs during filtering
-                passenger = Passengers.objects.only('passenger_id').get(user=user_id)
-                queryset = queryset.filter(passenger_id=passenger.passenger_id)
-            except Passengers.DoesNotExist:
-                return queryset.none()
-
-        # 依司機 ID 篩選
         driver_id = self.request.query_params.get('driver_id')
         if driver_id:
             queryset = queryset.filter(driver_id=driver_id)
 
-        # 依狀態篩選
-        status = self.request.query_params.get('status')
-        if status:
-            queryset = queryset.filter(status=status)
+        status_param = self.request.query_params.get('status')
+        if status_param:
+            queryset = queryset.filter(status=status_param)
 
-        # 依小組 ID 篩選
         team_id = self.request.query_params.get('team_id')
         if team_id:
             queryset = queryset.filter(team_id=team_id)
@@ -74,8 +106,8 @@ class RideListCreateView(generics.ListCreateAPIView):
             user_id = self.request.data.get('user_id')
             if user_id:
                 try:
-                    passenger = Passengers.objects.get(user_id=user_id)
-                except Passengers.DoesNotExist:
+                    passenger = Passengers.objects.filter(user_id=user_id).first()
+                except Exception:
                     pass
 
         try:
@@ -190,7 +222,7 @@ class PassengerDetailView(generics.RetrieveUpdateAPIView):
 # ==========================================
 # 5. 產品 (加值服務) API
 # ==========================================
-class ProductListView(generics.ListAPIView):
+class ProductListView(generics.ListCreateAPIView):
     queryset = Products.objects.all().order_by('-created_at')
     serializer_class = ProductSerializer
 
@@ -204,11 +236,15 @@ class CompanionListView(generics.ListCreateAPIView):
         queryset = Companions.objects.all().order_by('-companion_id')
         passenger_id = self.request.query_params.get('passenger_id')
         if passenger_id:
-            queryset = queryset.filter(passenger_id=passenger_id)
+            try:
+                p_obj = Passengers.objects.get(pk=passenger_id)
+                queryset = queryset.filter(user=p_obj.user)
+            except:
+                return queryset.none()
         
         user_id = self.request.query_params.get('user_id')
         if user_id:
-            queryset = queryset.filter(passenger__user_id=user_id)
+            queryset = queryset.filter(user_id=user_id)
             
         return queryset
 
@@ -231,11 +267,87 @@ class CompanionListView(generics.ListCreateAPIView):
             passenger = Passengers.objects.filter(user_id=user_id).first()
         
         companion = Companions.objects.create(
-            passenger=passenger,
-            companion_name=companion_name,
+            user_id=user_id if user_id else (passenger.user_id if passenger else None),
+            name=companion_name,
             companion_phone_number=phone,
             relationship=relationship,
-            is_primary_contactor=False,
         )
         serializer = self.get_serializer(companion)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class CompanionDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Companions.objects.all()
+    serializer_class = CompanionSerializer
+    lookup_field = 'companion_id'
+    lookup_url_kwarg = 'pk'
+# ==========================================
+# 7. 購買記錄 (加值服務) API
+# ==========================================
+class BuyRecordListCreateView(generics.ListCreateAPIView):
+    serializer_class = BuyRecordSerializer
+
+    def get_queryset(self):
+        queryset = BuyRecord.objects.all().order_by('-created_at')
+        passenger_id = self.request.query_params.get('passenger_id')
+        if passenger_id:
+            queryset = queryset.filter(passenger_id=passenger_id)
+        
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            passenger_ids = Passengers.objects.filter(user_id=user_id).values_list('passenger_id', flat=True)
+            queryset = queryset.filter(passenger_id__in=passenger_ids)
+            
+        return queryset
+
+    def perform_create(self, serializer):
+        user_id = self.request.data.get('user_id')
+        passenger = None
+        if user_id:
+            try:
+                passenger = Passengers.objects.filter(user_id=user_id).first()
+            except:
+                pass
+        
+        if not passenger:
+            # Fallback or error
+            pass
+            
+        serializer.save(passenger=passenger, created_at=timezone.now())
+
+
+class BuyRecordDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = BuyRecord.objects.all()
+    serializer_class = BuyRecordSerializer
+    lookup_field = 'buy_record_id'
+    lookup_url_kwarg = 'pk'
+
+
+# ==========================================
+# 8. 許願清單 API
+# ==========================================
+class WishItemListCreateView(generics.ListCreateAPIView):
+    serializer_class = WishItemSerializer
+
+    def get_queryset(self):
+        queryset = WishItems.objects.all().order_by('-created_at')
+        passenger_id = self.request.query_params.get('passenger_id')
+        if passenger_id:
+            queryset = queryset.filter(passenger_id=passenger_id)
+        
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            passenger_ids = Passengers.objects.filter(user_id=user_id).values_list('passenger_id', flat=True)
+            queryset = queryset.filter(passenger_id__in=passenger_ids)
+            
+        return queryset
+
+    def perform_create(self, serializer):
+        user_id = self.request.data.get('user_id')
+        passenger = None
+        if user_id:
+            try:
+                passenger = Passengers.objects.filter(user_id=user_id).first()
+            except:
+                pass
+        serializer.save(passenger=passenger, created_at=timezone.now())

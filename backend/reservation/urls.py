@@ -6,7 +6,8 @@ from .views import (
     NotificationListView,
     FrequentLocationListCreateView, FrequentLocationDetailView,
     PassengerDetailView, PassengerListCreateView, ProductListView,
-    CompanionListView
+    CompanionListView, CompanionDetailView,
+    BuyRecordListCreateView, BuyRecordDetailView, WishItemListCreateView
 )
 
 urlpatterns = [
@@ -40,9 +41,13 @@ urlpatterns = [
 
     # ========== 陪同者 ==========
     path('companions/', CompanionListView.as_view(), name='companion-list'),
+    path('companions/<int:pk>/', CompanionDetailView.as_view(), name='companion-detail'),
 
     # ========== 產品 (加值服務) ==========
     path('products/', ProductListView.as_view(), name='product-list'),
+    path('buy/', BuyRecordListCreateView.as_view(), name='buy-list-create'),
+    path('buy/<int:pk>/', BuyRecordDetailView.as_view(), name='buy-detail'),
+    path('wishes/', WishItemListCreateView.as_view(), name='wish-list-create'),
 
     # ========== 通知 ==========
     path('notifications/', NotificationListView.as_view(), name='notifications'),

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import axios from 'axios';
+import dayjs from 'dayjs';
 import { Search, MapPin, Navigation, Calendar, Clock, Edit3, HeartPulse, User } from 'lucide-react';
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
@@ -56,21 +57,19 @@ export default function PendingRide() {
                 <div className="relative mb-8 flex flex-col items-center">
                     <div className="w-24 h-24 bg-blue-100 rounded-full flex items-center justify-center mb-6 animate-pulse relative">
                         <Search size={40} className="text-blue-600 animate-bounce" />
-                        
+
                         {/* 旋轉外圈 */}
                         <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-blue-500 animate-spin opacity-50"></div>
                         <div className="absolute inset-2 rounded-full border-4 border-transparent border-b-blue-400 animate-[spin_2s_linear_infinite] opacity-30"></div>
                     </div>
-                    
+
                     <h2 className="text-2xl font-black text-slate-800 tracking-tight text-center">
                         正在為您指派專屬司機
                     </h2>
                     <p className="text-slate-500 font-bold mt-2 text-center max-w-xs leading-relaxed">
                         系統正在為您媒合最適合的車輛與司機，請稍候片刻...
                     </p>
-                    <div className="mt-4 px-4 py-1.5 bg-blue-50 text-blue-600 font-black rounded-full text-sm">
-                        已等待 {secondsElapsed} 秒
-                    </div>
+
                 </div>
 
                 {/* 預約詳情卡片 */}
@@ -78,12 +77,12 @@ export default function PendingRide() {
                     <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">
                         行程摘要
                     </h3>
-                    
+
                     {/* 地點資訊 */}
                     <div className="relative pl-6 space-y-6">
                         {/* 連接線 */}
                         <div className="absolute left-1.5 top-3 bottom-3 w-0.5 bg-slate-100 rounded-full"></div>
-                        
+
                         {/* 上車 */}
                         <div className="relative">
                             <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-50"></div>
@@ -95,7 +94,7 @@ export default function PendingRide() {
                                 </p>
                             )}
                         </div>
-                        
+
                         {/* 下車 */}
                         <div className="relative">
                             <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-50"></div>
@@ -118,10 +117,10 @@ export default function PendingRide() {
                                 <Calendar size={14} />
                                 <span className="text-xs font-bold">乘車時間</span>
                             </div>
-                            <p className="text-sm font-black text-slate-700">{form.pickup_date}</p>
-                            <p className="text-lg font-black text-blue-600">{form.pickup_time}</p>
+                            <p className="text-sm font-black text-slate-700">{dayjs(form.pickup_date).format('YYYY/MM/DD')}</p>
+                            <p className="text-lg font-black text-blue-600">{dayjs(form.pickup_time).format('HH:mm')}</p>
                         </div>
-                        
+
                         <div className="space-y-1 bg-slate-50 p-3 rounded-2xl">
                             <div className="flex items-center gap-1.5 text-slate-400 mb-1">
                                 <HeartPulse size={14} />
@@ -142,12 +141,12 @@ export default function PendingRide() {
                                 <span className="text-xs font-bold">陪同者資訊</span>
                             </div>
                             <p className="text-sm font-bold text-slate-800">
-                                {form.companions && form.companions.length > 0 
+                                {form.companions && form.companions.length > 0
                                     ? form.companions.map(c => `${c.name} (${c.relationship})`).join('、')
                                     : "無同行者"}
                             </p>
                         </div>
-                        
+
                         {form.special_notes && (
                             <div className="flex flex-col gap-1 pt-2 border-t border-blue-100/50">
                                 <div className="flex items-center gap-1.5 text-slate-500">

@@ -13,40 +13,40 @@ import {
 import { useAuth } from "../../context/AuthContext";
 
 // 1. 定義狀態對應的顯示文字與顏色
-// 狀態流程: confirmed -> heading(前往載客中) -> arrived(已抵達) -> onboard(去程進行中) -> completed(已抵達)
+// 狀態流程: scheduled -> en_route(司機前往中) -> arrived(抵達上車地點) -> in_progress(行程進行中) -> completed(已完成)
 const STATUS_CONFIG = {
-  confirmed: {
+  scheduled: {
     text: "預約成功",
     color: "bg-blue-100 text-blue-700",
-    nextAction: "前往載客中",
-    nextStatus: "heading",
+    nextAction: "司機前往中",
+    nextStatus: "en_route",
   },
-  heading: {
-    text: "前往載客中",
+  en_route: {
+    text: "司機前往中",
     color: "bg-indigo-100 text-indigo-700",
-    nextAction: "已抵達",
+    nextAction: "抵達上車地點",
     nextStatus: "arrived",
   },
   arrived: {
-    text: "已抵達",
+    text: "抵達上車地點",
     color: "bg-amber-100 text-amber-700",
-    nextAction: "去程進行中",
-    nextStatus: "onboard",
+    nextAction: "行程進行中",
+    nextStatus: "in_progress",
   },
-  onboard: {
-    text: "去程進行中",
+  in_progress: {
+    text: "行程進行中",
     color: "bg-purple-100 text-purple-700",
-    nextAction: "已抵達",
+    nextAction: "已完成",
     nextStatus: "completed",
   },
   completed: {
-    text: "已抵達",
+    text: "已完成",
     color: "bg-green-100 text-green-700",
     nextAction: null,
     nextStatus: null,
   },
   pending: {
-    text: "待接",
+    text: "尋找司機中",
     color: "bg-gray-100 text-gray-700",
     nextAction: null,
     nextStatus: null,
@@ -54,6 +54,12 @@ const STATUS_CONFIG = {
   cancelled: {
     text: "已取消",
     color: "bg-red-100 text-red-700",
+    nextAction: null,
+    nextStatus: null,
+  },
+  abandoned: {
+    text: "無車可派",
+    color: "bg-slate-100 text-slate-700",
     nextAction: null,
     nextStatus: null,
   },
@@ -122,7 +128,7 @@ export default function Order() {
           : "未知乘客";
         const statusKey = STATUS_CONFIG[item.status]
           ? item.status
-          : "confirmed";
+          : "scheduled";
 
         // 從 reservationMap 獲取真實服務類型
         const reservation = reservationMap[item.id];
@@ -171,10 +177,10 @@ export default function Order() {
     // 根據狀態提供適當的確認訊息
     let confirmMessage = `確定更新狀態為「${actionText}」嗎？`;
     if (newStatus === "completed") {
-      confirmMessage = "確定已抵達目的地並完成訂單嗎？";
+      confirmMessage = "確定已抵達目的地並完成行程嗎？";
     } else if (newStatus === "arrived") {
-      confirmMessage = "確定已抵達上車點嗎？";
-    } else if (newStatus === "onboard") {
+      confirmMessage = "確定已抵達上車地點嗎？";
+    } else if (newStatus === "in_progress") {
       confirmMessage = "確定開始行程嗎？（乘客已上車）";
     }
 
@@ -198,7 +204,7 @@ export default function Order() {
     if (filterStatus !== "all") {
       if (filterStatus === "active") {
         result = result.filter((b) =>
-          ["confirmed", "heading", "arrived", "onboard"].includes(b.status),
+          ["scheduled", "en_route", "arrived", "in_progress"].includes(b.status),
         );
       } else {
         result = result.filter((b) => b.status === filterStatus);
@@ -222,7 +228,7 @@ export default function Order() {
       total: bookings.length,
       completed: bookings.filter((b) => b.status === "completed").length,
       active: bookings.filter((b) =>
-        ["confirmed", "heading", "arrived", "onboard"].includes(b.status),
+        ["scheduled", "en_route", "arrived", "in_progress"].includes(b.status),
       ).length,
       upcoming: bookings.filter((b) => b.status === "pending").length,
     };
@@ -280,8 +286,8 @@ export default function Order() {
                 key={btn.id}
                 onClick={() => setFilterStatus(btn.id)}
                 className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${filterStatus === btn.id
-                    ? "bg-slate-800 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-slate-800 text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
               >
                 {btn.label}
@@ -428,8 +434,8 @@ export default function Order() {
                           handleUpdateStatus(b.originalId, b.nextStatus)
                         }
                         className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-white font-bold shadow-sm hover:shadow-md transition-all active:scale-95 ${b.nextStatus === "completed"
-                            ? "bg-emerald-600 hover:bg-emerald-700"
-                            : "bg-blue-600 hover:bg-blue-700"
+                          ? "bg-emerald-600 hover:bg-emerald-700"
+                          : "bg-blue-600 hover:bg-blue-700"
                           }`}
                       >
                         <Navigation className="w-4 h-4" />

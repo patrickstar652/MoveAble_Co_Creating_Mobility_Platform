@@ -20,6 +20,17 @@ import {
     Activity
 } from 'lucide-react';
 
+const STATUS_MAP = {
+    pending: "尋找司機中",
+    scheduled: "預約成功",
+    en_route: "司機前往中",
+    arrived: "抵達上車地點",
+    in_progress: "行程進行中",
+    completed: "已完成",
+    cancelled: "已取消",
+    abandoned: "無車可派",
+};
+
 export default function DispatchCenter() {
     // Tab State: 'drivers' | 'orders' | 'assignment'
     const [activeTab, setActiveTab] = useState('drivers');
@@ -55,12 +66,12 @@ export default function DispatchCenter() {
     ];
 
     const mockOrders = [
-        { id: 'RES-001', passengerName: '張三', passengerPhone: '0912-111-111', pickupLocation: '台北車站東三門', dropoffLocation: '台北101', dateTime: '2025-12-25 14:30', status: '預約成功', serviceType: '復康', waitingMinutes: 0, driverName: '王小明' },
-        { id: 'RES-002', passengerName: '李四', passengerPhone: '0923-222-222', pickupLocation: '內湖科技園區', dropoffLocation: '松山機場', dateTime: '2025-12-25 15:00', status: '預約中', serviceType: '長照', waitingMinutes: 245, driverName: '-' },
-        { id: 'RES-003', passengerName: '王五', passengerPhone: '0934-333-333', pickupLocation: '新光三越', dropoffLocation: '台大醫院', dateTime: '2025-12-25 16:30', status: '預約成功', serviceType: '自費', waitingMinutes: 0, driverName: '陳建宏' },
-        { id: 'RES-004', passengerName: '陳六', passengerPhone: '0945-444-444', pickupLocation: '南京復興站', dropoffLocation: '忠孝敦化站', dateTime: '2025-12-25 17:00', status: '預約中', serviceType: '復康', waitingMinutes: 180, driverName: '-' },
-        { id: 'RES-005', passengerName: '黃七', passengerPhone: '0956-555-555', pickupLocation: '火車站前', dropoffLocation: '首都飯店', dateTime: '2025-12-25 18:00', status: '預約成功', serviceType: '長照', waitingMinutes: 0, driverName: '何俊傑' },
-        { id: 'RES-006', passengerName: '林八', passengerPhone: '0967-666-666', pickupLocation: '東門站', dropoffLocation: '信義誠品', dateTime: '2025-12-26 09:00', status: '預約中', serviceType: '自費', waitingMinutes: 15, driverName: '-' },
+        { id: 'RES-001', passengerName: '張三', passengerPhone: '0912-111-111', pickupLocation: '台北車站東三門', dropoffLocation: '台北101', dateTime: '2025-12-25 14:30', status: 'scheduled', serviceType: '復康', waitingMinutes: 0, driverName: '王小明' },
+        { id: 'RES-002', passengerName: '李四', passengerPhone: '0923-222-222', pickupLocation: '內湖科技園區', dropoffLocation: '松山機場', dateTime: '2025-12-25 15:00', status: 'pending', serviceType: '長照', waitingMinutes: 245, driverName: '-' },
+        { id: 'RES-003', passengerName: '王五', passengerPhone: '0934-333-333', pickupLocation: '新光三越', dropoffLocation: '台大醫院', dateTime: '2025-12-25 16:30', status: 'scheduled', serviceType: '自費', waitingMinutes: 0, driverName: '陳建宏' },
+        { id: 'RES-004', passengerName: '陳六', passengerPhone: '0945-444-444', pickupLocation: '南京復興站', dropoffLocation: '忠孝敦化站', dateTime: '2025-12-25 17:00', status: 'pending', serviceType: '復康', waitingMinutes: 180, driverName: '-' },
+        { id: 'RES-005', passengerName: '黃七', passengerPhone: '0956-555-555', pickupLocation: '火車站前', dropoffLocation: '首都飯店', dateTime: '2025-12-25 18:00', status: 'scheduled', serviceType: '長照', waitingMinutes: 0, driverName: '何俊傑' },
+        { id: 'RES-006', passengerName: '林八', passengerPhone: '0967-666-666', pickupLocation: '東門站', dropoffLocation: '信義誠品', dateTime: '2025-12-26 09:00', status: 'pending', serviceType: '自費', waitingMinutes: 15, driverName: '-' },
     ];
 
     const regions = ['全部', '台北市', '新北市', '桃園市'];
@@ -76,15 +87,15 @@ export default function DispatchCenter() {
     }, []);
 
     // ==================== Helper Functions ====================
-    const isOrderOverdue = (order) => order.waitingMinutes >= 30 && order.status === '預約中';
+    const isOrderOverdue = (order) => order.waitingMinutes >= 30 && order.status === 'pending';
 
     const getStatusColor = (status) => {
         switch (status) {
             case '空閒中': return 'bg-emerald-100 text-emerald-700';
             case '載客中': return 'bg-blue-100 text-blue-700';
             case '離線': return 'bg-slate-100 text-slate-500';
-            case '預約成功': return 'bg-emerald-100 text-emerald-700';
-            case '預約中': return 'bg-amber-100 text-amber-700';
+            case 'scheduled': return 'bg-emerald-100 text-emerald-700';
+            case 'pending': return 'bg-amber-100 text-amber-700';
             default: return 'bg-slate-100 text-slate-700';
         }
     };
@@ -126,7 +137,7 @@ export default function DispatchCenter() {
         setTimeout(() => {
             setOrders(prev => prev.map(order =>
                 order.id === selectedOrder.id
-                    ? { ...order, status: '預約成功', driverName: selectedDriver.name, waitingMinutes: 0 }
+                    ? { ...order, status: 'scheduled', driverName: selectedDriver.name, waitingMinutes: 0 }
                     : order
             ));
             setTimeout(() => {
@@ -145,9 +156,9 @@ export default function DispatchCenter() {
         busyDrivers: drivers.filter(d => d.status === '載客中').length,
         offlineDrivers: drivers.filter(d => d.status === '離線').length,
         totalOrders: orders.length,
-        pendingOrders: orders.filter(o => o.status === '預約中').length,
+        pendingOrders: orders.filter(o => o.status === 'pending').length,
         overdueOrders: orders.filter(isOrderOverdue).length,
-        confirmedOrders: orders.filter(o => o.status === '預約成功').length,
+        confirmedOrders: orders.filter(o => o.status === 'scheduled').length,
     };
 
     // Region Stats
@@ -357,7 +368,7 @@ export default function DispatchCenter() {
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-3 mb-2">
                                                     <span className="font-mono font-bold text-slate-900">{order.id}</span>
-                                                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${getStatusColor(order.status)}`}>{order.status}</span>
+                                                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${getStatusColor(order.status)}`}>{STATUS_MAP[order.status] || order.status}</span>
                                                     <span className={`px-2 py-1 rounded text-xs font-semibold ${getServiceTypeColor(order.serviceType)}`}>{order.serviceType}</span>
                                                     {isOrderOverdue(order) && (
                                                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold animate-pulse">
@@ -382,7 +393,7 @@ export default function DispatchCenter() {
                                                 </div>
                                                 <p className="mt-2 text-sm text-slate-500">{order.pickupLocation} → {order.dropoffLocation}</p>
                                             </div>
-                                            {order.status === '預約中' && (
+                                            {order.status === 'pending' && (
                                                 <button
                                                     onClick={() => { setActiveTab('assignment'); setTimeout(() => handleOpenAssignModal(order), 100); }}
                                                     className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 transition-colors"
@@ -444,13 +455,13 @@ export default function DispatchCenter() {
                                 <h2 className="font-bold text-slate-900">待處理訂單</h2>
                             </div>
                             <div className="divide-y divide-slate-100">
-                                {orders.filter(o => o.status === '預約中').length === 0 ? (
+                                {orders.filter(o => o.status === 'pending').length === 0 ? (
                                     <div className="p-12 text-center">
                                         <CheckCircle size={48} className="mx-auto text-emerald-400 mb-4" />
                                         <p className="text-slate-600 font-medium">目前沒有待處理的訂單</p>
                                     </div>
                                 ) : (
-                                    orders.filter(o => o.status === '預約中').map(order => (
+                                    orders.filter(o => o.status === 'pending').map(order => (
                                         <div key={order.id} className={`p-6 hover:bg-slate-50 transition-colors ${isOrderOverdue(order) ? 'bg-red-50/50' : ''}`}>
                                             <div className="flex flex-col lg:flex-row lg:items-center gap-4">
                                                 <div className="flex-1">
@@ -497,7 +508,7 @@ export default function DispatchCenter() {
                             <div className="absolute inset-0 bg-emerald-500 z-20 flex flex-col items-center justify-center text-white animate-in fade-in duration-300">
                                 <CheckCircle size={64} className="mb-4 animate-bounce" />
                                 <p className="text-2xl font-bold">指派成功！</p>
-                                <p className="text-emerald-100 mt-2">訂單狀態已更新為「預約成功」</p>
+                                <p className="text-emerald-100 mt-2">訂單狀態已更新為「{STATUS_MAP.scheduled}」</p>
                             </div>
                         )}
 

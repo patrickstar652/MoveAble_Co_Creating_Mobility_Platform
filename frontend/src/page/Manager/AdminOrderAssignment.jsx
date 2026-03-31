@@ -17,6 +17,17 @@ import {
     Users
 } from 'lucide-react';
 
+const STATUS_MAP = {
+    pending: "尋找司機中",
+    scheduled: "預約成功",
+    en_route: "司機前往中",
+    arrived: "抵達上車地點",
+    in_progress: "行程進行中",
+    completed: "已完成",
+    cancelled: "已取消",
+    abandoned: "無車可派",
+};
+
 export default function AdminOrderAssignment() {
     const [orders, setOrders] = useState([]);
     const [drivers, setDrivers] = useState([]);
@@ -37,7 +48,7 @@ export default function AdminOrderAssignment() {
             pickup: '台北車站東三門',
             dropoff: '台北101',
             dateTime: '2024-12-25 14:30',
-            status: '預約中',
+            status: 'pending',
             serviceType: '復康',
             createdAt: '2024-12-25 10:15',
             waitingMinutes: 245, // 超過4小時
@@ -50,7 +61,7 @@ export default function AdminOrderAssignment() {
             pickup: '內湖科技園區',
             dropoff: '松山機場',
             dateTime: '2024-12-25 15:00',
-            status: '預約中',
+            status: 'pending',
             serviceType: '長照',
             createdAt: '2024-12-25 14:45',
             waitingMinutes: 15,
@@ -63,7 +74,7 @@ export default function AdminOrderAssignment() {
             pickup: '新光三越信義店',
             dropoff: '台大醫院',
             dateTime: '2024-12-25 16:30',
-            status: '預約中',
+            status: 'pending',
             serviceType: '自費',
             createdAt: '2024-12-25 11:30',
             waitingMinutes: 180, // 超過3小時
@@ -76,7 +87,7 @@ export default function AdminOrderAssignment() {
             pickup: '南京復興站',
             dropoff: '忠孝敦化站',
             dateTime: '2024-12-25 17:00',
-            status: '預約成功',
+            status: 'scheduled',
             serviceType: '復康',
             createdAt: '2024-12-25 15:20',
             waitingMinutes: 0,
@@ -103,7 +114,7 @@ export default function AdminOrderAssignment() {
     }, []);
 
     // 判斷訂單是否等待過久 (超過30分鐘)
-    const isOrderOverdue = (order) => order.waitingMinutes >= 30 && order.status === '預約中';
+    const isOrderOverdue = (order) => order.waitingMinutes >= 30 && order.status === 'pending';
 
     // 開啟協調指派 Modal
     const handleOpenAssignModal = (order) => {
@@ -124,7 +135,7 @@ export default function AdminOrderAssignment() {
         setTimeout(() => {
             setOrders(prev => prev.map(order =>
                 order.id === selectedOrder.id
-                    ? { ...order, status: '預約成功', currentDriver: selectedDriver, waitingMinutes: 0 }
+                    ? { ...order, status: 'scheduled', currentDriver: selectedDriver, waitingMinutes: 0 }
                     : order
             ));
             setTimeout(() => {
@@ -148,7 +159,7 @@ export default function AdminOrderAssignment() {
 
     // 統計
     const overdueCount = orders.filter(isOrderOverdue).length;
-    const pendingCount = orders.filter(o => o.status === '預約中').length;
+    const pendingCount = orders.filter(o => o.status === 'pending').length;
 
     if (loading) {
         return (
@@ -229,13 +240,13 @@ export default function AdminOrderAssignment() {
                     </div>
 
                     <div className="divide-y divide-slate-100">
-                        {orders.filter(o => o.status === '預約中').length === 0 ? (
+                        {orders.filter(o => o.status === 'pending').length === 0 ? (
                             <div className="p-12 text-center">
                                 <CheckCircle size={48} className="mx-auto text-emerald-400 mb-4" />
                                 <p className="text-slate-600 font-medium">目前沒有待處理的訂單</p>
                             </div>
                         ) : (
-                            orders.filter(o => o.status === '預約中').map(order => (
+                            orders.filter(o => o.status === 'pending').map(order => (
                                 <div
                                     key={order.id}
                                     className={`p-6 hover:bg-slate-50 transition-colors ${isOrderOverdue(order) ? 'bg-red-50/50' : ''}`}
@@ -328,7 +339,7 @@ export default function AdminOrderAssignment() {
                         </h2>
                     </div>
                     <div className="divide-y divide-slate-100">
-                        {orders.filter(o => o.status === '預約成功').map(order => (
+                        {orders.filter(o => o.status === 'scheduled').map(order => (
                             <div key={order.id} className="p-6 opacity-60 hover:opacity-100 transition-opacity">
                                 <div className="flex items-center gap-4">
                                     <div className="flex-1">
@@ -370,7 +381,7 @@ export default function AdminOrderAssignment() {
                             <div className="absolute inset-0 bg-emerald-500 z-20 flex flex-col items-center justify-center text-white animate-in fade-in duration-300">
                                 <CheckCircle size={64} className="mb-4 animate-bounce" />
                                 <p className="text-2xl font-bold">指派成功！</p>
-                                <p className="text-emerald-100 mt-2">訂單狀態已更新為「預約成功」</p>
+                                <p className="text-emerald-100 mt-2">訂單狀態已更新為「{STATUS_MAP.scheduled}」</p>
                             </div>
                         )}
 

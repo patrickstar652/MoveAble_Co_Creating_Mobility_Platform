@@ -20,7 +20,7 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    
+
     // 驗證：只檢查剩下的必填欄位
     if (!formData.date || !formData.time || !formData.pickup || !formData.dropoff) {
       setError('請填寫紅色必填欄位')
@@ -36,16 +36,16 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
       const payload = {
         driver_profile: 1, // 司機 ID
         user: null,        // 預設為 null (讓後端肉搜)
-        
+
         // 只傳電話，後端肉搜不到 user 就只存電話，名字留空
-        passenger_phone: formData.phone, 
-        guest_phone: formData.phone,     
+        passenger_phone: formData.phone,
+        guest_phone: formData.phone,
         guest_name: null, // 既然沒填，就送 null
-        
+
         pickup_location: formData.pickup,
         dropoff_location: formData.dropoff,
         datetime: isoDateTime,
-        status: 'confirmed',
+        status: '',
         reserve_type: 'selfpay',
         notes: formData.notes,
       }
@@ -61,7 +61,7 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
     } catch (err) {
       console.error('Error adding schedule:', err)
       if (err.response?.data) {
-        const errorMsg = typeof err.response.data === 'object' 
+        const errorMsg = typeof err.response.data === 'object'
           ? Object.values(err.response.data).join(', ')
           : JSON.stringify(err.response.data)
         setError(`新增失敗：${errorMsg}`)
@@ -76,7 +76,7 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div className="w-full max-w-xl rounded-xl border border-slate-100 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        
+
         {/* 標題區塊 */}
         <div className="border-b border-slate-100 bg-slate-50/50 px-6 py-4 flex justify-between items-center">
           <div>
@@ -90,10 +90,10 @@ export default function AddSchedule({ selectedDate, currentDate, onClose, onSucc
 
         <div className="overflow-y-auto p-6">
           <form id="add-schedule-form" onSubmit={handleSubmit} className="space-y-6">
-            
+
             {error && (
               <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600 flex items-center gap-2 border border-red-100">
-                <svg className="size-4 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd"/></svg>
+                <svg className="size-4 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
                 {error}
               </div>
             )}
