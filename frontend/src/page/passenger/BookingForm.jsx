@@ -142,6 +142,8 @@ export default function BookingForm() {
 
     const [savePickupAsFrequent, setSavePickupAsFrequent] = useState(false);
     const [saveDropoffAsFrequent, setSaveDropoffAsFrequent] = useState(false);
+    const [selectedPickupLoc, setSelectedPickupLoc] = useState(null); // 紀錄選取的常用地點物件
+    const [selectedDropoffLoc, setSelectedDropoffLoc] = useState(null);
 
     // ===== 歷史行程與常用地點獲取 =====
     const [pastTrips, setPastTrips] = useState([]);
@@ -217,8 +219,12 @@ export default function BookingForm() {
                         purpose: r.ride_purpose === 'medical' ? 'medical' : 'non_medical',
                         pickup_location: r.pickup_address || '',
                         pickup_description: r.pickup_description || '',
+                        pickup_lat: r.pickup_lat,
+                        pickup_lng: r.pickup_lng,
                         dropoff_location: r.dropoff_address || '',
                         dropoff_description: r.dropoff_description || '',
+                        dropoff_lat: r.dropoff_lat,
+                        dropoff_lng: r.dropoff_lng,
                         special_needs: r.need_stair ? ["需要爬梯機"] : [],
                         note: r.note || '',
                         companions: [],
@@ -235,6 +241,8 @@ export default function BookingForm() {
                         id: loc.location_id,
                         label: loc.name,
                         address: loc.address,
+                        lat: loc.lat,
+                        lng: loc.lng,
                         description: loc.detail || '', // Detail maps to the UI "地點描述"
                         type: (loc.name.includes('醫院') || loc.name.includes('診所') || loc.name.includes('中心')) ? '醫院診所' : (loc.name.includes('其他') ? '其他' : '住家'),
                     }));
@@ -289,6 +297,7 @@ export default function BookingForm() {
         updateField('pickup_location', loc.address);
         updateField('pickup_lat', loc.lat);
         updateField('pickup_lng', loc.lng);
+        setSelectedPickupLoc(null); // 從地圖選取，清空常用地點關聯
         setShowMapPickup(false);
     };
 
@@ -296,6 +305,7 @@ export default function BookingForm() {
         updateField('dropoff_location', loc.address);
         updateField('dropoff_lat', loc.lat);
         updateField('dropoff_lng', loc.lng);
+        setSelectedDropoffLoc(null); // 從地圖選取，清空常用地點關聯
         setShowMapDropoff(false);
     };
 
@@ -306,9 +316,13 @@ export default function BookingForm() {
             purpose: canUseMedical ? trip.purpose : "non_medical",
             is_subsidized: false, // 安全起見，重新套用紀錄時由使用者自行決定是否補助
             pickup_location: trip.pickup_location,
+            pickup_lat: trip.pickup_lat,
+            pickup_lng: trip.pickup_lng,
             pickup_category: trip.pickup_category || (trip.pickup_location.includes('醫院') ? '醫院診所' : '住家'),
             pickup_description: trip.pickup_description,
             dropoff_location: trip.dropoff_location,
+            dropoff_lat: trip.dropoff_lat,
+            dropoff_lng: trip.dropoff_lng,
             dropoff_category: trip.dropoff_category || (trip.dropoff_location.includes('醫院') ? '醫院診所' : '住家'),
             dropoff_description: trip.dropoff_description,
             special_needs: [...trip.special_needs],
@@ -414,7 +428,11 @@ export default function BookingForm() {
         setForm(prev => ({
             ...prev,
             pickup_location: prev.dropoff_location,
+            pickup_lat: prev.dropoff_lat,
+            pickup_lng: prev.dropoff_lng,
             dropoff_location: prev.pickup_location,
+            dropoff_lat: prev.pickup_lat,
+            dropoff_lng: prev.pickup_lng,
             pickup_category: prev.dropoff_category,
             dropoff_category: prev.pickup_category,
             pickup_description: prev.dropoff_description,
@@ -620,19 +638,43 @@ export default function BookingForm() {
 
     const selectCommonLocation = (loc) => {
         if (locationTarget === 'pickup') {
-            updateField('pickup_location', loc.address);
-            updateField('pickup_lat', loc.lat);
-            updateField('pickup_lng', loc.lng);
-            updateField('pickup_category', loc.type === '住家' ? '住家' : '醫院診所');
-            updateField('pickup_description', loc.description);
+            setForm(prev => ({
+                ...prev,
+                pickup_location: loc.address,
+                pickup_lat: loc.lat,
+                pickup_lng: loc.lng,
+                pickup_category: loc.type,
+                pickup_description: loc.description
+            }));
+            setSelectedPickupLoc(loc);
         } else {
-            updateField('dropoff_location', loc.address);
-            updateField('dropoff_lat', loc.lat);
-            updateField('dropoff_lng', loc.lng);
-            updateField('dropoff_category', loc.type === '住家' ? '住家' : '醫院診所');
-            updateField('dropoff_description', loc.description);
+            setForm(prev => ({
+                ...prev,
+                dropoff_location: loc.address,
+                dropoff_lat: loc.lat,
+                dropoff_lng: loc.lng,
+                dropoff_category: loc.type,
+                dropoff_description: loc.description
+            }));
+            setSelectedDropoffLoc(loc);
         }
         setShowLocationModal(false);
+    };
+
+    // 檢查上車點是否有修改 (相對於選取的常用地點)
+    const hasPickupLocationChanged = () => {
+        if (!selectedPickupLoc) return false;
+        const currentCategory = form.pickup_category;
+        const currentDescription = form.pickup_description || "";
+        return currentCategory !== selectedPickupLoc.type || currentDescription !== selectedPickupLoc.description;
+    };
+
+    // 檢查下車點是否有修改 (相對於選取的常用地點)
+    const hasDropoffLocationChanged = () => {
+        if (!selectedDropoffLoc) return false;
+        const currentCategory = form.dropoff_category;
+        const currentDescription = form.dropoff_description || "";
+        return currentCategory !== selectedDropoffLoc.type || currentDescription !== selectedDropoffLoc.description;
     };
 
     // 檢查是否有修改過特需資訊
@@ -661,6 +703,11 @@ export default function BookingForm() {
             const dateStr = dayjs(form.pickup_date).format('YYYY-MM-DD');
             const timeStr = dayjs(form.pickup_time).format('HH:mm');
             const companionIds = form.companions.map(c => c.id).filter(Boolean);
+
+            // 座標校驗 (安全起見)
+            if (!form.pickup_lat || !form.pickup_lng || !form.dropoff_lat || !form.dropoff_lng) {
+                console.warn("座標缺失，嘗試使用地點名稱:", { pickup: form.pickup_lat, dropoff: form.dropoff_lat });
+            }
 
             // 終極防呆：若乘客無長照認證，強制為非醫療用途且無補助
             const isLtcEligible = !!initialPassengerData?.is_ltc_eligible;
@@ -744,28 +791,37 @@ export default function BookingForm() {
         if (passengerId) {
             try {
                 if (savePickupAsFrequent && form.pickup_location) {
-                    await axios.post(`/frequent-locations/`, {
-                        name: form.pickup_category, // 以前端選擇的類別作為名稱一部份或直接傳類別名稱
+                    const pickupData = {
+                        name: form.pickup_category,
                         address: form.pickup_location,
                         lat: form.pickup_lat,
                         lng: form.pickup_lng,
                         detail: form.pickup_description,
                         passenger: passengerId
-                    });
+                    };
+                    if (selectedPickupLoc) {
+                        await axios.patch(`/frequent-locations/${selectedPickupLoc.id}/`, pickupData);
+                    } else {
+                        await axios.post(`/frequent-locations/`, pickupData);
+                    }
                 }
                 if (saveDropoffAsFrequent && form.dropoff_location) {
-                    await axios.post(`/frequent-locations/`, {
+                    const dropoffData = {
                         name: form.dropoff_category,
                         address: form.dropoff_location,
                         lat: form.dropoff_lat,
                         lng: form.dropoff_lng,
                         detail: form.dropoff_description,
                         passenger: passengerId
-                    });
+                    };
+                    if (selectedDropoffLoc) {
+                        await axios.patch(`/frequent-locations/${selectedDropoffLoc.id}/`, dropoffData);
+                    } else {
+                        await axios.post(`/frequent-locations/`, dropoffData);
+                    }
                 }
             } catch (err) {
                 console.error("儲存常用地點失敗:", err);
-                // 不阻擋預約流程，只在 console 報錯
             }
         }
 
@@ -1176,6 +1232,21 @@ export default function BookingForm() {
                                 placeholder="補充說明 (如：A棟大門入口)"
                                 className="w-full bg-slate-50/50 border border-slate-100 rounded-lg py-2 px-3 text-[11px] font-bold text-slate-500 outline-none focus:border-blue-200"
                             />
+
+                            {/* Sync to Frequent Locations Checkbox (Pickup) */}
+                            {((!selectedPickupLoc && form.pickup_location) || hasPickupLocationChanged()) && (
+                                <label className="flex items-center gap-2 px-1 cursor-pointer group animate-in slide-in-from-top-1">
+                                    <input
+                                        type="checkbox"
+                                        checked={savePickupAsFrequent}
+                                        onChange={(e) => setSavePickupAsFrequent(e.target.checked)}
+                                        className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                    />
+                                    <span className="text-[10px] font-black text-blue-600 uppercase tracking-wider">
+                                        {selectedPickupLoc ? "更新至常用地址" : "加入常用地點"}
+                                    </span>
+                                </label>
+                            )}
                         </div>
 
                         {/* Swap Button (Absolute between Pickup and Dropoff) */}
@@ -1234,6 +1305,21 @@ export default function BookingForm() {
                                 placeholder="補充說明 (如：診間、診所二樓)"
                                 className="w-full bg-slate-50/50 border border-slate-100 rounded-lg py-2 px-3 text-[11px] font-bold text-slate-500 outline-none focus:border-blue-200"
                             />
+
+                            {/* Sync to Frequent Locations Checkbox (Dropoff) */}
+                            {((!selectedDropoffLoc && form.dropoff_location) || hasDropoffLocationChanged()) && (
+                                <label className="flex items-center gap-2 px-1 cursor-pointer group animate-in slide-in-from-top-1">
+                                    <input
+                                        type="checkbox"
+                                        checked={saveDropoffAsFrequent}
+                                        onChange={(e) => setSaveDropoffAsFrequent(e.target.checked)}
+                                        className="w-3.5 h-3.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                                    />
+                                    <span className="text-[10px] font-black text-rose-600 uppercase tracking-wider">
+                                        {selectedDropoffLoc ? "更新至常用地址" : "加入常用地點"}
+                                    </span>
+                                </label>
+                            )}
                         </div>
                     </div>
                 </div>

@@ -6,7 +6,10 @@ from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 from django.utils import timezone
 
-from ..models import Rides, Passengers, Drivers, Notifications, FrequentLocations, Products, Companions, BuyRecord, WishItems
+from ..models import (
+    Rides, Passengers, Drivers, Notifications, FrequentLocations, 
+    Products, Companions, BuyRecord, WishItems, RideStatusEnum
+)
 from ..serializers import (
     RideSerializer, FrequentLocationSerializer, PassengerSerializer,
     ProductSerializer, CompanionSerializer, BuyRecordSerializer, WishItemSerializer
@@ -45,11 +48,28 @@ class RideListCreateView(generics.ListCreateAPIView):
             f.write(f"Headers: {request.headers}\n")
             f.write(f"Data: {request.data}\n")
 
+        # [NEW] 限制在如果上一筆訂單還在 pending 的話則不能預約第二單
+        passenger_id = request.data.get('passenger')
+        if passenger_id:
+            pending_exists = Rides.objects.filter(
+                passenger_id=passenger_id, 
+                status=RideStatusEnum.PENDING
+            ).exists()
+            if pending_exists:
+                return Response(
+                    {"error": "您已有一筆預約正在配對中，請稍後再試。"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
             with open('/tmp/backend_error.log', 'a') as f:
                 f.write(f"Validation error: {serializer.errors}\nData: {request.data}\n")
-        return super().create(request, *args, **kwargs)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def get_queryset(self):
         # 1. 優化查詢：一次抓取所有關聯資料 (含司機及司機的手機/使用者資料)

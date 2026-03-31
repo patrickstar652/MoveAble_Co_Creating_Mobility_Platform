@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { X, Mail, Lock, AlertCircle, Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const LoginModal = ({ isOpen, onClose }) => {
+    const navigate = useNavigate();
     const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -22,6 +24,7 @@ const LoginModal = ({ isOpen, onClose }) => {
             onClose();
             setEmail('');
             setPassword('');
+            navigate('/booking');
         } else {
             setError(result.message);
         }

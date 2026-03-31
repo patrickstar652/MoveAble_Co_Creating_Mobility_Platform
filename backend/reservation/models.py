@@ -23,6 +23,7 @@ class RideStatusEnum(models.TextChoices):
     ONGOING = 'ongoing', '進行中'
     COMPLETED = 'completed', '已完成'
     CANCELLED = 'cancelled', '已取消'
+    ABANDONED = 'abandoned', '媒合失敗'
 
 
 class OrderStatusEnum(models.TextChoices):
@@ -30,6 +31,7 @@ class OrderStatusEnum(models.TextChoices):
     SHIPPED = 'shipped', '已出貨'
     COMPLETED = 'completed', '已完成'
     FAILED = 'failed', '失敗'
+    CANCELLED = 'cancelled', '已取消'
 
 
 class AssignmentStatusEnum(models.TextChoices):

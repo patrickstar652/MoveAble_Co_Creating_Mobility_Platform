@@ -208,17 +208,6 @@ class RideSerializer(serializers.ModelSerializer):
         return point_to_coords(obj.dropoff_location)[1]
  
     def validate(self, data):
-        # 1. 座標轉換 (to_internal_value 已處理部分，這裡進行最後確認)
-        p_lat = data.get('pickup_lat')
-        p_lng = data.get('pickup_lng')
-        d_lat = data.get('dropoff_lat')
-        d_lng = data.get('dropoff_lng')
-
-        if p_lat is not None and p_lng is not None:
-            data['pickup_location'] = coords_to_point(p_lat, p_lng)
-        if d_lat is not None and d_lng is not None:
-            data['dropoff_location'] = coords_to_point(d_lat, d_lng)
-
         # 2. 長照認證邏輯校驗
         passenger = data.get('passenger')
         is_subsidized = data.get('is_subsidized', False)
@@ -239,8 +228,21 @@ class RideSerializer(serializers.ModelSerializer):
         return data
 
     def to_internal_value(self, data):
-        # 保持原本的座標處理
+        # 1. 先從原始輸入資料中提取經緯度 (因為 SerializerMethodField 是唯讀的，super().to_internal_value 會過濾掉它)
+        p_lat = data.get('pickup_lat')
+        p_lng = data.get('pickup_lng')
+        d_lat = data.get('dropoff_lat')
+        d_lng = data.get('dropoff_lng')
+
+        # 2. 呼叫 super() 取得標準欄位資料
         ret = super().to_internal_value(data)
+
+        # 3. 轉換為 GIS Point 並放入 ret (對應 model 欄位)
+        if p_lat is not None and p_lng is not None:
+            ret['pickup_location'] = coords_to_point(p_lat, p_lng)
+        if d_lat is not None and d_lng is not None:
+            ret['dropoff_location'] = coords_to_point(d_lat, d_lng)
+
         return ret
  
     passenger_is_ltc_eligible = serializers.ReadOnlyField(source='passenger.is_ltc_eligible')

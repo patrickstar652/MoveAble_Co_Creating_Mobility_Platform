@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
-import { Map, User, Users, MapPin, Plus, Lock, Phone, X, CheckCircle2, Pencil, Edit2, History, Package, Clock, ShoppingCart, MessageSquare, Edit3 } from 'lucide-react';
+import { Map, User, Users, MapPin, Plus, Lock, Phone, X, CheckCircle2, Pencil, Trash2, Edit2, History, Package, Clock, ShoppingCart, MessageSquare, Edit3 } from 'lucide-react';
 import PassengerModal from './PassengerModal';
 import LocationPicker from './LocationPicker';
 import Navbar from './Navbar';
@@ -45,7 +45,7 @@ const Member = () => {
             if (!isLoggedIn) navigate('/login');
             else setCurrentPage('memberCenter');
         } else if (location.pathname === '/login') {
-            if (isLoggedIn) navigate('/member');
+            if (isLoggedIn) navigate('/booking');
             else setCurrentPage('login');
         }
     }, [location.pathname, isLoggedIn, navigate]);
@@ -56,6 +56,7 @@ const Member = () => {
     const [showAddPassenger, setShowAddPassenger] = useState(false);
     const [editingPassenger, setEditingPassenger] = useState(null);
     const [allCompanions, setAllCompanions] = useState([]);
+    const [editingCompanion, setEditingCompanion] = useState(null);
     const [showAddCompanion, setShowAddCompanion] = useState(null);
     const [newCompanion, setNewCompanion] = useState({ name: '', relationship: '', companion_phone_number: '' });
 
@@ -76,7 +77,10 @@ const Member = () => {
     const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
     const [editingOrder, setEditingOrder] = useState(null);
     const [orderModalType, setOrderModalType] = useState('edit');
-    const [newLocation, setNewLocation] = useState({ name: '', address: '', lat: null, lng: null });
+    const [newLocation, setNewLocation] = useState({ name: '', address: '', detail: '', lat: null, lng: null });
+    const [editingLocation, setEditingLocation] = useState(null);
+    const [showLocationForm, setShowLocationForm] = useState(false);
+    const [showOrderAddressMenu, setShowOrderAddressMenu] = useState(false);
     const [showMapPicker, setShowMapPicker] = useState(false);
 
     const managedPassengers = allPassengers;
@@ -118,10 +122,10 @@ const Member = () => {
                 setFrequentLocations(locRes.data);
                 setAllPassengers(pRes.data || []);
                 setAllCompanions(cRes.data || []);
-                
+
                 const products = prodRes.data || [];
                 setOngoingProducts(products);
-                
+
                 const ordersWithUnit = (buyRes.data || []).map(order => {
                     const matched = products.find(p => (p.product_id || p.id) === order.product);
                     return {
@@ -129,8 +133,8 @@ const Member = () => {
                         displayUnit: matched?.unit || '份'
                     };
                 });
-                setHistoryOrders(ordersWithUnit.sort((a,b) => (b.buy_record_id || b.id) - (a.buy_record_id || a.id)));
-                
+                setHistoryOrders(ordersWithUnit.sort((a, b) => (b.buy_record_id || b.id) - (a.buy_record_id || a.id)));
+
                 setIsLoading(false);
             } catch (error) {
                 console.error('獲取資料失敗:', error);
@@ -201,38 +205,100 @@ const Member = () => {
         } catch (err) { alert('儲存失敗：' + (JSON.stringify(err.response?.data) || '未知錯誤')); }
     };
 
-    const handleAddCompanion = async () => {
+    const handleSaveCompanion = async () => {
         if (!newCompanion.name) return alert('請填寫稱呼');
         if (!newCompanion.relationship) return alert('請選擇關係');
         try {
-            const res = await axios.post(`${API_BASE_URL}/companions/`, {
-                passenger_id: showAddCompanion,
-                companion_name: newCompanion.name,
-                companion_phone_number: newCompanion.companion_phone_number,
-                relationship: newCompanion.relationship,
-            });
-            setAllCompanions(prev => [...prev, res.data]);
+            if (editingCompanion) {
+                // 修改
+                const res = await axios.patch(`${API_BASE_URL}/companions/${editingCompanion.companion_id}/`, {
+                    name: newCompanion.name,
+                    companion_phone_number: newCompanion.companion_phone_number,
+                    relationship: newCompanion.relationship,
+                });
+                setAllCompanions(prev => prev.map(c => c.companion_id === editingCompanion.companion_id ? res.data : c));
+                alert('修改陪同者成功！');
+            } else {
+                // 新增
+                const res = await axios.post(`${API_BASE_URL}/companions/`, {
+                    passenger_id: showAddCompanion,
+                    companion_name: newCompanion.name,
+                    companion_phone_number: newCompanion.companion_phone_number,
+                    relationship: newCompanion.relationship,
+                });
+                setAllCompanions(prev => [...prev, res.data]);
+                alert('新增陪同者成功！');
+            }
             setShowAddCompanion(null);
+            setEditingCompanion(null);
             setNewCompanion({ name: '', relationship: '', companion_phone_number: '' });
-            alert('新增陪同者成功！');
-        } catch (err) { alert('新增失敗'); }
+        } catch (err) { alert(editingCompanion ? '修改失敗' : '新增失敗'); }
     };
 
-    const handleAddLocation = async () => {
+    const handleEditCompanion = (companion) => {
+        setEditingCompanion(companion);
+        setNewCompanion({
+            name: companion.name || companion.companion_name,
+            relationship: companion.relationship,
+            companion_phone_number: companion.companion_phone_number
+        });
+        setShowAddCompanion(true); // 隨便給個值開啟 Modal
+    };
+
+    const handleDeleteCompanion = async (id) => {
+        if (!window.confirm("確定要刪除這位陪同者嗎？")) return;
+        try {
+            await axios.delete(`${API_BASE_URL}/companions/${id}/`);
+            setAllCompanions(prev => prev.filter(c => c.companion_id !== id));
+            alert('刪除成功');
+        } catch (err) { alert('刪除失敗'); }
+    };
+
+    const handleSaveLocation = async () => {
         if (!newLocation.name || !newLocation.address) return alert('請填寫地點資訊');
         if (managedPassengers.length === 0) return alert('請先新增乘客');
         try {
-            const res = await axios.post(`${API_BASE_URL}/frequent-locations/`, {
-                passenger: managedPassengers[0].passenger_id,
-                name: newLocation.name,
-                address: newLocation.address,
-                lat: newLocation.lat,
-                lng: newLocation.lng
-            });
-            setFrequentLocations(prev => [...prev, res.data]);
-            setNewLocation({ name: '', address: '', lat: null, lng: null });
-            alert('新增地點成功！');
-        } catch (error) { alert('新增失敗'); }
+            if (editingLocation) {
+                // 修改
+                const res = await axios.patch(`${API_BASE_URL}/frequent-locations/${editingLocation.location_id}/`, {
+                    passenger: editingLocation.passenger,
+                    name: newLocation.name,
+                    address: newLocation.address,
+                    detail: newLocation.detail,
+                    lat: newLocation.lat,
+                    lng: newLocation.lng
+                });
+                setFrequentLocations(prev => prev.map(loc => loc.location_id === editingLocation.location_id ? res.data : loc));
+                alert('修改地點成功！');
+            } else {
+                // 新增
+                const res = await axios.post(`${API_BASE_URL}/frequent-locations/`, {
+                    passenger: managedPassengers[0].passenger_id,
+                    name: newLocation.name,
+                    address: newLocation.address,
+                    detail: newLocation.detail,
+                    lat: newLocation.lat,
+                    lng: newLocation.lng
+                });
+                setFrequentLocations(prev => [...prev, res.data]);
+                alert('新增地點成功！');
+            }
+            setNewLocation({ name: '', address: '', detail: '', lat: null, lng: null });
+            setEditingLocation(null);
+            setShowLocationForm(false);
+        } catch (error) { alert(editingLocation ? '修改失敗' : '新增失敗'); }
+    };
+
+    const handleEditLocation = (location) => {
+        setEditingLocation(location);
+        setNewLocation({
+            name: location.name,
+            address: location.address,
+            detail: location.detail || '',
+            lat: location.lat,
+            lng: location.lng
+        });
+        setShowLocationForm(true);
     };
 
     const handleDeleteLocation = async (id) => {
@@ -311,7 +377,7 @@ const Member = () => {
                 )}
             </div>
 
-            <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest pt-6 border-t border-slate-100">🛡️ 安全密碼</h3>
+            <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest pt-6 border-t border-slate-100">登入密碼</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="md:col-span-2">
                     <label className={labelStyle}>舊密碼</label>
@@ -391,18 +457,34 @@ const Member = () => {
                         const displayName = c.name || c.companion_name || '';
                         const displayRel = c.relationship || '';
                         const initial = displayName?.[0] || displayRel?.[0] || 'C';
-                        
+
                         return (
-                            <div key={c.companion_id} className="flex items-center gap-4 px-6 py-4">
+                            <div key={c.companion_id} className="flex items-center gap-4 px-6 py-4 group/item hover:bg-slate-50/50 transition-colors">
                                 <div className="w-11 h-11 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-black">
                                     {initial}
                                 </div>
                                 <div className="flex-1">
                                     <p className="font-black text-slate-800">
-                                        {displayName || '未具名'} 
+                                        {displayName || '未具名'}
                                         <span className="text-xs text-slate-400 font-bold ml-1">{displayRel}</span>
                                     </p>
                                     <p className="text-xs text-slate-400 font-bold">{c.companion_phone_number}</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => handleEditCompanion(c)}
+                                        className="flex items-center gap-1 text-blue-600 text-xs font-bold border border-blue-100 px-3 py-1.5 rounded-xl hover:bg-blue-50 transition shadow-sm"
+                                        title="修改"
+                                    >
+                                        <Edit3 size={14} /> 修改
+                                    </button>
+                                    <button
+                                        onClick={() => handleDeleteCompanion(c.companion_id)}
+                                        className="flex items-center gap-1 text-red-400 text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-red-50 transition"
+                                        title="刪除"
+                                    >
+                                        刪除
+                                    </button>
                                 </div>
                             </div>
                         );
@@ -415,7 +497,25 @@ const Member = () => {
     const renderLocationsTab = () => (
         <div className="space-y-6 animate-in fade-in duration-500">
             <div className={cardStyle}>
-                <h2 className="text-2xl font-black text-slate-800 flex items-center gap-3 mb-8"><MapPin className="text-blue-600" size={28} /> 常用地點</h2>
+                <div className="flex items-center justify-between mb-8">
+                    <div>
+                        <h2 className="text-2xl font-black text-slate-800 flex items-center gap-3"><MapPin className="text-blue-600" size={28} /> 常用地點</h2>
+                        <p className="text-xs font-bold text-slate-400 mt-1 ml-10">管理您的常用接送地址</p>
+                    </div>
+                    {!showLocationForm && (
+                        <button
+                            onClick={() => {
+                                setEditingLocation(null);
+                                setNewLocation({ name: '', address: '', detail: '', lat: null, lng: null });
+                                setShowLocationForm(true);
+                            }}
+                            className={btnSecondary}
+                        >
+                            <Plus size={16} /> 新增常用地點
+                        </button>
+                    )}
+                </div>
+
                 <div className="grid grid-cols-1 gap-4 mb-10">
                     {frequentLocations.map(loc => (
                         <div key={loc.location_id} className={innerCardStyle + " flex items-center justify-between"}>
@@ -424,34 +524,73 @@ const Member = () => {
                                 <div>
                                     <div className="font-black text-slate-800">{loc.name}</div>
                                     <div className="text-sm font-bold text-slate-400 truncate max-w-xs">{loc.address}</div>
+                                    {loc.detail && <div className="text-[10px] font-bold text-blue-500 mt-0.5">備註：{loc.detail}</div>}
                                 </div>
                             </div>
-                            <button onClick={() => handleDeleteLocation(loc.location_id)} className="text-xs font-bold text-red-500 hover:text-white border-2 border-red-50 hover:bg-red-500 px-4 py-2 rounded-xl transition-all">移除</button>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => handleEditLocation(loc)}
+                                    className="flex items-center gap-1 text-blue-600 text-xs font-bold border border-blue-100 px-3 py-1.5 rounded-xl hover:bg-blue-50 transition shadow-sm"
+                                >
+                                    <Edit3 size={14} /> 修改
+                                </button>
+                                <button
+                                    onClick={() => handleDeleteLocation(loc.location_id)}
+                                    className="flex items-center gap-1 text-red-400 text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-red-50 transition"
+                                >
+                                    移除
+                                </button>
+                            </div>
                         </div>
                     ))}
                 </div>
 
-                <div className="bg-slate-50 p-8 rounded-[2rem] border border-slate-200">
-                    <h3 className="text-sm font-black text-blue-600 uppercase tracking-widest mb-6">新增地點</h3>
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                        <select
-                            value={newLocation.name}
-                            onChange={e => setNewLocation({ ...newLocation, name: e.target.value })}
-                            className={inputStyle}
-                        >
-                            <option value="">選擇地點名稱</option>
-                            <option value="家">家</option>
-                            <option value="醫院診所">醫院診所</option>
-                            <option value="公司">公司</option>
-                            <option value="其他">其他</option>
-                        </select>
-                        <div className="lg:col-span-2 relative">
-                            <input type="text" readOnly placeholder="地址" value={newLocation.address} onClick={() => setShowMapPicker(true)} className={inputStyle + " cursor-pointer"} />
-                            <Map size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500" />
+                {showLocationForm && (
+                    <div className="bg-slate-50 p-8 rounded-[2rem] border-2 border-blue-100 shadow-xl shadow-blue-50/50 animate-in slide-in-from-top-4 duration-300">
+                        <h3 className="text-sm font-black text-blue-600 uppercase tracking-widest mb-6">{editingLocation ? '修改常用地點' : '新增常用地點'}</h3>
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
+                            <select
+                                value={newLocation.name}
+                                onChange={e => setNewLocation({ ...newLocation, name: e.target.value })}
+                                className={inputStyle}
+                            >
+                                <option value="">選擇地點名稱</option>
+                                <option value="住家">住家</option>
+                                <option value="醫院診所">醫院診所</option>
+                                <option value="公司">公司</option>
+                                <option value="其他">其他</option>
+                            </select>
+                            <div className="lg:col-span-2 relative">
+                                <input type="text" readOnly placeholder="地址" value={newLocation.address} onClick={() => setShowMapPicker(true)} className={inputStyle + " cursor-pointer"} />
+                                <Map size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500" />
+                            </div>
+                        </div>
+                        <div className="mb-6">
+                            <label className={labelStyle}>地點補充說明 (選填)</label>
+                            <input
+                                type="text"
+                                placeholder="例如：3樓、正門口、警衛室旁..."
+                                value={newLocation.detail}
+                                onChange={e => setNewLocation({ ...newLocation, detail: e.target.value })}
+                                className={inputStyle}
+                            />
+                            <p className="text-[10px] text-slate-400 font-bold mt-1.5 ml-1">※ 此補充說明將在預約行程時自動帶入</p>
+                        </div>
+                        <div className="flex gap-3">
+                            <button onClick={handleSaveLocation} className={btnPrimary + " w-full lg:w-auto"}>{editingLocation ? '確認修改' : '寫入常用地點'}</button>
+                            <button
+                                onClick={() => {
+                                    setEditingLocation(null);
+                                    setNewLocation({ name: '', address: '', detail: '', lat: null, lng: null });
+                                    setShowLocationForm(false);
+                                }}
+                                className="px-5 py-3 text-sm font-bold text-slate-500 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all font-sans"
+                            >
+                                取消
+                            </button>
                         </div>
                     </div>
-                    <button onClick={handleAddLocation} className={btnPrimary + " mt-6 w-full lg:w-auto"}>寫入常用地點</button>
-                </div>
+                )}
             </div>
         </div>
     );
@@ -485,6 +624,7 @@ const Member = () => {
                 newCycle: order.estimated_cycle_days || 30,
                 newAddress: order.delivery_address || ''
             });
+            setShowOrderAddressMenu(false);
             setIsOrderModalOpen(true);
         };
 
@@ -497,11 +637,10 @@ const Member = () => {
                             <div key={order.buy_record_id || order.id} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm relative">
                                 <div className="flex justify-between items-center mb-4">
                                     <span className="text-[10px] font-black bg-slate-50 text-slate-400 px-2 py-1 rounded-lg">訂單ID #{order.buy_record_id || order.id}</span>
-                                    <span className={`text-xs font-black px-3 py-1 rounded-full ${
-                                        order.order_status === 'completed' ? 'bg-green-100 text-green-600' : 
-                                        order.order_status === 'confirmed' ? 'bg-blue-100 text-blue-600' : 
-                                        'bg-slate-100 text-slate-400'
-                                    }`}>
+                                    <span className={`text-xs font-black px-3 py-1 rounded-full ${order.order_status === 'completed' ? 'bg-green-100 text-green-600' :
+                                        order.order_status === 'confirmed' ? 'bg-blue-100 text-blue-600' :
+                                            'bg-slate-100 text-slate-400'
+                                        }`}>
                                         {statusMap[order.order_status] || order.order_status}
                                     </span>
                                 </div>
@@ -511,18 +650,18 @@ const Member = () => {
                                         <div className="font-black text-slate-800 text-lg leading-tight mb-1">{order.product_name || "團購商品"}</div>
                                         <div className="flex flex-col gap-2 text-xs text-slate-500 font-bold mt-1">
                                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                                                <span className="flex items-center gap-1 text-slate-700 font-black"><Package size={12} className="text-slate-400"/> {order.amount} {order.displayUnit || '份'}</span>
-                                                <span className="flex items-center gap-1 text-slate-700 font-black"><Clock size={12} className="text-slate-400"/> 消耗週期：{order.estimated_cycle_days || 0} 天</span>
+                                                <span className="flex items-center gap-1 text-slate-700 font-black"><Package size={12} className="text-slate-400" /> {order.amount} {order.displayUnit || '份'}</span>
+                                                <span className="flex items-center gap-1 text-slate-700 font-black"><Clock size={12} className="text-slate-400" /> 消耗週期：{order.estimated_cycle_days || 0} 天</span>
                                                 <span className="text-blue-700 font-black text-sm bg-blue-50 px-2 py-0.5 rounded-md">總計：${Math.round(order.total_price)}</span>
                                             </div>
                                             <div className="flex flex-col gap-1.5 border-t border-slate-50 pt-2">
                                                 <div className="flex items-start gap-1">
-                                                    <MapPin size={12} className="mt-0.5 shrink-0 text-slate-400"/> 
+                                                    <MapPin size={12} className="mt-0.5 shrink-0 text-slate-400" />
                                                     <span className="leading-relaxed text-left">配送地址：{order.delivery_address || '未填寫'}</span>
                                                 </div>
                                                 {order.notes && (
                                                     <div className="flex items-start gap-1 text-orange-500">
-                                                        <MessageSquare size={12} className="mt-0.5 shrink-0"/> 
+                                                        <MessageSquare size={12} className="mt-0.5 shrink-0" />
                                                         <span className="leading-relaxed text-left">備註：{order.notes}</span>
                                                     </div>
                                                 )}
@@ -531,7 +670,7 @@ const Member = () => {
                                         <div className="flex justify-end items-center mt-4 gap-2">
                                             {order.order_status === 'confirmed' && (
                                                 <>
-                                                    <button onClick={() => openOrderModal(order, 'edit')} className="flex items-center gap-1 text-blue-600 text-xs font-bold border border-blue-100 px-3 py-1.5 rounded-xl hover:bg-blue-50 transition shadow-sm"><Edit3 size={14}/> 修改</button>
+                                                    <button onClick={() => openOrderModal(order, 'edit')} className="flex items-center gap-1 text-blue-600 text-xs font-bold border border-blue-100 px-3 py-1.5 rounded-xl hover:bg-blue-50 transition shadow-sm"><Edit3 size={14} /> 修改</button>
                                                     <button onClick={() => handleCancelOrder(order.buy_record_id || order.id)} className="flex items-center gap-1 text-red-400 text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-red-50 transition">取消</button>
                                                 </>
                                             )}
@@ -694,10 +833,10 @@ const Member = () => {
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
                     <div className="bg-white rounded-[2.5rem] w-full max-w-sm shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300">
                         <div className="bg-gradient-to-br from-indigo-500 to-blue-600 p-8 text-white relative">
-                            <button onClick={() => setShowAddCompanion(null)} className="absolute right-6 top-6 text-white/50 hover:text-white transition-colors"><X size={24} /></button>
+                            <button onClick={() => { setShowAddCompanion(null); setEditingCompanion(null); setNewCompanion({ name: '', relationship: '', companion_phone_number: '' }); }} className="absolute right-6 top-6 text-white/50 hover:text-white transition-colors"><X size={24} /></button>
                             <Users size={40} className="mb-4 text-indigo-100" />
-                            <h3 className="text-2xl font-black">新增陪同親友</h3>
-                            <p className="text-indigo-100/80 text-sm font-bold mt-1">請填寫親友的基本聯絡資訊</p>
+                            <h3 className="text-2xl font-black">{editingCompanion ? '修改陪同親友' : '新增陪同親友'}</h3>
+                            <p className="text-indigo-100/80 text-sm font-bold mt-1">{editingCompanion ? '修改親友的的基本聯絡資訊' : '請填寫親友的基本聯絡資訊'}</p>
                         </div>
                         <div className="p-8 space-y-6 text-left">
                             <div>
@@ -722,8 +861,8 @@ const Member = () => {
                                 <input type="text" value={newCompanion.companion_phone_number} onChange={e => setNewCompanion({ ...newCompanion, companion_phone_number: e.target.value })} className={inputStyle} placeholder="請輸入電話號碼" />
                             </div>
                             <div className="flex gap-3 pt-4">
-                                <button onClick={() => setShowAddCompanion(null)} className="flex-1 py-4 text-sm font-bold text-slate-400 bg-slate-50 rounded-2xl hover:bg-slate-100 transition-all">取消</button>
-                                <button onClick={handleAddCompanion} className="flex-2 py-4 px-10 bg-indigo-600 text-white rounded-2xl font-black shadow-lg shadow-indigo-100 hover:scale-[1.02] active:scale-[0.98] transition-all">確認儲存</button>
+                                <button onClick={() => { setShowAddCompanion(null); setEditingCompanion(null); setNewCompanion({ name: '', relationship: '', companion_phone_number: '' }); }} className="flex-1 py-4 text-sm font-bold text-slate-400 bg-slate-50 rounded-2xl hover:bg-slate-100 transition-all">取消</button>
+                                <button onClick={handleSaveCompanion} className="flex-2 py-4 px-10 bg-indigo-600 text-white rounded-2xl font-black shadow-lg shadow-indigo-100 hover:scale-[1.02] active:scale-[0.98] transition-all">確認儲存</button>
                             </div>
                         </div>
                     </div>
@@ -739,7 +878,7 @@ const Member = () => {
                 <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-[100] backdrop-blur-sm text-left font-sans">
                     <div className="bg-white w-full max-w-md rounded-[40px] p-8 shadow-2xl animate-in zoom-in-95 duration-200">
                         <h2 className="text-xl font-black mb-6 flex items-center gap-2 text-slate-800">
-                            <Edit3 className="text-blue-600"/> 修改訂單資訊
+                            <Edit3 className="text-blue-600" /> 修改訂單資訊
                         </h2>
                         <div className="space-y-6">
                             <div className="bg-slate-50 p-4 rounded-3xl border border-slate-100">
@@ -749,15 +888,15 @@ const Member = () => {
                             <div>
                                 <label className="text-[10px] font-black text-slate-400 uppercase block mb-3">修改數量</label>
                                 <div className="flex items-center gap-6">
-                                    <button onClick={() => setEditingOrder(p => ({...p, newAmount: Math.max(1, p.newAmount - 1)}))} className="w-12 h-12 border-2 rounded-full flex items-center justify-center hover:bg-slate-50 transition"><Plus size={20}/></button>
+                                    <button onClick={() => setEditingOrder(p => ({ ...p, newAmount: Math.max(1, p.newAmount - 1) }))} className="w-12 h-12 border-2 rounded-full flex items-center justify-center hover:bg-slate-50 transition"><Plus size={20} /></button>
                                     <span className="text-3xl font-black w-8 text-center">{editingOrder.newAmount}</span>
-                                    <button onClick={() => setEditingOrder(p => ({...p, newAmount: p.newAmount + 1}))} className="w-12 h-12 bg-slate-800 text-white rounded-full flex items-center justify-center active:scale-90 transition"><Plus size={20}/></button>
+                                    <button onClick={() => setEditingOrder(p => ({ ...p, newAmount: p.newAmount + 1 }))} className="w-12 h-12 bg-slate-800 text-white rounded-full flex items-center justify-center active:scale-90 transition"><Plus size={20} /></button>
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">消耗週期 (天)</label>
-                                    <input type="number" value={editingOrder.newCycle} onChange={e => setEditingOrder(p => ({...p, newCycle: parseInt(e.target.value)}))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
+                                    <input type="number" value={editingOrder.newCycle} onChange={e => setEditingOrder(p => ({ ...p, newCycle: parseInt(e.target.value) }))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
                                 </div>
                                 <div>
                                     <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">預估金額</label>
@@ -765,12 +904,43 @@ const Member = () => {
                                 </div>
                             </div>
                             <div>
-                                <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">配送地址</label>
-                                <input type="text" value={editingOrder.newAddress} onChange={e => setEditingOrder(p => ({...p, newAddress: e.target.value}))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
+                                <div className="flex justify-between items-center mb-1">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase">配送地址</label>
+                                    {frequentLocations.length > 0 && (
+                                        <button
+                                            onClick={() => setShowOrderAddressMenu(!showOrderAddressMenu)}
+                                            className="text-[10px] font-black text-blue-600 hover:text-blue-700 flex items-center gap-1 transition-colors"
+                                        >
+                                            <MapPin size={10} /> 常用地點
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="relative">
+                                    <input type="text" value={editingOrder.newAddress} onChange={e => setEditingOrder(p => ({ ...p, newAddress: e.target.value }))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
+                                    {showOrderAddressMenu && (
+                                        <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-100 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                                            <div className="max-h-48 overflow-y-auto">
+                                                {frequentLocations.map(loc => (
+                                                    <button
+                                                        key={loc.location_id}
+                                                        onClick={() => {
+                                                            setEditingOrder(p => ({ ...p, newAddress: loc.address }));
+                                                            setShowOrderAddressMenu(false);
+                                                        }}
+                                                        className="w-full text-left px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
+                                                    >
+                                                        <div className="text-slate-800">{loc.name}</div>
+                                                        <div className="text-[10px] text-slate-400 truncate">{loc.address}</div>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                             <div>
                                 <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">訂單備註</label>
-                                <input type="text" value={editingOrder.newNotes} onChange={e => setEditingOrder(p => ({...p, newNotes: e.target.value}))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
+                                <input type="text" value={editingOrder.newNotes} onChange={e => setEditingOrder(p => ({ ...p, newNotes: e.target.value }))} className="w-full border-b-2 py-2 outline-none font-bold focus:border-blue-500 transition" />
                             </div>
                             <div className="flex gap-3 pt-4">
                                 <button onClick={() => setIsOrderModalOpen(false)} className="flex-1 py-4 font-bold text-slate-500 bg-slate-50 rounded-3xl transition">取消</button>

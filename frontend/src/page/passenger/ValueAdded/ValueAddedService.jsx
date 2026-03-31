@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ShoppingCart, Gift, History, Bell, Plus, Package, Clock, CheckCircle, X, Link as LinkIcon, Image as ImageIcon, Search, User, Trash2, Calendar, Info, AlertTriangle, ThumbsUp, Flame, Star, Home, Car } from 'lucide-react';
+import { ShoppingCart, Gift, History, Bell, Plus, Package, Clock, CheckCircle, X, Link as LinkIcon, Image as ImageIcon, Search, User, Trash2, Calendar, Info, AlertTriangle, ThumbsUp, Flame, Star, Home, Car, MapPin } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../../../context/AuthContext';
@@ -15,6 +15,8 @@ const ValueAddedService = () => {
     const [ongoingOrders, setOngoingOrders] = useState([]);
     const [wishlistData, setWishlistData] = useState([]);
     const notifyRef = useRef(null);
+    const [frequentLocations, setFrequentLocations] = useState([]);
+    const [showLocationMenu, setShowLocationMenu] = useState(false);
 
     const [wishForm, setWishForm] = useState({
         wish_title: '',
@@ -114,11 +116,23 @@ const ValueAddedService = () => {
         }
     };
 
+    const fetchFrequentLocations = async () => {
+        try {
+            const userId = user?.id || user?.user_id;
+            if (!userId) return;
+            const res = await axios.get('/frequent-locations/', { params: { user_id: userId } });
+            setFrequentLocations(res.data);
+        } catch (error) {
+            console.error("抓取常用地點失敗", error);
+        }
+    };
+
     useEffect(() => {
         fetchProducts();
         fetchWishes();
         fetchNotifications();
-    }, []);
+        fetchFrequentLocations();
+    }, [user]);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [orderForm, setOrderForm] = useState({
@@ -155,13 +169,14 @@ const ValueAddedService = () => {
             product_name: item.product_name,
             amount: item.amount || item.min_purchase_quantity || 1,
             estimated_cycle_days: item.estimated_cycle_days || 30,
-            delivery_address: '台北市大安區忠孝東路三段1號',
+            delivery_address: '',
             notes: '',
             price: item.price,
             unit: item.unit || '份'
         });
         setIsModalOpen(true);
         setIsNotifyOpen(false);
+        setShowLocationMenu(false);
     };
 
     const handleOrderSubmit = async () => {
@@ -220,7 +235,7 @@ const ValueAddedService = () => {
     return (
         <div className="min-h-screen bg-slate-50 flex font-sans text-slate-900">
             {/* 左側選單 */}
-            <aside className="w-64 bg-white border-r hidden lg:flex flex-col sticky top-0 h-screen p-6 shadow-sm z-50">
+            <aside className="w-64 bg-white hidden lg:flex flex-col sticky top-0 h-screen p-6 shadow-2xl shadow-slate-200/60 z-50">
                 <div className="mb-10">
                     <h1 className="text-2xl font-black flex items-center gap-2 text-slate-800">
                         <Gift className="text-blue-500" /> 加值服務
@@ -387,14 +402,11 @@ const ValueAddedService = () => {
                                                                 <Clock size={14} className="text-slate-400" /> {endDateStr || '即將結束'}
                                                             </div>
                                                             <div className="text-xs font-black text-slate-800">
-                                                                進度 <span className={isReached ? "text-green-600" : "text-blue-600"}>{Math.round((item.current_quantity / item.target_quantity) * 100)}%</span>
+                                                                <span className={isReached ? "text-green-600" : "text-blue-600"}>{item.current_quantity} / {item.target_quantity} {item.unit}</span>
                                                             </div>
                                                         </div>
                                                         <div className="relative w-full h-2.5 bg-slate-200 rounded-full overflow-hidden shadow-inner">
                                                             <div className={`absolute top-0 left-0 h-full transition-all duration-1000 ease-out rounded-full ${displayStatus === '流團' ? 'bg-slate-400' : 'bg-gradient-to-r from-blue-500 to-indigo-600'}`} style={{ width: `${Math.min((item.current_quantity / item.target_quantity) * 100, 100)}%` }}></div>
-                                                        </div>
-                                                        <div className="text-[10px] text-slate-400 font-bold text-center">
-                                                            目前累積：{item.current_quantity} {item.unit} (目標 {item.target_quantity})
                                                         </div>
                                                     </div>
 
@@ -558,14 +570,43 @@ const ValueAddedService = () => {
 
                             <div className="space-y-5 pt-4 border-t border-slate-100">
                                 <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-2 block">配送地址 <span className="text-red-500">*</span></label>
+                                    <div className="relative">
+                                        <div className="flex justify-between items-center mb-2">
+                                            <label className="text-[10px] text-slate-400 font-black uppercase tracking-widest block">配送地址 <span className="text-red-500">*</span></label>
+                                            {frequentLocations.length > 0 && (
+                                                <button 
+                                                    onClick={() => setShowLocationMenu(!showLocationMenu)}
+                                                    className="text-[10px] font-black text-blue-600 hover:text-blue-700 flex items-center gap-1 transition-colors"
+                                                >
+                                                    <MapPin size={10} /> 常用地點
+                                                </button>
+                                            )}
+                                        </div>
                                         <input 
                                             type="text" 
                                             value={orderForm.delivery_address} 
                                             onChange={(e) => setOrderForm({ ...orderForm, delivery_address: e.target.value })} 
                                             className="w-full bg-transparent border-b-2 border-slate-100 py-2 outline-none font-bold text-sm focus:border-blue-500 transition-colors" 
                                         />
+                                        {showLocationMenu && (
+                                            <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-100 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                                                <div className="max-h-48 overflow-y-auto">
+                                                    {frequentLocations.map(loc => (
+                                                        <button
+                                                            key={loc.location_id}
+                                                            onClick={() => {
+                                                                setOrderForm({ ...orderForm, delivery_address: loc.address });
+                                                                setShowLocationMenu(false);
+                                                            }}
+                                                            className="w-full text-left px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
+                                                        >
+                                                            <div className="text-slate-800">{loc.name}</div>
+                                                            <div className="text-[10px] text-slate-400 truncate">{loc.address}</div>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                     <div>
                                         <label className="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-2 block">備註說明</label>
