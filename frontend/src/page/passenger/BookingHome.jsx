@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
+import dayjs from "dayjs";
 import { useAuth } from "../../context/AuthContext";
-import { History, Car, MapPin, Calendar, Phone, AlertCircle, ChevronRight, Plus, ArrowRight, Clock, Map, ShoppingBag, RefreshCw, User as UserIcon, Loader2, Star, X, Search, Building2, Home } from "lucide-react";
+import { History, Car, MapPin, Calendar, Phone, AlertCircle, ChevronRight, Plus, ArrowRight, Clock, Map, ShoppingBag, RefreshCw, User as UserIcon, Loader2, Star, X, Search, Building2, Home, Map as MapIcon } from "lucide-react";
+import LocationPicker from "../../component/LocationPicker";
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
 
@@ -34,8 +36,14 @@ export default function BookingHome() {
     const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
     const [returnPickup, setReturnPickup] = useState("");
     const [returnDropoff, setReturnDropoff] = useState("");
+    const [returnPickupCoords, setReturnPickupCoords] = useState(null);
+    const [returnDropoffCoords, setReturnDropoffCoords] = useState(null);
     const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
     const [frequentLocations, setFrequentLocations] = useState([]);
+
+    // Map Picker State
+    const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
+    const [mapPickerTarget, setMapPickerTarget] = useState('pickup');
 
     // Frequent Location Modal State
     const [showLocationModal, setShowLocationModal] = useState(false);
@@ -96,16 +104,21 @@ export default function BookingHome() {
                 // 規則：最近 12 小時內有「去程」完成，且目前沒有「進行中/已預約」的回程
                 const completedOutbound = data.filter(item =>
                     item.status === 'completed' && (item.ride_type === 'go' || !item.ride_type)
-                ).sort((a, b) => new Date(b.ride_date || b.datetime) - new Date(a.ride_date || a.datetime))[0];
+                ).sort((a, b) => {
+                    const dateB = dayjs(b.ride_date || b.datetime);
+                    const dateA = dayjs(a.ride_date || a.datetime);
+                    return dateB.diff(dateA);
+                })[0];
 
                 if (completedOutbound) {
-                    const now = new Date();
-                    const completedTime = new Date(completedOutbound.ride_date || completedOutbound.datetime);
+                    const now = dayjs();
+                    const completedTime = dayjs(completedOutbound.completed_at || completedOutbound.ride_date || completedOutbound.datetime);
                     const hasActiveReturn = data.some(item =>
                         item.ride_type === 'return' && ['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'].includes(item.status)
                     );
 
-                    if (now - completedTime < 12 * 60 * 60 * 1000 && !hasActiveReturn) {
+                    // 檢查是否在 12 小時內 (43200000 毫秒)
+                    if (completedTime.isValid() && now.diff(completedTime) < 12 * 60 * 60 * 1000 && !hasActiveReturn) {
                         setReturnStatus('return_needed');
                         setReturnTripTarget(completedOutbound);
                     } else {
@@ -165,9 +178,39 @@ export default function BookingHome() {
 
     const handleCallReturn = () => {
         if (!returnTripTarget) return;
-        setReturnPickup((returnTripTarget.dropoff_address || returnTripTarget.dropoff_location) || "");
-        setReturnDropoff((returnTripTarget.pickup_address || returnTripTarget.pickup_location) || "");
+        // 回程起點 = 去程終點；回程終點 = 去程起點
+        setReturnPickup((returnTripTarget.dropoff_address) || "");
+        setReturnDropoff((returnTripTarget.pickup_address) || "");
+        
+        // 座標也一併對調建議 (使用更嚴格的 != null 判斷)
+        if (returnTripTarget.dropoff_lat != null && returnTripTarget.dropoff_lng != null) {
+            console.log("繼承去程終點座標為回程起點:", returnTripTarget.dropoff_lat, returnTripTarget.dropoff_lng);
+            setReturnPickupCoords({ lat: returnTripTarget.dropoff_lat, lng: returnTripTarget.dropoff_lng });
+        } else {
+            console.warn("去程紀錄缺少終點座標");
+            setReturnPickupCoords(null);
+        }
+
+        if (returnTripTarget.pickup_lat != null && returnTripTarget.pickup_lng != null) {
+            console.log("繼承去程起點座標為回程終點:", returnTripTarget.pickup_lat, returnTripTarget.pickup_lng);
+            setReturnDropoffCoords({ lat: returnTripTarget.pickup_lat, lng: returnTripTarget.pickup_lng });
+        } else {
+            console.warn("去程紀錄缺少起點座標");
+            setReturnDropoffCoords(null);
+        }
+
         setIsReturnModalOpen(true);
+    };
+
+    const handleMapLocationSelect = (loc) => {
+        if (mapPickerTarget === 'pickup') {
+            setReturnPickup(loc.address);
+            setReturnPickupCoords({ lat: loc.lat, lng: loc.lng });
+        } else {
+            setReturnDropoff(loc.address);
+            setReturnDropoffCoords({ lat: loc.lat, lng: loc.lng });
+        }
+        setIsMapPickerOpen(false);
     };
 
     const confirmReturnRide = async () => {
@@ -183,9 +226,11 @@ export default function BookingHome() {
                 passenger: passengerId,
                 pickup_address: returnPickup,
                 dropoff_address: returnDropoff,
-                pickup_location: returnTripTarget.dropoff_location, // 精確對調座標
-                dropoff_location: returnTripTarget.pickup_location,
-                ride_date: new Date().toISOString(), // 使用當下時間作為下單時間
+                pickup_lat: returnPickupCoords?.lat || null,
+                pickup_lng: returnPickupCoords?.lng || null,
+                dropoff_lat: returnDropoffCoords?.lat || null,
+                dropoff_lng: returnDropoffCoords?.lng || null,
+                ride_date: dayjs().toISOString(), // 使用當下時間作為下單時間
                 ride_purpose: (returnTripTarget.ride_purpose === 'medical' || returnTripTarget.ride_purpose === '醫療') ? 'medical' : 'non_medical',
                 is_subsidized: returnTripTarget.is_subsidized || false,
                 companion: returnTripTarget.companion, // 繼承隨行人員 ID
@@ -195,13 +240,26 @@ export default function BookingHome() {
                 driver: null // 確保不帶入去程司機，重新派單
             };
 
-            await axios.post(`${API_BASE_URL}/reservations/`, payload);
-            alert("已通知司機前往，請耐心等候");
+            const res = await axios.post(`${API_BASE_URL}/reservations/`, payload);
+            const newRideId = res.data.ride_id;
+            
             setIsReturnModalOpen(false);
-            window.location.reload(); // Refresh the page to show the pending return ride
-        } catch (error) {
+            navigate('/booking/pending', { 
+                state: { 
+                    rideId: newRideId, 
+                    form: { 
+                        ...payload, 
+                        passenger_name: returnTripTarget.passenger_name || returnTripTarget.passenger?.passenger_name || user?.passenger_name || user?.name || user?.user_name || "我的行程",
+                        pickup_date: payload.ride_date, // 用於日期顯示
+                        pickup_time: payload.ride_date, // 用於時間顯示
+                        special_needs: (returnTripTarget.need_stair || returnTripTarget.rawData?.need_stair) ? ["需要爬梯機"] : [],
+                        need_stair: returnTripTarget.need_stair || returnTripTarget.rawData?.need_stair || false,
+                        purpose: payload.ride_purpose
+                    } 
+                } 
+            });        } catch (error) {
             console.error("Failed to call return ride:", error);
-            alert("通知司機失敗，請檢察網路連線後再試。");
+            alert("通知司機失敗，請檢查網路連線後再試。");
         } finally {
             setIsSubmittingReturn(false);
         }
@@ -215,10 +273,21 @@ export default function BookingHome() {
     const selectCommonLocation = (loc) => {
         if (locationTarget === 'pickup') {
             setReturnPickup(loc.address);
+            if (loc.lat && loc.lng) {
+                setReturnPickupCoords({ lat: loc.lat, lng: loc.lng });
+            }
         } else {
             setReturnDropoff(loc.address);
+            if (loc.lat && loc.lng) {
+                setReturnDropoffCoords({ lat: loc.lat, lng: loc.lng });
+            }
         }
         setShowLocationModal(false);
+    };
+
+    const openMapPicker = (target) => {
+        setMapPickerTarget(target);
+        setIsMapPickerOpen(true);
     };
 
     return (
@@ -412,14 +481,30 @@ export default function BookingHome() {
                                                             </span>
                                                         </div>
 
-                                                        <div className={`block w-fit px-3 py-2 rounded-xl text-sm font-black uppercase tracking-widest mb-8 ${(() => {
-                                                            const status = latestReservation?.status;
-                                                            if (status === 'en_route') return 'bg-amber-100 text-amber-700 ring-2 ring-amber-200/50';
-                                                            if (['arrived', 'in_progress'].includes(status)) return 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-200/50';
-                                                            if (['pending', 'scheduled'].includes(status)) return 'bg-blue-100 text-blue-700 ring-2 ring-blue-200/50';
-                                                            return 'bg-slate-100 text-slate-600';
-                                                        })()}`}>
-                                                            {translateStatus(latestReservation.status)}
+                                                        <div className="flex items-center gap-3 mb-8">
+                                                            <div className={`px-3 py-2 rounded-xl text-sm font-black uppercase tracking-widest ${(() => {
+                                                                const status = latestReservation?.status;
+                                                                if (status === 'en_route') return 'bg-amber-100 text-amber-700 ring-2 ring-amber-200/50';
+                                                                if (['arrived', 'in_progress'].includes(status)) return 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-200/50';
+                                                                if (['pending', 'scheduled'].includes(status)) return 'bg-blue-100 text-blue-700 ring-2 ring-blue-200/50';
+                                                                return 'bg-slate-100 text-slate-600';
+                                                            })()}`}>
+                                                                {translateStatus(latestReservation.status)}
+                                                            </div>
+
+                                                            {/* Ride Type Badge */}
+                                                            {latestReservation.ride_type === 'return' && (
+                                                                <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-100 text-indigo-700 ring-2 ring-indigo-200/50 animate-in slide-in-from-left-2">
+                                                                    <RefreshCw size={14} strokeWidth={3} className="animate-spin-slow" />
+                                                                    <span className="text-sm font-black uppercase tracking-widest">回程</span>
+                                                                </div>
+                                                            )}
+                                                            {latestReservation.ride_type === 'go' && (
+                                                                <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-600 ring-2 ring-slate-200/50">
+                                                                    <ArrowRight size={14} strokeWidth={3} />
+                                                                    <span className="text-sm font-black uppercase tracking-widest">去程</span>
+                                                                </div>
+                                                            )}
                                                         </div>
 
                                                         <div className="space-y-4">
@@ -538,11 +623,17 @@ export default function BookingHome() {
                                     </div>
                                     <input
                                         type="text"
+                                        readOnly
                                         value={returnPickup}
-                                        onChange={(e) => setReturnPickup(e.target.value)}
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 hover:bg-white transition-all outline-none"
-                                        placeholder="請輸入上車地點"
+                                        onClick={() => openMapPicker('pickup')}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 hover:bg-white transition-all outline-none cursor-pointer group-hover:bg-white"
+                                        placeholder="點擊選擇上車地點"
                                     />
+                                    {returnPickupCoords && (
+                                        <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                                            <MapPin size={10} /> 已選取座標：{returnPickupCoords.lat.toFixed(4)}, {returnPickupCoords.lng.toFixed(4)}
+                                        </p>
+                                    )}
                                 </div>
                                 <div>
                                     <div className="flex justify-between items-center mb-1">
@@ -557,17 +648,27 @@ export default function BookingHome() {
                                     </div>
                                     <input
                                         type="text"
+                                        readOnly
                                         value={returnDropoff}
-                                        onChange={(e) => setReturnDropoff(e.target.value)}
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 hover:bg-white transition-all outline-none"
-                                        placeholder="請輸入下車地點"
+                                        onClick={() => openMapPicker('dropoff')}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 hover:bg-white transition-all outline-none cursor-pointer group-hover:bg-white"
+                                        placeholder="點擊選擇下車地點"
                                     />
+                                    {returnDropoffCoords && (
+                                        <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                                            <MapPin size={10} /> 已選取座標：{returnDropoffCoords.lat.toFixed(4)}, {returnDropoffCoords.lng.toFixed(4)}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
 
                             <div className="flex gap-3">
                                 <button
-                                    onClick={() => setIsReturnModalOpen(false)}
+                                    onClick={() => {
+                                        setIsReturnModalOpen(false);
+                                        setReturnPickupCoords(null);
+                                        setReturnDropoffCoords(null);
+                                    }}
                                     className="flex-1 py-3 px-4 bg-slate-100 text-slate-600 font-bold rounded-xl hover:bg-slate-200 transition-colors"
                                 >
                                     取消
@@ -673,6 +774,15 @@ export default function BookingHome() {
 
                         </div>
                     </div>
+                )}
+                {/* 地圖選擇器 */}
+                {isMapPickerOpen && (
+                    <LocationPicker
+                        onSelect={handleMapLocationSelect}
+                        onClose={() => setIsMapPickerOpen(false)}
+                        initialLocation={mapPickerTarget === 'pickup' ? returnPickupCoords : returnDropoffCoords}
+                        initialAddress={mapPickerTarget === 'pickup' ? returnPickup : returnDropoff}
+                    />
                 )}
             </main>
         </div>

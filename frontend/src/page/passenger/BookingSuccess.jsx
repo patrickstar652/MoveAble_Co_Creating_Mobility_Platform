@@ -131,7 +131,7 @@ export default function BookingSuccess() {
                                         <HeartPulse size={12} /> 行程用途
                                     </p>
                                     <p className="font-bold text-slate-800">
-                                        {ride.ride_purpose === 'medical' ? '醫療用途' : '非醫療用途'}
+                                        {ride.ride_purpose === 'medical' ? '醫療' : '非醫療'}
                                     </p>
                                 </div>
                             </div>

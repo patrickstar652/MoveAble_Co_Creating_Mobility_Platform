@@ -64,7 +64,7 @@ export default function PendingRide() {
                             <div className="w-24 h-24 bg-rose-50 rounded-full flex items-center justify-center mx-auto text-rose-500 mb-2">
                                 <X size={48} strokeWidth={3} />
                             </div>
-                            
+
                             <div className="space-y-3">
                                 <h2 className="text-3xl font-black text-slate-800">媒合失敗</h2>
                                 <p className="text-slate-500 font-bold leading-relaxed">
@@ -110,9 +110,20 @@ export default function PendingRide() {
 
                         {/* 預約詳情卡片 */}
                         <div className="w-full max-w-md bg-white rounded-[2rem] shadow-xl shadow-slate-200/50 p-6 sm:p-8 space-y-6 animate-in slide-in-from-bottom-6 duration-500">
-                            <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">
-                                行程摘要
-                            </h3>
+                            {/* 乘車人 (移動至頂部) */}
+                            <div className="bg-blue-50/50 p-4 rounded-2xl border border-blue-100 flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2.5 bg-blue-100 text-blue-600 rounded-xl shadow-sm">
+                                        <User size={18} />
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">個案姓名</p>
+                                        <p className="text-lg font-black text-slate-800 leading-none">
+                                            {form.passenger_name || "我的行程"}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
 
                             {/* 地點資訊 */}
                             <div className="relative pl-6 space-y-6">
@@ -148,52 +159,63 @@ export default function PendingRide() {
 
                             {/* 其他資訊網格 */}
                             <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-1 bg-slate-50 p-3 rounded-2xl">
+                                <div className="space-y-1 bg-slate-50/50 p-4 rounded-2xl border border-slate-100/50">
                                     <div className="flex items-center gap-1.5 text-slate-400 mb-1">
                                         <Calendar size={14} />
                                         <span className="text-xs font-bold">乘車時間</span>
                                     </div>
                                     <p className="text-sm font-black text-slate-700">{dayjs(form.pickup_date).format('YYYY/MM/DD')}</p>
-                                    <p className="text-lg font-black text-blue-600">{dayjs(form.pickup_time).format('HH:mm')}</p>
+                                    <p className="text-lg font-black text-blue-600 leading-none mt-1">{dayjs(form.pickup_time).format('HH:mm')}</p>
                                 </div>
 
-                                <div className="space-y-1 bg-slate-50 p-3 rounded-2xl">
+                                <div className="space-y-1 bg-slate-50/50 p-4 rounded-2xl border border-slate-100/50 flex flex-col justify-center">
                                     <div className="flex items-center gap-1.5 text-slate-400 mb-1">
                                         <HeartPulse size={14} />
                                         <span className="text-xs font-bold">預約用途</span>
                                     </div>
-                                    <p className="text-sm font-black text-slate-700">{form.purpose === 'medical' ? '醫療' : '非醫療'}</p>
-                                    <p className="text-xs font-black text-slate-500 mt-1">
-                                        需要爬梯機: {form.special_needs.includes("需要爬梯機") ? "是" : "否"}
+                                    <p className="text-base font-black text-slate-700">
+                                        {form.purpose === 'medical' ? '醫療' : '非醫療'}
                                     </p>
                                 </div>
                             </div>
 
                             {/* 陪同者與備註 */}
-                            <div className="bg-blue-50/50 rounded-2xl p-4 space-y-3">
+                            <div className="bg-slate-50/80 rounded-[1.5rem] p-5 space-y-4 border border-slate-100">
                                 <div className="flex flex-col gap-1">
-                                    <div className="flex items-center gap-1.5 text-slate-500">
+                                    <div className="flex items-center gap-1.5 text-slate-400">
                                         <User size={14} />
-                                        <span className="text-xs font-bold">陪同者資訊</span>
+                                        <span className="text-[10px] font-black uppercase tracking-wider">陪同者資訊</span>
                                     </div>
                                     <p className="text-sm font-bold text-slate-800">
                                         {form.companions && form.companions.length > 0
-                                            ? form.companions.map(c => `${c.name} (${c.relationship})`).join('、')
+                                            ? form.companions.map(c => `${c.name} (${c.relationship || '陪同'})`).join('、')
                                             : "無同行者"}
                                     </p>
                                 </div>
 
-                                {form.special_notes && (
-                                    <div className="flex flex-col gap-1 pt-2 border-t border-blue-100/50">
-                                        <div className="flex items-center gap-1.5 text-slate-500">
-                                            <Edit3 size={14} />
-                                            <span className="text-xs font-bold">乘客備註</span>
-                                        </div>
-                                        <p className="text-sm font-bold text-slate-800 break-words">
-                                            {form.special_notes}
-                                        </p>
+                                <div className="flex flex-col gap-1 pt-3 border-t border-slate-200/50">
+                                    <div className="flex items-center gap-1.5 text-slate-400">
+                                        <HeartPulse size={14} />
+                                        <span className="text-[10px] font-black uppercase tracking-wider">特殊需求</span>
                                     </div>
-                                )}
+                                    <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                                        <span>需要爬梯機:</span>
+                                        {form.special_needs?.includes("需要爬梯機") || form.need_stair 
+                                            ? <span className="text-amber-600 font-black">是</span>
+                                            : <span className="text-slate-400">否</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-col gap-1 pt-3 border-t border-slate-200/50">
+                                    <div className="flex items-center gap-1.5 text-slate-400">
+                                        <Edit3 size={14} />
+                                        <span className="text-[10px] font-black uppercase tracking-wider">乘客備註</span>
+                                    </div>
+                                    <p className="text-sm font-bold text-slate-600 italic">
+                                        {form.special_notes || "無"}
+                                    </p>
+                                </div>
                             </div>
                         </div>
                     </>

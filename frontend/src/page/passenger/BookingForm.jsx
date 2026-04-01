@@ -616,7 +616,7 @@ export default function BookingForm() {
         }));
     };
 
-    const [showServiceModal, setShowServiceModal] = useState(false);
+
     const [syncToProfile, setSyncToProfile] = useState(false);
     const accountCompanions = profileCompanions.filter((companion) => {
         if (!currentUserId) return true;
@@ -825,7 +825,10 @@ export default function BookingForm() {
             }
         }
 
-        setShowServiceModal(true);
+        const rideId = await saveRide();
+        if (rideId) {
+            navigate("/booking/pending", { state: { rideId, form: { ...form, passenger_name: passengerName || user?.passenger_name || user?.name || "我的行程" } } });
+        }
     };
 
     const locationTypeOptions = [
@@ -1634,50 +1637,7 @@ export default function BookingForm() {
     const renderModals = () => {
         return (
             <>
-                {/* 服務確認服務選單 */}
-                {showServiceModal && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center px-6">
-                        <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md" onClick={() => setShowServiceModal(false)}></div>
-                        <div className="bg-white rounded-[2.5rem] w-full max-w-sm p-8 shadow-2xl relative z-10 animate-in zoom-in-95 duration-300">
-                            <div className="text-center space-y-4">
-                                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto text-blue-600 mb-6">
-                                    <Sparkles size={40} />
-                                </div>
-                                <h3 className="text-2xl font-black text-slate-900">需要加值服務嗎？</h3>
-                                <p className="text-slate-500 font-bold leading-relaxed">
-                                    我們提供專業的<span className="text-blue-600">陪同就醫</span>與<span className="text-blue-600">環境清潔</span>服務，讓您的行程更輕鬆舒心。
-                                </p>
-                            </div>
-                            <div className="flex gap-3 mt-8">
-                                <button
-                                    onClick={async () => {
-                                        const rideId = await saveRide();
-                                        if (rideId) {
-                                            setShowServiceModal(false);
-                                            navigate("/booking/pending", { state: { rideId, form } });
-                                        }
-                                    }}
-                                    className="flex-1 py-4 rounded-2xl bg-white border-2 border-slate-100 text-slate-400 font-black hover:bg-slate-50 transition"
-                                >
-                                    暫時不需要
-                                </button>
-                                <button
-                                    onClick={async () => {
-                                        const rideId = await saveRide();
-                                        if (rideId) {
-                                            setShowServiceModal(false);
-                                            alert("加值服務預約中...");
-                                            navigate("/booking/pending", { state: { rideId, form } });
-                                        }
-                                    }}
-                                    className="flex-1 py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white font-black shadow-lg shadow-blue-200 hover:scale-[1.02] transition-transform"
-                                >
-                                    是的，我需要
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
+
 
                 {/* 常用地點快選 */}
                 {showLocationModal && (

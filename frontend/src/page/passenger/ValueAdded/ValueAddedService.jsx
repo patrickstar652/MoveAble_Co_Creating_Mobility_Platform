@@ -95,16 +95,19 @@ const ValueAddedService = () => {
 
     const fetchWishes = async () => {
         try {
-            const userId = user?.id || user?.user_id;
-            const response = await axios.get('/wishes/', { params: { user_id: userId } });
+            // 獲取所有人的許願資料以進行全球統計
+            const response = await axios.get('/wishes/'); 
             const groupedWishes = response.data.reduce((acc, item) => {
-                const title = item.wish_title.trim();
-                if (!acc[title]) {
-                    acc[title] = { ...item, wish_count: item.wish_count || 1 };
+                // 不分大小寫進行分組
+                const titleKey = item.wish_title.trim().toLowerCase();
+                const displayTitle = item.wish_title.trim();
+                
+                if (!acc[titleKey]) {
+                    acc[titleKey] = { ...item, wish_title: displayTitle, wish_count: item.wish_count || 1 };
                 } else {
-                    acc[title].wish_count += (item.wish_count || 1);
-                    if (!acc[title].wish_item_image_url && item.wish_item_image_url) {
-                        acc[title].wish_item_image_url = item.wish_item_image_url;
+                    acc[titleKey].wish_count += (item.wish_count || 1);
+                    if (!acc[titleKey].wish_item_image_url && item.wish_item_image_url) {
+                        acc[titleKey].wish_item_image_url = item.wish_item_image_url;
                     }
                 }
                 return acc;

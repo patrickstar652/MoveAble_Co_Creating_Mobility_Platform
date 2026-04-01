@@ -14,25 +14,51 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ['user_id', 'created_at']
  
  
+import struct
+import binascii
+
 def point_to_coords(point_str):
-    """將 POINT(lng lat) 轉為 (lat, lng)"""
-    if not point_str or not isinstance(point_str, str) or not point_str.startswith('POINT'):
+    """將 POINT(lng lat) 或 Hex EWKB 轉為 (lat, lng)"""
+    if not point_str:
         return None, None
+    
+    # 如果已經是 list 或 tuple (例如有些 GIS 庫直接返回了數值)
+    if isinstance(point_str, (list, tuple)) and len(point_str) >= 2:
+        return float(point_str[1]), float(point_str[0])
+
+    if not isinstance(point_str, str):
+        return None, None
+    
     try:
-        # POINT(121.5 25.0) -> ['121.5', '25.0']
-        content = point_str.replace('POINT(', '').replace(')', '').replace(',', ' ')
-        parts = content.split()
-        if len(parts) >= 2:
-            return float(parts[1]), float(parts[0])
-    except:
+        # 1. 嘗試處理 Hex EWKB (PostGIS Hex 輸出)
+        # 去掉可能的 SRID 前綴 (例如 0101000000...)
+        clean_hex = point_str.strip()
+        if len(clean_hex) >= 32 and all(c in '0123456789ABCDEFabcdef' for c in clean_hex):
+            data = binascii.unhexlify(clean_hex)
+            # PostGIS Hex EWKB 通常在結尾 16 bytes 是 X, Y doubles
+            endian = '<' if data[0] == 1 else '>'
+            x, y = struct.unpack(endian + 'dd', data[-16:])
+            return float(y), float(x) # (lat, lng)
+            
+        # 2. 嘗試處理 WKT: POINT(lng lat)
+        if 'POINT' in clean_hex.upper():
+            content = clean_hex.upper().replace('POINT', '').replace('(', '').replace(')', '').replace(',', ' ')
+            parts = content.split()
+            if len(parts) >= 2:
+                # WKT is (lng, lat)
+                return float(parts[1]), float(parts[0])
+    except Exception:
         pass
     return None, None
  
 def coords_to_point(lat, lng):
-    """將 (lat, lng) 轉為 POINT(lng lat)"""
+    """將 (lat, lng) 轉為 POINT(lng lat) WKT"""
     if lat is None or lng is None:
         return None
-    return f"POINT({lng} {lat})"
+    try:
+        return f"POINT({lng} {lat})"
+    except:
+        return None
 
 
 # ========== 常用地點 ==========
@@ -147,16 +173,28 @@ class RideSerializer(serializers.ModelSerializer):
         return None
 
     def get_companion_name(self, obj):
-        # 配合 companion FK 從 rides 移除，改從 ridecompanions_set 抓第一個作為主要陪同者
-        rc = obj.ridecompanions_set.first() if hasattr(obj, 'ridecompanions_set') else None
+        # 使用 all() 讀取快取資料 (prefetch_related)，避免每筆行程都產生 SQL 查詢 (N+1問題)
+        rcs = getattr(obj, 'ridecompanions_set', None)
+        if not rcs:
+            return None
+        rc_list = list(rcs.all())
+        rc = rc_list[0] if rc_list else None
         return rc.companion.name if rc and rc.companion else None
 
     def get_companion_phone(self, obj):
-        rc = obj.ridecompanions_set.first() if hasattr(obj, 'ridecompanions_set') else None
+        rcs = getattr(obj, 'ridecompanions_set', None)
+        if not rcs:
+            return None
+        rc_list = list(rcs.all())
+        rc = rc_list[0] if rc_list else None
         return rc.companion.companion_phone_number if rc and rc.companion else None
 
     def get_companion_relationship(self, obj):
-        rc = obj.ridecompanions_set.first() if hasattr(obj, 'ridecompanions_set') else None
+        rcs = getattr(obj, 'ridecompanions_set', None)
+        if not rcs:
+            return None
+        rc_list = list(rcs.all())
+        rc = rc_list[0] if rc_list else None
         return rc.companion.relationship if rc and rc.companion else None
 
     companions = serializers.SerializerMethodField()

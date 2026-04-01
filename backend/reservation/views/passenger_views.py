@@ -362,12 +362,39 @@ class WishItemListCreateView(generics.ListCreateAPIView):
             
         return queryset
 
-    def perform_create(self, serializer):
-        user_id = self.request.data.get('user_id')
+    def create(self, request, *args, **kwargs):
+        wish_title = request.data.get('wish_title', '').strip()
+        user_id = request.data.get('user_id')
+        
+        if not wish_title:
+            return Response({"error": "商品名稱不能為空"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 💡 核心邏輯：檢查資料庫是否已有「同名」商品（不分大小寫）
+        existing_wish = WishItems.objects.filter(wish_title__iexact=wish_title).first()
+
+        if existing_wish:
+            # 如果已有相同商品，將許願次數 +1，並儲存
+            existing_wish.wish_count = (existing_wish.wish_count or 1) + 1
+            existing_wish.updated_at = timezone.now()
+            existing_wish.save()
+            
+            serializer = self.get_serializer(existing_wish)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        # 找出當前乘客 (用於記錄歸屬者)
         passenger = None
         if user_id:
-            try:
-                passenger = Passengers.objects.filter(user_id=user_id).first()
-            except:
-                pass
-        serializer.save(passenger=passenger, created_at=timezone.now())
+            passenger = Passengers.objects.filter(user_id=user_id).first()
+
+        # 如果是新商品，執行建立邏輯 (wish_count 預設為 1)
+        new_wish = WishItems.objects.create(
+            wish_title=wish_title,
+            passenger=passenger,
+            wish_count=1,
+            created_at=timezone.now(),
+            updated_at=timezone.now(),
+            wish_item_image_url=request.data.get('wish_item_image_url'),
+            wish_item_url=request.data.get('wish_item_url')
+        )
+        serializer = self.get_serializer(new_wish)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

@@ -92,15 +92,13 @@ class TeamDispatchView(APIView):
                     'current_driver_id': current_driver_id,
                 })
 
+            # 批次取得成員狀態，避免 N+1
+            member_statuses = {ds.driver_id: ds.is_online for ds in DriverStatus.objects.filter(driver_id__in=member_ids)}
+
             # 成員列表
             members_data = []
             for member in team_members:
-                try:
-                    ds = DriverStatus.objects.get(driver_id=member.driver_id)
-                    is_online = ds.is_online
-                except DriverStatus.DoesNotExist:
-                    is_online = False
-
+                is_online = member_statuses.get(member.driver_id, False)
                 emoji = '🟢' if is_online else '⚪'
                 members_data.append({
                     'id': member.driver_id,
