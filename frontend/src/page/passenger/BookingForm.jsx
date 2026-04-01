@@ -90,6 +90,8 @@ export default function BookingForm() {
     const [editingCompanionIndex, setEditingCompanionIndex] = useState(null);
     const [companionDraft, setCompanionDraft] = useState({ name: "", relationship: "", phone: "" });
     const [isSavingCompanion, setIsSavingCompanion] = useState(false);
+    const [isAddingCompanion, setIsAddingCompanion] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     // ===== 歷史搭乘資料 =====
 
     // 若 AuthContext 載入時間較晚，確保能同步至本地 state
@@ -567,9 +569,9 @@ export default function BookingForm() {
     const addNewCompanion = async () => {
         if (newCompanion.name.trim() && newCompanion.phone.trim()) {
             const toAdd = { ...newCompanion, name: newCompanion.name.trim(), fromProfile: false };
-
-            // 為了確保後台 RideCompanions 能正確建立，我們必須先將陪同者存入資料庫取得 ID
+            
             try {
+                setIsAddingCompanion(true);
                 const relationshipString = newCompanion.relationship || "其他";
                 const response = await axios.post(`/companions/`, {
                     user_id: currentUserId,
@@ -586,18 +588,19 @@ export default function BookingForm() {
                 // 重新獲取陪同者清單以更新 UI
                 const resComps = await axios.get(`/companions/?user_id=${currentUserId}`);
                 setProfileCompanions((resComps.data || []).map(normalizeCompanion));
+
+                setForm(prev => ({
+                    ...prev,
+                    companions: [...prev.companions, toAdd],
+                }));
+                setNewCompanion({ name: "", relationship: "", phone: "", saveToProfile: true });
+                setShowAddForm(false);
             } catch (err) {
                 console.error("無法建立陪同者紀錄:", err);
                 alert("新增陪同者失敗，請稍後再試！");
-                return;
+            } finally {
+                setIsAddingCompanion(false);
             }
-
-            setForm(prev => ({
-                ...prev,
-                companions: [...prev.companions, toAdd],
-            }));
-            setNewCompanion({ name: "", relationship: "", phone: "", saveToProfile: true });
-            setShowAddForm(false);
         }
     };
 
@@ -757,11 +760,15 @@ export default function BookingForm() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
 
-        if (!form.pickup_category || !form.dropoff_category) {
-            alert("請選擇上/下車地點類別");
-            return;
-        }
+        try {
+            setIsSubmitting(true);
+            if (!form.pickup_category || !form.dropoff_category) {
+                alert("請選擇上/下車地點類別");
+                setIsSubmitting(false);
+                return;
+            }
 
         if (syncToProfile && initialPassengerData) {
             try {
@@ -828,6 +835,12 @@ export default function BookingForm() {
         const rideId = await saveRide();
         if (rideId) {
             navigate("/booking/pending", { state: { rideId, form: { ...form, passenger_name: passengerName || user?.passenger_name || user?.name || "我的行程" } } });
+        }
+        } catch (err) {
+            console.error("提交預約系統錯誤:", err);
+            alert("提交預約發生錯誤，請稍後再試。");
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -1013,9 +1026,11 @@ export default function BookingForm() {
                                     <button
                                         type="button"
                                         onClick={savePassengerProfile}
-                                        className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-md"
+                                        disabled={isSavingPassenger}
+                                        className="px-6 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                                     >
-                                        儲存
+                                        {isSavingPassenger ? <RefreshCw size={14} className="animate-spin" /> : null}
+                                        {isSavingPassenger ? "儲存中..." : "儲存"}
                                     </button>
                                 </div>
                             </div>
@@ -1427,7 +1442,15 @@ export default function BookingForm() {
                     />
                     <div className="flex gap-2">
                         <button type="button" onClick={() => setEditingCompanionIndex(null)} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-500 font-bold text-xs">取消</button>
-                        <button type="button" onClick={saveCompanionProfile} className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs shadow-md">儲存修改</button>
+                        <button 
+                            type="button" 
+                            onClick={saveCompanionProfile} 
+                            disabled={isSavingCompanion}
+                            className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                        >
+                            {isSavingCompanion ? <RefreshCw size={12} className="animate-spin" /> : null}
+                            {isSavingCompanion ? "儲存中..." : "儲存修改"}
+                        </button>
                     </div>
                 </div>
             )}
@@ -1482,9 +1505,11 @@ export default function BookingForm() {
                     <button
                         type="button"
                         onClick={addNewCompanion}
-                        className="w-full bg-blue-600 text-white rounded-xl py-3 text-xs font-black shadow-lg hover:translate-y-[-2px] transition-all"
+                        disabled={isAddingCompanion}
+                        className="w-full bg-blue-600 text-white rounded-xl py-3 text-xs font-black shadow-lg hover:translate-y-[-2px] transition-all disabled:opacity-70 disabled:translate-y-0 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
-                        確認新增
+                        {isAddingCompanion ? <RefreshCw size={14} className="animate-spin" /> : null}
+                        {isAddingCompanion ? "新增中..." : "確認新增"}
                     </button>
                 </div>
             )}
@@ -1787,10 +1812,11 @@ export default function BookingForm() {
                                         </button>
                                         <button
                                             type="submit"
-                                            className="flex-[2] py-5 rounded-[2rem] bg-gradient-to-r from-blue-600 to-indigo-700 text-white font-black text-xl shadow-2xl shadow-blue-200 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3 group"
+                                            disabled={isSubmitting}
+                                            className="flex-[2] py-5 rounded-[2rem] bg-gradient-to-r from-blue-600 to-indigo-700 text-white font-black text-xl shadow-2xl shadow-blue-200 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3 group disabled:opacity-70 disabled:scale-100 disabled:cursor-not-allowed"
                                         >
-                                            確認送出預約
-                                            <Send className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                                            {isSubmitting ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />}
+                                            {isSubmitting ? "正在送出預約..." : "確認送出預約"}
                                         </button>
                                     </div>
                                     <p className="text-center text-slate-400 text-[10px] font-bold uppercase tracking-widest">

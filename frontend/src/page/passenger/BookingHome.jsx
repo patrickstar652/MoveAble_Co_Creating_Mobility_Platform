@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import dayjs from "dayjs";
@@ -7,7 +7,7 @@ import { History, Car, MapPin, Calendar, Phone, AlertCircle, ChevronRight, Plus,
 import LocationPicker from "../../component/LocationPicker";
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
-
+const AUTO_REFRESH_MS = 10000; // 每 10 秒自動重整一次行程狀態，方便未來修改或對接 Trigger
 
 export default function BookingHome() {
     const navigate = useNavigate();
@@ -25,6 +25,7 @@ export default function BookingHome() {
             setActiveTab('booking');
         }
     }, [location.search]);
+
     const [latestReservation, setLatestReservation] = useState(null);
     const [activeTrip, setActiveTrip] = useState(null); // 進行中或即將到來的行程
     const [returnTripTarget, setReturnTripTarget] = useState(null); // 專門用於回程建議的去程紀錄
@@ -59,95 +60,104 @@ export default function BookingHome() {
         }
     }); // 紀錄使用者點擊「不需回程」的行程 ID 清單 (持久化)
 
-    // Fetch latest reservation to decide state
-    useEffect(() => {
-        const fetchLatestData = async () => {
-            try {
-                const userId = user?.user_id || user?.id;
-                if (!userId) return;
+    // =========================================================================
+    // [核心] 模組化資料抓取函數 - 方便未來外部 Trigger 或是手動重整時呼叫
+    // =========================================================================
+    const fetchAllData = useCallback(async (silent = false) => {
+        const userId = user?.user_id || user?.id;
+        if (!userId) return;
 
-                const response = await axios.get(
-                    `${API_BASE_URL}/reservations/?user_id=${userId}`
+        try {
+            // 1. 抓取行程與常見地點 (平行執行提升效率)
+            const [resResponse, locResponse] = await Promise.all([
+                axios.get(`${API_BASE_URL}/reservations/?user_id=${userId}`),
+                axios.get(`${API_BASE_URL}/frequent-locations/?user_id=${userId}`).catch(() => ({ data: [] }))
+            ]);
+
+            const data = resResponse.data;
+            setFrequentLocations(locResponse.data);
+
+            // --- 行程分類處理 ---
+            const activeTrips = data.filter(item =>
+                ['en_route', 'arrived'].includes(item.status)
+            ).sort((a, b) => new Date(a.ride_date || a.datetime) - new Date(b.ride_date || b.datetime));
+
+            const upcomingTrips = data.filter(item =>
+                ['scheduled', 'pending'].includes(item.status)
+            ).sort((a, b) => new Date(a.ride_date || a.datetime) - new Date(b.ride_date || b.datetime));
+
+            if (activeTrips.length > 0) {
+                setActiveTrip({ ...activeTrips[0], type: 'active' });
+                setLatestReservation(activeTrips[0]);
+            } else if (upcomingTrips.length > 0) {
+                setActiveTrip({ ...upcomingTrips[0], type: 'upcoming' });
+                setLatestReservation(upcomingTrips[0]);
+            } else {
+                setActiveTrip(null);
+                setLatestReservation(null);
+            }
+
+            // --- 回程建議判斷 ---
+            const completedOutbound = data.filter(item =>
+                item.status === 'completed' && (item.ride_type === 'go' || !item.ride_type)
+            ).sort((a, b) => {
+                const dateB = dayjs(b.ride_date || b.datetime);
+                const dateA = dayjs(a.ride_date || a.datetime);
+                return dateB.diff(dateA);
+            })[0];
+
+            if (completedOutbound) {
+                const now = dayjs();
+                const completedTime = dayjs(completedOutbound.completed_at || completedOutbound.ride_date || completedOutbound.datetime);
+                const hasActiveReturn = data.some(item =>
+                    item.ride_type === 'return' && ['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'].includes(item.status)
                 );
-                const data = response.data;
 
-                // Fetch Frequent Locations
-                try {
-                    const locRes = await axios.get(`${API_BASE_URL}/frequent-locations/?user_id=${userId}`);
-                    setFrequentLocations(locRes.data);
-                } catch (e) {
-                    console.error("Failed to fetch frequent locations");
-                }
-
-                // 1. 優先找「司機前來中」與「已抵達」的行程 (en_route, arrived)
-                const activeTrips = data.filter(item =>
-                    ['en_route', 'arrived'].includes(item.status)
-                ).sort((a, b) => new Date(a.ride_date || a.datetime) - new Date(b.ride_date || b.datetime));
-
-                // 2. 其次找「即將到來」的行程 (scheduled, pending)
-                const upcomingTrips = data.filter(item =>
-                    ['scheduled', 'pending'].includes(item.status)
-                ).sort((a, b) => new Date(a.ride_date || a.datetime) - new Date(b.ride_date || b.datetime));
-
-                if (activeTrips.length > 0) {
-                    setActiveTrip({ ...activeTrips[0], type: 'active' });
-                    setLatestReservation(activeTrips[0]);
-                } else if (upcomingTrips.length > 0) {
-                    setActiveTrip({ ...upcomingTrips[0], type: 'upcoming' });
-                    setLatestReservation(upcomingTrips[0]);
-                } else {
-                    setActiveTrip(null);
-                    setLatestReservation(null);
-                }
-
-                // [NEW] 獨立判斷是否需要「回程建議」
-                // 規則：最近 12 小時內有「去程」完成，且目前沒有「進行中/已預約」的回程
-                const completedOutbound = data.filter(item =>
-                    item.status === 'completed' && (item.ride_type === 'go' || !item.ride_type)
-                ).sort((a, b) => {
-                    const dateB = dayjs(b.ride_date || b.datetime);
-                    const dateA = dayjs(a.ride_date || a.datetime);
-                    return dateB.diff(dateA);
-                })[0];
-
-                if (completedOutbound) {
-                    const now = dayjs();
-                    const completedTime = dayjs(completedOutbound.completed_at || completedOutbound.ride_date || completedOutbound.datetime);
-                    const hasActiveReturn = data.some(item =>
-                        item.ride_type === 'return' && ['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'].includes(item.status)
-                    );
-
-                    // 檢查是否在 12 小時內 (43200000 毫秒)
-                    if (completedTime.isValid() && now.diff(completedTime) < 12 * 60 * 60 * 1000 && !hasActiveReturn) {
-                        setReturnStatus('return_needed');
-                        setReturnTripTarget(completedOutbound);
-                    } else {
-                        setReturnStatus('normal');
-                        setReturnTripTarget(null);
-                    }
+                if (completedTime.isValid() && now.diff(completedTime) < 12 * 60 * 60 * 1000 && !hasActiveReturn) {
+                    setReturnStatus('return_needed');
+                    setReturnTripTarget(completedOutbound);
                 } else {
                     setReturnStatus('normal');
                     setReturnTripTarget(null);
                 }
-            } catch (err) {
-                console.error("Failed to fetch data", err);
+            } else {
+                setReturnStatus('normal');
+                setReturnTripTarget(null);
             }
-        };
-        fetchLatestData();
 
-        // Fetch products
-        const fetchProducts = async () => {
-            setIsProductLoading(true);
-            try {
-                const res = await axios.get(`${API_BASE_URL}/products/`);
-                setProducts(res.data);
-            } catch (err) {
-                console.error("Failed to fetch products", err);
+            // 2. 抓取加值服務產品 (如果是自動重整，可以考慮跳過或降低頻率)
+            if (!silent) {
+                setIsProductLoading(true);
+                try {
+                    const prodRes = await axios.get(`${API_BASE_URL}/products/`);
+                    setProducts(prodRes.data);
+                } catch (e) {
+                    console.error("Failed to fetch products", e);
+                } finally {
+                    setIsProductLoading(false);
+                }
             }
-            setIsProductLoading(false);
-        };
-        fetchProducts();
+
+        } catch (err) {
+            console.error("[BookingHome] Failed to fetch data", err);
+        }
     }, [user]);
+
+    // =========================================================================
+    // [副作用] 初始化與自動計時器
+    // =========================================================================
+    useEffect(() => {
+        // 初次執行
+        fetchAllData();
+
+        // 設定自動重整計時器
+        const timer = setInterval(() => {
+            console.log("[BookingHome] Auto-refreshing status...");
+            fetchAllData(true); // 靜默重整，不顯示 Loading 狀態以優化體驗
+        }, AUTO_REFRESH_MS);
+
+        return () => clearInterval(timer);
+    }, [fetchAllData]);
 
     // Format Helpers
     const formatDate = (dateString) => {
