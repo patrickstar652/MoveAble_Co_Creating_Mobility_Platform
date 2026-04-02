@@ -16,44 +16,44 @@ export default function LoginView({ onLogin, onNavigate, isLoading, errorMessage
 
   const renderResetFlow = () => {
     if (resetStep === 1) return (
-        <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-            <h2 className="text-2xl font-black text-slate-800">重設您的密碼</h2>
-            <p className="text-sm font-bold text-slate-400">請輸入註冊的手機號碼，系統將發送簡訊驗證碼給您。</p>
-            <div className="space-y-2">
-                <label className={labelStyle}>手機號碼</label>
-                <input type="tel" placeholder="0911222333" className={inputStyle} />
-            </div>
-            <button onClick={() => setResetStep(2)} className="w-full bg-slate-900 text-white py-4 rounded-2xl font-black shadow-xl shadow-slate-200 hover:bg-blue-600 transition-all active:scale-95">發送驗證碼</button>
-            <button onClick={() => setResetStep(0)} className="w-full text-sm font-bold text-slate-400 hover:text-slate-600">返回登入</button>
+      <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+        <h2 className="text-2xl font-black text-slate-800">重設您的密碼</h2>
+        <p className="text-sm font-bold text-slate-400">請輸入註冊的手機號碼，系統將發送簡訊驗證碼給您。</p>
+        <div className="space-y-2">
+          <label className={labelStyle}>手機號碼</label>
+          <input type="tel" placeholder="0911222333" className={inputStyle} />
         </div>
+        <button onClick={() => setResetStep(2)} className="w-full bg-slate-900 text-white py-4 rounded-2xl font-black shadow-xl shadow-slate-200 hover:bg-blue-600 transition-all active:scale-95">發送驗證碼</button>
+        <button onClick={() => setResetStep(0)} className="w-full text-sm font-bold text-slate-400 hover:text-slate-600">返回登入</button>
+      </div>
     );
     if (resetStep === 2) return (
-        <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-             <h2 className="text-2xl font-black text-slate-800">輸入驗證碼</h2>
-             <p className="text-emerald-500 text-sm font-black flex items-center gap-1"><CheckCircle2 size={16} /> 驗證碼已送至 0911****33</p>
-             <div className="space-y-2">
-                <label className={labelStyle}>6 位數驗證碼</label>
-                <input type="text" placeholder="123456" className={inputStyle + " text-center tracking-[1em] font-black italic"} maxLength="6" />
-             </div>
-             <button onClick={() => setResetStep(3)} className="w-full bg-slate-900 text-white py-4 rounded-2xl font-black shadow-xl shadow-slate-200 hover:bg-blue-600 transition-all active:scale-95">完成驗證</button>
+      <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+        <h2 className="text-2xl font-black text-slate-800">輸入驗證碼</h2>
+        <p className="text-emerald-500 text-sm font-black flex items-center gap-1"><CheckCircle2 size={16} /> 驗證碼已送至 0911****33</p>
+        <div className="space-y-2">
+          <label className={labelStyle}>6 位數驗證碼</label>
+          <input type="text" placeholder="123456" className={inputStyle + " text-center tracking-[1em] font-black italic"} maxLength="6" />
         </div>
+        <button onClick={() => setResetStep(3)} className="w-full bg-slate-900 text-white py-4 rounded-2xl font-black shadow-xl shadow-slate-200 hover:bg-blue-600 transition-all active:scale-95">完成驗證</button>
+      </div>
     );
     if (resetStep === 3) return (
-        <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-             <h2 className="text-2xl font-black text-slate-800">設定新密碼</h2>
-             <p className="text-sm font-bold text-slate-400">請輸入一組新的安全登入密碼。</p>
-             <div className="space-y-4">
-                <div>
-                   <label className={labelStyle}>新密碼</label>
-                   <input type="password" placeholder="至少 6 位字元" className={inputStyle} />
-                </div>
-                <div>
-                   <label className={labelStyle}>確認新密碼</label>
-                   <input type="password" placeholder="再次確認密碼" className={inputStyle} />
-                </div>
-             </div>
-             <button onClick={() => setResetStep(0)} className="w-full bg-blue-600 text-white py-4 rounded-2xl font-black shadow-xl shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95">確認修改並登入</button>
+      <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+        <h2 className="text-2xl font-black text-slate-800">設定新密碼</h2>
+        <p className="text-sm font-bold text-slate-400">請輸入一組新的安全登入密碼。</p>
+        <div className="space-y-4">
+          <div>
+            <label className={labelStyle}>新密碼</label>
+            <input type="password" placeholder="至少 6 位字元" className={inputStyle} />
+          </div>
+          <div>
+            <label className={labelStyle}>確認新密碼</label>
+            <input type="password" placeholder="再次確認密碼" className={inputStyle} />
+          </div>
         </div>
+        <button onClick={() => setResetStep(0)} className="w-full bg-blue-600 text-white py-4 rounded-2xl font-black shadow-xl shadow-blue-100 hover:bg-blue-700 transition-all active:scale-95">確認修改並登入</button>
+      </div>
     );
     return null;
   };
@@ -66,15 +66,15 @@ export default function LoginView({ onLogin, onNavigate, isLoading, errorMessage
 
       <div className={cardStyle}>
         <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50/50 rounded-full -mr-16 -mt-16 blur-2xl"></div>
-        
+
         {resetStep === 0 ? (
           <form onSubmit={handleLogin} className="relative z-10 animate-in fade-in duration-500">
             <div className="mb-10 text-center">
-               <div className="w-16 h-16 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-blue-200">
-                 <ShieldCheck size={32} />
-               </div>
-               <h1 className="text-3xl font-black text-slate-800 tracking-tight">歡迎回來</h1>
-               <p className="text-slate-400 text-sm font-bold mt-2">請登入您的帳號以享受完整服務</p>
+              <div className="w-16 h-16 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-blue-200">
+                <ShieldCheck size={32} />
+              </div>
+              <h1 className="text-3xl font-black text-slate-800 tracking-tight">歡迎回來</h1>
+              <p className="text-slate-400 text-sm font-bold mt-2">請登入您的帳號以享受完整服務</p>
             </div>
 
             {errorMessage && (
@@ -103,8 +103,6 @@ export default function LoginView({ onLogin, onNavigate, isLoading, errorMessage
 
               <div>
                 <div className="flex justify-between items-center mb-2">
-                   <label className={labelStyle + " mb-0"}>登入密碼</label>
-                   <button type="button" onClick={() => setResetStep(1)} className="text-[10px] font-black text-blue-500 hover:text-blue-700">忘記密碼？</button>
                 </div>
                 <div className="relative">
                   <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" />
@@ -137,7 +135,7 @@ export default function LoginView({ onLogin, onNavigate, isLoading, errorMessage
                 onClick={() => onNavigate("/register")}
                 className="w-full bg-emerald-50 text-emerald-700 border border-emerald-100 py-4 rounded-2xl font-black text-sm hover:bg-emerald-100 transition-all flex items-center justify-center gap-2"
               >
-                <UserPlus size={18} /> 開啟新生活
+                <UserPlus size={18} /> 我要加入
               </button>
             </div>
           </form>
