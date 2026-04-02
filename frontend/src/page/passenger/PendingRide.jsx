@@ -1,54 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useNavigate, useLocation, Navigate } from 'react-router-dom';
-import axios from 'axios';
 import dayjs from 'dayjs';
 import { Search, MapPin, Navigation, Calendar, Clock, Edit3, HeartPulse, User, X } from 'lucide-react';
-
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+import { useRideStatus } from '../../hooks/useRideStatus';
 
 export default function PendingRide() {
     const navigate = useNavigate();
     const location = useLocation();
     const { rideId, form } = location.state || {};
-    const [secondsElapsed, setSecondsElapsed] = useState(0);
-    const [isAbandoned, setIsAbandoned] = useState(false);
 
-    useEffect(() => {
-        if (!rideId || !form) return;
-
-        // 計時器動畫用
-        const timeInterval = setInterval(() => {
-            setSecondsElapsed(prev => prev + 1);
-        }, 1000);
-
-        // API 輪詢檢查狀態
-        const pollInterval = setInterval(async () => {
-            try {
-                const response = await axios.get(`${API_BASE_URL}/rides/${rideId}/`);
-                if (response.data && response.data.status === 'scheduled') {
-                    clearInterval(pollInterval);
-                    clearInterval(timeInterval);
-                    navigate('/booking/success', { replace: true, state: { ride: response.data, form } });
-                } else if (response.data && response.data.status === 'cancelled') {
-                    clearInterval(pollInterval);
-                    clearInterval(timeInterval);
-                    alert("十分抱歉，您的行程已被取消，請重新預約。");
-                    navigate('/booking/form', { replace: true });
-                } else if (response.data && response.data.status === 'abandoned') {
-                    clearInterval(pollInterval);
-                    clearInterval(timeInterval);
-                    setIsAbandoned(true);
-                }
-            } catch (err) {
-                console.error("狀態查詢錯誤:", err);
-            }
-        }, 3000); // 每 3 秒查詢一次
-
-        return () => {
-            clearInterval(timeInterval);
-            clearInterval(pollInterval);
-        };
-    }, [rideId, form, navigate]);
+    // 使用提取出的 Hook 處理輪詢、計時與跳轉邏輯
+    const { secondsElapsed, isAbandoned } = useRideStatus(rideId, form);
 
     // 回滾檢查：若沒有資料直接導回首頁或表單
     if (!rideId || !form) {
