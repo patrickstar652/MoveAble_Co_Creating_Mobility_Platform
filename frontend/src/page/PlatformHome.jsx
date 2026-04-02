@@ -100,7 +100,7 @@ export default function PlatformHome() {
                         <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">共創平台</span>
                     </h1>
                     <p className="text-slate-500 font-medium text-lg md:text-xl max-w-xl mx-auto leading-relaxed">
-                        我們致力提供專業、安全且貼心的無障礙乘車體驗，串聯需求者與專業司機，共同打造友善的移動社會。
+                        我們致力提供專業、安全且貼心的無障礙乘車體驗，共同打造友善的移動社會。
                     </p>
                 </header>
 
@@ -128,36 +128,58 @@ export default function PlatformHome() {
                 )}
 
                 {/* Main Action Grid */}
-                <div className="max-w-2xl mx-auto">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-300">
                     {/* Passenger Entry */}
-                    <div className="animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-300">
-                        <button
-                            onClick={() => navigate(isLoggedIn ? '/booking' : '/login')}
-                            className="w-full group relative overflow-hidden h-[400px] bg-gradient-to-br from-blue-600 to-indigo-700 p-10 rounded-[3rem] shadow-3xl shadow-blue-200/50 text-left active:scale-[0.98] transition-all hover:-translate-y-2 hover:shadow-blue-300/60"
-                        >
-                            <div className="absolute top-0 right-0 p-12 opacity-10 group-hover:scale-125 transition-transform duration-700 ease-out">
-                                <Car size={240} />
+                    <button
+                        onClick={() => navigate(isLoggedIn ? '/booking' : '/login')}
+                        className="group relative overflow-hidden h-[360px] bg-gradient-to-br from-blue-600 to-indigo-700 p-10 rounded-[3rem] shadow-2xl shadow-blue-200/50 text-left active:scale-[0.98] transition-all hover:-translate-y-2 hover:shadow-blue-300/60"
+                    >
+                        <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:scale-125 transition-transform duration-700 ease-out">
+                            <Car size={200} />
+                        </div>
+
+                        <div className="h-full flex flex-col justify-between relative z-10">
+                            <div className="bg-white/20 w-16 h-16 rounded-3xl flex items-center justify-center backdrop-blur-lg border border-white/30 shadow-xl group-hover:rotate-12 transition-transform">
+                                <Car size={36} className="text-white" />
                             </div>
 
-                            <div className="h-full flex flex-col justify-between relative z-10">
-                                <div className="flex justify-between items-start">
-                                    <div className="bg-white/20 w-16 h-16 rounded-3xl flex items-center justify-center backdrop-blur-lg border border-white/30 shadow-xl group-hover:rotate-12 transition-transform">
-                                        <Car size={36} className="text-white" />
-                                    </div>
-                                </div>
-
-                                <div className="space-y-4">
-                                    <h2 className="text-4xl font-black text-white">安心搭車行</h2>
-                                    <p className="text-blue-50/80 text-lg font-medium leading-relaxed max-w-[240px]">
-                                        為行動不便者提供最舒適專業的乘車體驗。
-                                    </p>
-                                    <div className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 border border-white/30 backdrop-blur-md rounded-2xl text-white font-bold transition-colors">
-                                        立即預約 <ChevronRight size={18} />
-                                    </div>
+                            <div className="space-y-3">
+                                <h2 className="text-3xl font-black text-white">安心搭車行</h2>
+                                <p className="text-blue-50/80 text-base font-medium leading-relaxed max-w-[200px]">
+                                    為行動不便者提供最舒適專業的乘車體驗。
+                                </p>
+                                <div className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 border border-white/30 backdrop-blur-md rounded-2xl text-white font-bold transition-colors">
+                                    立即預約 <ChevronRight size={18} />
                                 </div>
                             </div>
-                        </button>
-                    </div>
+                        </div>
+                    </button>
+
+                    {/* Driver Entry */}
+                    <button
+                        onClick={() => navigate('/login')}
+                        className="group relative overflow-hidden h-[360px] bg-white border border-slate-200 p-10 rounded-[3rem] shadow-xl hover:shadow-2xl hover:border-blue-100 hover:-translate-y-2 transition-all active:scale-[0.98] text-left"
+                    >
+                        <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-125 transition-transform duration-700 ease-out text-slate-900 font-sans">
+                            <Briefcase size={200} />
+                        </div>
+
+                        <div className="h-full flex flex-col justify-between relative z-10">
+                            <div className="bg-slate-900 w-16 h-16 rounded-3xl flex items-center justify-center shadow-lg group-hover:-rotate-12 transition-transform">
+                                <Briefcase size={32} className="text-white" />
+                            </div>
+
+                            <div className="space-y-3">
+                                <h2 className="text-3xl font-black text-slate-800">司機專區</h2>
+                                <p className="text-slate-400 text-base font-medium leading-relaxed max-w-[200px]">
+                                    專業司機管理平台，共同打造友善移動。
+                                </p>
+                                <div className="inline-flex items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-2xl font-bold hover:bg-blue-600 transition-colors">
+                                    進入管理介面 <ChevronRight size={18} />
+                                </div>
+                            </div>
+                        </div>
+                    </button>
                 </div>
 
 
