@@ -134,7 +134,7 @@ export default function PendingRide() {
                                 <div className="relative">
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-50"></div>
                                     <p className="text-xs font-bold text-slate-400 mb-1">上車地點</p>
-                                    <p className="font-bold text-slate-800 text-base">{form.pickup_location}</p>
+                                    <p className="font-bold text-slate-800 text-base">{form.pickup_location || form.pickup_address}</p>
                                     {form.pickup_description && (
                                         <p className="text-xs text-slate-500 mt-1 bg-slate-50 inline-block px-2 py-1 rounded-md">
                                             {form.pickup_description}
@@ -146,7 +146,7 @@ export default function PendingRide() {
                                 <div className="relative">
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-50"></div>
                                     <p className="text-xs font-bold text-slate-400 mb-1">下車地點</p>
-                                    <p className="font-bold text-slate-800 text-base">{form.dropoff_location}</p>
+                                    <p className="font-bold text-slate-800 text-base">{form.dropoff_location || form.dropoff_address}</p>
                                     {form.dropoff_description && (
                                         <p className="text-xs text-slate-500 mt-1 bg-slate-50 inline-block px-2 py-1 rounded-md">
                                             {form.dropoff_description}
@@ -164,8 +164,12 @@ export default function PendingRide() {
                                         <Calendar size={14} />
                                         <span className="text-xs font-bold">乘車時間</span>
                                     </div>
-                                    <p className="text-sm font-black text-slate-700">{dayjs(form.pickup_date).format('YYYY/MM/DD')}</p>
-                                    <p className="text-lg font-black text-blue-600 leading-none mt-1">{dayjs(form.pickup_time).format('HH:mm')}</p>
+                                    <p className="text-sm font-black text-slate-700">
+                                        {form.pickup_date && dayjs(form.pickup_date).isValid() ? dayjs(form.pickup_date).format('YYYY/MM/DD') : (form.pickup_date || '未定')}
+                                    </p>
+                                    <p className="text-lg font-black text-blue-600 leading-none mt-1">
+                                        {form.pickup_time && dayjs(form.pickup_time).isValid() ? dayjs(form.pickup_time).format('HH:mm') : (form.pickup_time || '未定')}
+                                    </p>
                                 </div>
 
                                 <div className="space-y-1 bg-slate-50/50 p-4 rounded-2xl border border-slate-100/50 flex flex-col justify-center">

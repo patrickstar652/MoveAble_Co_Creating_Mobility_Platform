@@ -74,6 +74,8 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
                     form: { 
                         ...payload, 
                         passenger_name: returnTripTarget.passenger_name || returnTripTarget.passenger?.passenger_name || user?.passenger_name || user?.name || user?.user_name || "我的行程",
+                        pickup_location: returnPickup,
+                        dropoff_location: returnDropoff,
                         pickup_date: payload.ride_date,
                         pickup_time: payload.ride_date,
                         special_needs: (returnTripTarget.need_stair || returnTripTarget.rawData?.need_stair) ? ["需要爬梯機"] : [],
