@@ -22,7 +22,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 
 // 1. 定義狀態對應的顯示文字與顏色
-// 狀態流程: pending_accept -> confirmed -> heading -> arrived -> onboard -> completed
+// 狀態流程: pending_accept -> scheduled -> en_route -> arrived -> in_progress -> completed
 const STATUS_CONFIG = {
   pending_accept: {
     text: "待接單",
@@ -34,15 +34,15 @@ const STATUS_CONFIG = {
     text: "已排程",
     color: "bg-blue-100 text-blue-700",
     nextAction: "前往載客中",
-    nextStatus: "heading",
+    nextStatus: "en_route",
   },
   confirmed: {
     text: "預約成功",
     color: "bg-blue-100 text-blue-700",
     nextAction: "前往載客中",
-    nextStatus: "heading",
+    nextStatus: "en_route",
   },
-  heading: {
+  en_route: {
     text: "前往載客中",
     color: "bg-indigo-100 text-indigo-700",
     nextAction: "已抵達",
@@ -52,9 +52,9 @@ const STATUS_CONFIG = {
     text: "已抵達",
     color: "bg-amber-100 text-amber-700",
     nextAction: "去程進行中",
-    nextStatus: "onboard",
+    nextStatus: "in_progress",
   },
-  onboard: {
+  in_progress: {
     text: "去程進行中",
     color: "bg-purple-100 text-purple-700",
     nextAction: "已抵達",
@@ -166,12 +166,12 @@ export default function Order() {
 
         // 判斷是否為待接單（已排程但尚未確認接單）
         const isPendingAccept =
-          item.status === "scheduled" && !item.assigned_driver_at;
+          item.status === "pending" && !item.assigned_driver_at;
         const statusKey = isPendingAccept
           ? "pending_accept"
           : STATUS_CONFIG[item.status]
             ? item.status
-            : "confirmed";
+            : "scheduled";
 
         return {
           id: `ORD-${item.id}`,
@@ -240,7 +240,7 @@ export default function Order() {
       confirmMessage = "確定已抵達目的地並完成訂單嗎？";
     } else if (newStatus === "arrived") {
       confirmMessage = "確定已抵達上車點嗎？";
-    } else if (newStatus === "onboard") {
+    } else if (newStatus === "in_progress") {
       confirmMessage = "確定開始行程嗎？（乘客已上車）";
     }
 
@@ -333,12 +333,10 @@ export default function Order() {
       if (filterStatus === "active") {
         result = result.filter((b) =>
           [
-            "confirmed",
             "scheduled",
-            "heading",
+            "en_route",
             "arrived",
-            "onboard",
-            "ongoing",
+            "in_progress",
           ].includes(b.status),
         );
       } else if (filterStatus === "pending_accept") {
@@ -366,12 +364,10 @@ export default function Order() {
       completed: bookings.filter((b) => b.status === "completed").length,
       active: bookings.filter((b) =>
         [
-          "confirmed",
           "scheduled",
-          "heading",
+          "en_route",
           "arrived",
-          "onboard",
-          "ongoing",
+          "in_progress",
         ].includes(b.status),
       ).length,
       pendingAccept: bookings.filter((b) => b.status === "pending_accept")

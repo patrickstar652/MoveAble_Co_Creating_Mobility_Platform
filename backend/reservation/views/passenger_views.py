@@ -3,11 +3,12 @@
 # ==========================================
 from rest_framework import generics
 from rest_framework.response import Response
+from django.db.models import Prefetch
 from django.utils import timezone
 from datetime import timedelta
 import re
 
-from ..models import Drivers, Rides, Users, Notifications, Passengers, Districts
+from ..models import Drivers, Rides, Users, Notifications, Passengers, Districts, RideCompanions
 from ..serializers import RideSerializer
 
 
@@ -100,7 +101,18 @@ class RideListCreateView(generics.ListCreateAPIView):
     serializer_class = RideSerializer
 
     def get_queryset(self):
-        queryset = Rides.objects.all().select_related('driver', 'passenger').defer('pickup_location', 'dropoff_location').order_by('-created_at')
+        queryset = (
+            Rides.objects.all()
+            .select_related('driver', 'passenger')
+            .prefetch_related(
+                Prefetch(
+                    'ridecompanions_set',
+                    queryset=RideCompanions.objects.select_related('companion'),
+                )
+            )
+            .defer('pickup_location', 'dropoff_location')
+            .order_by('-created_at')
+        )
 
         user_id = self.request.query_params.get('user_id')
         team_id = self.request.query_params.get('team_id')
@@ -128,7 +140,7 @@ class RideListCreateView(generics.ListCreateAPIView):
                 print(f"🚗 自動指派給乘客的偏好司機：Driver ID {driver.driver_id}")
 
         # 決定訂單狀態
-        final_status = 'scheduled'
+        final_status = 'pending'
 
         if driver and ride_date:
             buffer_hours = 2
@@ -138,11 +150,11 @@ class RideListCreateView(generics.ListCreateAPIView):
             has_conflict = Rides.objects.filter(
                 driver=driver,
                 ride_date__range=(min_time, max_time),
-                status__in=['scheduled', 'ongoing']
+                status__in=['scheduled', 'in_progress']
             ).exists()
 
             if has_conflict:
-                final_status = 'scheduled'
+                final_status = 'pending'
 
         ride = serializer.save(
             driver=driver,

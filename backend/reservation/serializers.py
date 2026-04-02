@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 from .models import (
     Users, Drivers, Passengers, Companions,
@@ -90,6 +91,15 @@ class RideSerializer(serializers.ModelSerializer):
 
     passenger_name = serializers.SerializerMethodField()
     driver_name = serializers.SerializerMethodField()
+    companions = serializers.SerializerMethodField()
+    companion_id = serializers.SerializerMethodField()
+    companion_name = serializers.SerializerMethodField()
+    companion_phone = serializers.SerializerMethodField()
+    companion_ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        write_only=True,
+        required=False,
+    )
 
     def get_passenger_name(self, obj):
         if obj.passenger:
@@ -101,6 +111,53 @@ class RideSerializer(serializers.ModelSerializer):
             return obj.driver.driver_name
         return None
 
+    def get_companions(self, obj):
+        return [
+            {
+                'companion_id': companion.companion_id,
+                'name': companion.name,
+                'companion_phone_number': companion.companion_phone_number,
+                'relationship': companion.relationship,
+                'is_primary_contactor': getattr(companion, 'is_primary_contactor', False),
+            }
+            for companion in obj.companions
+        ]
+
+    def get_companion_id(self, obj):
+        return obj.companion_id
+
+    def get_companion_name(self, obj):
+        companion = obj.companion
+        return companion.name if companion else None
+
+    def get_companion_phone(self, obj):
+        companion = obj.companion
+        return companion.companion_phone_number if companion else None
+
+    def _replace_ride_companions(self, ride, companion_ids):
+        RideCompanions.objects.filter(ride=ride).delete()
+        if not companion_ids:
+            return
+
+        RideCompanions.objects.bulk_create(
+            [RideCompanions(ride=ride, companion_id=companion_id) for companion_id in companion_ids]
+        )
+
+    @transaction.atomic
+    def create(self, validated_data):
+        companion_ids = validated_data.pop('companion_ids', [])
+        ride = super().create(validated_data)
+        self._replace_ride_companions(ride, companion_ids)
+        return ride
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        companion_ids = validated_data.pop('companion_ids', None)
+        ride = super().update(instance, validated_data)
+        if companion_ids is not None:
+            self._replace_ride_companions(ride, companion_ids)
+        return ride
+
     class Meta:
         model = Rides
         fields = [
@@ -109,7 +166,8 @@ class RideSerializer(serializers.ModelSerializer):
             'is_subsidized',
             'driver', 'driver_name',
             'ride_purpose', 'ride_date',
-            'companion',
+            'companion_id', 'companion_name', 'companion_phone',
+            'companions', 'companion_ids',
             'pickup_address', 'dropoff_address',
             'pickup_location', 'dropoff_location',
             'pickup_description', 'dropoff_description',

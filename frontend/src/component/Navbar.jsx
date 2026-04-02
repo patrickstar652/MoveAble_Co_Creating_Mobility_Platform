@@ -127,6 +127,7 @@ const Navbar = ({ activeNav, setActiveNav }) => {
     2: [
       { label: "行程管理", path: "/driver/schedule" },
       { label: "司機接單", path: "/driver/orders" },
+      { label: "司機小組", path: "/driver/team-schedule" },
     ],
     3: [
       { label: "全域調度中心", path: "/manager/dispatch" },

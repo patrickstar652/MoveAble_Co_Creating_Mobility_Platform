@@ -35,7 +35,7 @@ const getServiceTypeConfig = (serviceType) => {
 };
 
 // 3. 狀態對應顏色 (區分訂單狀態與行程狀態)
-// 狀態流程: confirmed -> heading(前往載客中) -> arrived(已抵達上車點) -> onboard(去程進行中) -> completed(已抵達目的地)
+// 狀態流程: scheduled -> en_route(前往載客中) -> arrived(已抵達上車點) -> in_progress(去程進行中) -> completed(已抵達目的地)
 const getStatusStyle = (status) => {
   const baseStyle = "shadow-sm text-white";
 
@@ -45,6 +45,7 @@ const getStatusStyle = (status) => {
     case "預約中":
       return `${baseStyle} bg-amber-500`;
 
+    case "scheduled":
     case "confirmed":
     case "預約成功":
       return `${baseStyle} bg-blue-600`;
@@ -54,6 +55,7 @@ const getStatusStyle = (status) => {
       return `${baseStyle} bg-red-500`;
 
     // === 行程狀態 ===
+    case "en_route":
     case "heading":
     case "前往載客中":
     case "司機前往中":
@@ -63,6 +65,7 @@ const getStatusStyle = (status) => {
     case "已抵達上車點":
       return `${baseStyle} bg-orange-500`;
 
+    case "in_progress":
     case "onboard":
     case "去程進行中":
     case "行程進行中":
@@ -82,11 +85,14 @@ const translateStatus = (status) => {
   const map = {
     // 訂單狀態
     pending: "預約中",
+    scheduled: "預約成功",
     confirmed: "預約成功",
     cancelled: "已取消",
     // 行程狀態
+    en_route: "司機前往中",
     heading: "司機前往中",
     arrived: "司機已抵達",
+    in_progress: "進行中",
     onboard: "進行中",
     completed: "司機已抵達",
   };
@@ -223,7 +229,7 @@ export default function ReservationHistory() {
         matchesFilter = b.rawStatus === "pending";
       } else if (filterStatus === "active") {
         // 行程中：已接單但還沒抵達目的地
-        matchesFilter = ["confirmed", "heading", "arrived", "onboard"].includes(
+        matchesFilter = ["scheduled", "en_route", "arrived", "in_progress", "confirmed", "heading", "onboard"].includes(
           b.rawStatus,
         );
       } else if (filterStatus === "completed") {
@@ -496,9 +502,9 @@ export default function ReservationHistory() {
                   {/* 右側：狀態與操作 (動態) */}
                   <div
                     className={`p-6 md:w-1/3 flex flex-col justify-between ${
-                      b.rawStatus === "heading" ||
+                      (b.rawStatus === "en_route" || b.rawStatus === "heading") ||
                       b.rawStatus === "arrived" ||
-                      b.rawStatus === "onboard"
+                      (b.rawStatus === "in_progress" || b.rawStatus === "onboard")
                         ? "bg-indigo-50/50"
                         : "bg-slate-50/50"
                     }`}
@@ -513,7 +519,7 @@ export default function ReservationHistory() {
                       </div>
 
                       {/* Status Message / ETA */}
-                      {b.rawStatus === "heading" && (
+                      {(b.rawStatus === "en_route" || b.rawStatus === "heading") && (
                         <div className="text-center md:text-right mb-6">
                           <div className="text-3xl font-bold text-indigo-600 font-mono tracking-tight">
                             ~{generateMockETA()}
@@ -536,7 +542,7 @@ export default function ReservationHistory() {
                           </div>
                         </div>
                       )}
-                      {b.rawStatus === "onboard" && (
+                      {(b.rawStatus === "in_progress" || b.rawStatus === "onboard") && (
                         <div className="text-center md:text-right mb-6">
                           <div className="text-3xl font-bold text-purple-600 font-mono tracking-tight">
                             ~{generateMockETA() + 5}
@@ -553,9 +559,9 @@ export default function ReservationHistory() {
 
                     {/* Actions */}
                     <div className="space-y-2 mt-auto">
-                      {(b.rawStatus === "heading" ||
+                      {((b.rawStatus === "en_route" || b.rawStatus === "heading") ||
                         b.rawStatus === "arrived" ||
-                        b.rawStatus === "onboard") && (
+                        (b.rawStatus === "in_progress" || b.rawStatus === "onboard")) && (
                         <button
                           onClick={() => openTrackingModal(b)}
                           className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2"
@@ -584,7 +590,7 @@ export default function ReservationHistory() {
                       )}
 
                       {(b.rawStatus === "pending" ||
-                        b.rawStatus === "confirmed") && (
+                        (b.rawStatus === "scheduled" || b.rawStatus === "confirmed")) && (
                         <button
                           onClick={() => openCancelModal(b.originalId, b.id)}
                           className="w-full rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 hover:border-red-300 transition-all active:scale-[0.98]"
@@ -621,7 +627,7 @@ export default function ReservationHistory() {
                               onClick={() =>
                                 openTrackingModal({
                                   ...b,
-                                  rawStatus: "heading",
+                                  rawStatus: "en_route",
                                   status: "司機前往中",
                                   pickup: b.dropoff, // 返程的上車點是原來的下車點
                                   dropoff: b.pickup, // 返程的下車點是原來的上車點
@@ -809,7 +815,7 @@ export default function ReservationHistory() {
 
               {/* 司機狀態 */}
               <div className="text-center mb-6">
-                {trackingModal.reservation.rawStatus === "heading" ? (
+                {(trackingModal.reservation.rawStatus === "en_route" || trackingModal.reservation.rawStatus === "heading") ? (
                   <>
                     <div className="mx-auto mb-4 flex size-20 items-center justify-center rounded-full bg-indigo-100 animate-pulse">
                       <svg
@@ -853,7 +859,7 @@ export default function ReservationHistory() {
               </div>
 
               {/* 預計抵達時間 (假資料) */}
-              {trackingModal.reservation.rawStatus === "heading" && (
+              {(trackingModal.reservation.rawStatus === "en_route" || trackingModal.reservation.rawStatus === "heading") && (
                 <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50 mb-6">
                   <div className="text-xs font-semibold text-indigo-600 mb-1">
                     ⏱️ 預計抵達時間

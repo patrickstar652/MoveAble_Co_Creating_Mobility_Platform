@@ -1,7 +1,13 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
 import { useRidesRealtime } from "../../hooks/useRidesRealtime";
+import {
+  supabase,
+  isSupabaseConfigured,
+  warnMissingSupabaseConfig,
+} from "../../lib/supabaseClient";
 import {
   User,
   Clock,
@@ -11,9 +17,10 @@ import {
   AlertTriangle,
   Shield,
   ChevronDown,
+  MapPin,
 } from "lucide-react";
 
-// ─── 狀態 Helper ────────────────────────────────────────────
+//
 const getDriverStatusColor = (status) => {
   switch (status) {
     case "online":
@@ -28,7 +35,7 @@ const getDriverStatusColor = (status) => {
 const getDriverStatusText = (status) => {
   switch (status) {
     case "online":
-      return "上線中";
+      return "上線";
     case "offline":
       return "離線";
     default:
@@ -40,17 +47,17 @@ const getPurposeTag = (purpose) => {
   switch (purpose) {
     case "medical":
       return {
-        label: "🏥 醫療",
+        label: "醫療",
         color: "bg-rose-100 text-rose-800 border border-rose-200",
       };
     case "non_medical":
       return {
-        label: "🚶 非醫療",
+        label: "非醫療",
         color: "bg-indigo-100 text-indigo-800 border border-indigo-200",
       };
     default:
       return {
-        label: `🏷️ ${purpose || "未分類"}`,
+        label: `其他用途 ${purpose || "未填寫"}`,
         color: "bg-gray-100 text-gray-800 border border-gray-200",
       };
   }
@@ -72,32 +79,161 @@ const formatCreatedAt = (value) => {
   return `${year}-${month}-${day} ${hours}:${minutes}`;
 };
 
-// ─── 司機水平時間軸卡片 (Accordion + Light Timeline) ───────────────────────────
+const parseTime = (value) => {
+  if (!value) return 0;
+  const [hours, minutes] = String(value).split(":").map(Number);
+  return (hours || 0) * 60 + (minutes || 0);
+};
+
+const formatTime = (totalMinutes) => {
+  if (!Number.isFinite(totalMinutes)) return "00:00";
+  const normalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const hours = Math.floor(normalized / 60);
+  const minutes = normalized % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(
+    2,
+    "0",
+  )}`;
+};
+
+const RETURN_DRIVER_COLUMNS =
+  "driver_id, driver_name, team_id, has_stair_climber, notes, is_team_leader";
+
+const normalizeDriverId = (value) => {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+  return String(value);
+};
+
+const buildDriverStatusMap = (rows) => {
+  const statusMap = new Map();
+  rows.forEach((row) => {
+    const driverId = normalizeDriverId(row.driver_id);
+    if (!driverId) {
+      return;
+    }
+    statusMap.set(driverId, row.is_online ? "online" : "offline");
+  });
+  return statusMap;
+};
+
+const dedupeDriversById = (drivers) => {
+  const seen = new Set();
+  return drivers.filter((driver) => {
+    const driverId = normalizeDriverId(driver.id);
+    if (!driverId || seen.has(driverId)) {
+      return false;
+    }
+    seen.add(driverId);
+    return true;
+  });
+};
+
+const buildReturnDriverCandidate = ({
+  driver,
+  member,
+  statusMap,
+  districtName = null,
+  distanceMeters = null,
+}) => {
+  const driverId = normalizeDriverId(driver?.driver_id ?? driver?.id ?? member?.id);
+  const numericDistance = Number(distanceMeters);
+  return {
+    id: driverId,
+    name:
+      driver?.driver_name ||
+      driver?.raw_name ||
+      member?.raw_name ||
+      member?.name ||
+      (driverId ? `司機 #${driverId}` : "未命名司機"),
+    raw_name:
+      driver?.driver_name ||
+      driver?.raw_name ||
+      member?.raw_name ||
+      member?.name ||
+      (driverId ? `司機 #${driverId}` : "未命名司機"),
+    team_id: driver?.team_id ?? member?.team_id ?? null,
+    status:
+      statusMap.get(driverId) ||
+      member?.status ||
+      (driver?.status ?? "unknown"),
+    notes: member?.notes ?? driver?.notes ?? "",
+    has_stair_climber:
+      driver?.has_stair_climber ?? member?.has_stair_climber ?? false,
+    is_team_leader: Boolean(driver?.is_team_leader ?? member?.is_leader),
+    today_rides: member?.today_rides || [],
+    today_trip_count: member?.today_trip_count ?? 0,
+    has_schedule_data: Boolean(member),
+    district_name: districtName,
+    distance_meters: Number.isFinite(numericDistance)
+      ? Math.round(numericDistance)
+      : null,
+  };
+};
+
+const hasStairClimberCapability = (driver) => {
+  const value = driver?.has_stair_climber;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value === 1;
+  if (typeof value === "string") {
+    return ["1", "true", "t", "yes", "y"].includes(
+      value.trim().toLowerCase(),
+    );
+  }
+  return false;
+};
+
+const getOrderTimeValue = (order) => {
+  const orderTime = order?.time ? order.time.substring(0, 5) : "12:00";
+  return parseTime(orderTime);
+};
+
+const getMemberScheduleConflict = (member, order) => {
+  const orderTimeValue = getOrderTimeValue(order);
+  const windowStart = orderTimeValue - 60;
+  const windowEnd = orderTimeValue + 60;
+
+  let conflictRide = null;
+  const scheduleItems = (member?.today_rides || []).map((ride) => {
+    const start = parseTime(ride.time);
+    const end = ride.end_time ? parseTime(ride.end_time) : start + 60;
+    return { ...ride, timeVal: start, endTimeVal: end };
+  });
+
+  scheduleItems.forEach((item) => {
+    if (Math.max(windowStart, item.timeVal) < Math.min(windowEnd, item.endTimeVal)) {
+      conflictRide = item;
+    }
+  });
+
+  return {
+    conflictRide,
+    orderTimeValue,
+    windowStart,
+    windowEnd,
+  };
+};
+
+//
 const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  // 時間解析 helper (回傳分鐘數)
-  const parseTime = (str) => {
-    if (!str) return 0;
-    const [h, m] = str.split(":").map(Number);
-    return h * 60 + (m || 0);
-  };
-
   const oTimeStr = order.time ? order.time.substring(0, 5) : "12:00";
-  const oTimeVal = parseTime(oTimeStr);
+  const oTimeVal = getOrderTimeValue(order);
 
-  // 定義時間軸區間：以訂單時間往前推 2 小時，總共顯示 6 個小時 (例如 15:00 ~ 20:00)
+  //
   const windowStartMins = Math.floor(oTimeVal / 60) * 60 - 120;
   const windowEndMins = windowStartMins + 300; // 5 hours width, 6 ticks
 
   const ticks = [0, 1, 2, 3, 4, 5].map((i) => {
     const h = Math.floor(windowStartMins / 60) + i;
-    // 支援跨夜顯示
+    //
     const displayH = h % 24;
     return `${String(displayH).padStart(2, "0")}:00`;
   });
 
-  // 將所有事件統一整理成陣列以便渲染
+  //
   let scheduleItems = (driver.today_rides || []).map((r) => {
     const s = parseTime(r.time);
     const e = parseTime(r.end_time);
@@ -112,7 +248,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
 
   let hasConflict = false;
 
-  // 衝突檢測：判斷此待派訂單時間是否落在任何一個既有行程的時段內
+  //
   scheduleItems.forEach((ev) => {
     if (ev.timeVal <= oTimeVal && oTimeVal < ev.endTimeVal) {
       ev.isConflict = true;
@@ -122,7 +258,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
 
   const tripCount = driver.today_trip_count || 0;
 
-  // 計算座標的 helper (百分比)
+  //
   const getLeftPct = (mins) => {
     return Math.max(0, Math.min(100, ((mins - windowStartMins) / 300) * 100));
   };
@@ -138,7 +274,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
         hasConflict ? "border-rose-300" : "border-slate-200"
       } shadow-sm transition-all mb-2 flex flex-col`}
     >
-      {/* 司機標頭 (點擊可展開折疊) */}
+      {/* */}
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full flex justify-between items-center p-3 transition-colors ${
@@ -180,28 +316,28 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
         </div>
       </button>
 
-      {/* 展開後的內容：亮色系水平時間軸 + 指派按鈕 */}
+      {/* */}
       {isOpen && (
         <div className="absolute top-[calc(100%+12px)] right-0 w-[640px] z-[110] p-5 bg-white border border-slate-200 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.15)] rounded-3xl flex flex-col gap-4">
           <div className="bg-white rounded-xl flex flex-col gap-4 font-mono relative">
-            {/* 左側：時間軸本體 */}
+            {/* */}
             <div className="flex-1 flex flex-col justify-between">
-              {/* 時間軸繪製區 */}
+              {/* */}
               <div className="relative w-full h-[70px] mt-2 mb-2 shrink-0">
-                {/* 橫向主軸線 */}
+                {/* */}
                 <div className="absolute top-[30px] left-0 w-full h-[2px] bg-slate-200 rounded-full"></div>
 
-                {/* 刻度標籤與短線 */}
+                {/* */}
                 {ticks.map((t, i) => (
                   <div key={`tick-${i}`}>
-                    {/* 標籤 */}
+                    {/* */}
                     <div
                       className="absolute top-[-6px] transform -translate-x-1/2 text-[13px] font-bold text-slate-400 select-none"
                       style={{ left: `${i * 20}%` }}
                     >
                       {t}
                     </div>
-                    {/* 短線 */}
+                    {/* */}
                     <div
                       className="absolute top-[26px] w-[2px] h-[10px] bg-slate-300 transform -translate-x-1/2 rounded-full"
                       style={{ left: `${i * 20}%` }}
@@ -209,7 +345,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                   </div>
                 ))}
 
-                {/* 既有排程區塊 */}
+                {/* */}
                 {scheduleItems.map((ev, i) => {
                   if (
                     ev.endTimeVal < windowStartMins ||
@@ -232,17 +368,17 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                     >
                       {width > 12 && (
                         <span>
-                          [ {ev.isConflict ? "❗ 已排程" : "已排程"} ]
+                          [ {ev.isConflict ? "有行程" : "無行程"} ]
                         </span>
                       )}
                     </div>
                   );
                 })}
 
-                {/* 待派單位置指示標記 (固定一段寬度表示) */}
+                {/* */}
                 {(() => {
                   const oLeft = getLeftPct(oTimeVal);
-                  const oWidth = getWidthPct(oTimeVal, oTimeVal + 45); // 視覺佔幅 45 分鐘作為對比
+                  const oWidth = getWidthPct(oTimeVal, oTimeVal + 45); // ??? 45 ???????
                   if (
                     oTimeVal >= windowStartMins &&
                     oTimeVal <= windowEndMins
@@ -254,7 +390,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                         title={`待派單: ${oTimeStr}`}
                       >
                         <span className="bg-white/95 px-2 py-0.5 shadow-sm rounded backdrop-blur-sm">
-                          [ 此單 ]
+                          [ 此? ]
                         </span>
                       </div>
                     );
@@ -263,13 +399,13 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                 })()}
               </div>
 
-              {/* 狀態列 與 操作按鈕 (並排) */}
+              {/* */}
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-5">
                 <div className="text-[14px] flex items-center gap-2.5 font-bold tracking-wide">
                   狀態：
                   {hasConflict ? (
                     <span className="text-rose-600 flex items-center gap-1.5 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
-                      <span>✕</span> 時段重疊
+                      <span>✕</span> 有行程
                     </span>
                   ) : (
                     <span className="text-emerald-600 flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
@@ -278,18 +414,19 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                   )}
                 </div>
 
-                {/* 右側：指派按鈕 */}
+                {/* */}
                 <div className="w-[140px] shrink-0">
                   <button
-                    disabled={isGrabbing}
+                    disabled={isGrabbing || hasConflict}
                     onClick={(e) => {
+                      if (hasConflict) return;
                       e.stopPropagation();
                       if (
                         window.confirm(
-                          `確定要將這筆訂單指派給【${
+                          `確定要將這筆訂單指派給 ${
                             driver.raw_name || driver.name
-                          }】嗎？\n${
-                            hasConflict ? "⚠️ 警告：此司機時段有重疊！\n\n" : ""
+                          } 嗎？\n${
+                            hasConflict ? "注意：這位司機目前有時間衝突。\n\n" : ""
                           }`,
                         )
                       ) {
@@ -299,7 +436,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                     }}
                     className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-widest shadow-sm transition-all flex items-center justify-center gap-2 ${
                       hasConflict
-                        ? "bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 disabled:opacity-50"
+                        ? "bg-slate-100 text-slate-400 border border-slate-200 disabled:opacity-100 cursor-not-allowed"
                         : "bg-slate-800 text-white border border-transparent hover:bg-slate-700 disabled:opacity-50 hover:-translate-y-0.5 active:translate-y-0"
                     }`}
                   >
@@ -324,7 +461,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                         ></path>
                       </svg>
                     ) : (
-                      "指派給他"
+                      hasConflict ? "無法指派" : "指派給他"
                     )}
                   </button>
                 </div>
@@ -337,7 +474,1098 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
   );
 };
 
-// ─── 訂單卡片元件 ────────────────────────────────────────────
+function ReturnAssignmentSection({
+  title,
+  description,
+  emptyText,
+  children,
+}) {
+  const hasContent = React.Children.toArray(children).length > 0;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5">
+        {title}
+      </div>
+      {description ? (
+        <p className="px-4 pb-3 pt-2 text-xs leading-6 text-slate-500 sm:px-5">
+          {description}
+        </p>
+      ) : null}
+      {hasContent ? (
+        <div className={description ? "" : "border-t border-slate-100"}>
+          {children}
+        </div>
+      ) : (
+        <div className="border-t border-dashed border-slate-200 px-4 py-5 text-sm text-slate-400 sm:px-5">
+          {emptyText}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ReturnDriverCard({
+  driver,
+  order,
+  isGrabbing,
+  onAssign,
+  showConflictInfo = false,
+  showNearbyMeta = false,
+}) {
+  const scheduleState = showConflictInfo && driver.has_schedule_data
+    ? getMemberScheduleConflict(driver, order)
+    : null;
+  const hasConflict = Boolean(scheduleState?.conflictRide);
+  const hasStairClimber = hasStairClimberCapability(driver);
+  const distanceLabel =
+    showNearbyMeta && driver.district_name && driver.distance_meters !== null
+      ? `${driver.district_name} ${driver.distance_meters}m`
+      : null;
+  const scheduleText = driver.has_schedule_data
+    ? `${formatTime(scheduleState?.orderTimeValue || getOrderTimeValue(order))} ${
+        hasConflict ? "有行程" : "無行程"
+      }`
+    : `${formatTime(getOrderTimeValue(order))} 無行程`;
+  const statusDotClass =
+    driver.status === "online"
+      ? "bg-emerald-400 shadow-[0_0_12px_rgba(74,222,128,0.55)]"
+      : driver.status === "offline"
+        ? "bg-slate-500"
+        : "bg-amber-400";
+
+  return (
+    <div className="border-b border-white/10 last:border-b-0">
+      <div className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1.75fr)_112px_minmax(0,1.3fr)_92px] md:items-center">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className={`h-3 w-3 shrink-0 rounded-full ${statusDotClass}`}
+              aria-hidden="true"
+            />
+            <span className="truncate text-[15px] font-semibold text-slate-100">
+              {driver.raw_name || driver.name}
+            </span>
+            {driver.is_team_leader ? (
+              <span className="rounded-full border border-indigo-400/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
+                組長
+              </span>
+            ) : null}
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
+              ID {driver.id}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-1 ${
+                hasStairClimber
+                  ? "border border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+                  : "border border-white/10 bg-white/5 text-slate-400"
+              }`}
+            >
+              {hasStairClimber ? "有" : "無"}
+            </span>
+            {driver.notes ? (
+              <span className="max-w-full truncate rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-slate-300">
+                {driver.notes}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="text-sm font-semibold text-slate-200 md:text-center">
+          {driver.today_trip_count || 0} 趟
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-sm text-slate-200 md:justify-start">
+          {distanceLabel ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/25 bg-fuchsia-500/10 px-2.5 py-1 text-xs font-semibold text-fuchsia-200">
+              <MapPin className="h-3.5 w-3.5" />
+              {distanceLabel}
+            </span>
+          ) : null}
+          <span
+            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
+              hasConflict
+                ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
+                : "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+            }`}
+          >
+            [ {scheduleText} ]
+          </span>
+        </div>
+
+        <div className="md:justify-self-end">
+          <button
+            type="button"
+            disabled={isGrabbing || hasConflict}
+            onClick={() => onAssign(driver, hasConflict)}
+            className={`w-full rounded-lg border px-4 py-2 text-sm font-bold tracking-wide transition-colors md:w-[84px] ${
+              isGrabbing || hasConflict
+                ? "cursor-not-allowed border-white/10 bg-white/5 text-slate-500"
+                : "border-slate-500 bg-white/5 text-slate-100 hover:border-slate-300 hover:bg-white/10"
+            }`}
+          >
+            [指派]
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReturnDriverTableRow({
+  driver,
+  order,
+  isGrabbing,
+  onAssign,
+  showConflictInfo = false,
+  showNearbyMeta = false,
+}) {
+  const scheduleState = showConflictInfo && driver.has_schedule_data
+    ? getMemberScheduleConflict(driver, order)
+    : null;
+  const hasConflict = Boolean(scheduleState?.conflictRide);
+  const hasStairClimber = hasStairClimberCapability(driver);
+  const distanceLabel =
+    showNearbyMeta && driver.district_name && driver.distance_meters !== null
+      ? `${driver.district_name} ${driver.distance_meters}m`
+      : null;
+  const scheduleText = driver.has_schedule_data
+    ? `${formatTime(scheduleState?.orderTimeValue || getOrderTimeValue(order))} ${
+        hasConflict ? "有行程" : "無行程"
+      }`
+    : `${formatTime(getOrderTimeValue(order))} 無行程`;
+  const statusDotClass =
+    driver.status === "online"
+      ? "bg-emerald-400 shadow-[0_0_12px_rgba(74,222,128,0.55)]"
+      : driver.status === "offline"
+        ? "bg-slate-400"
+        : "bg-amber-400";
+
+  return (
+    <tr className="border-b border-slate-100 last:border-b-0">
+      <td className="px-4 py-4 text-left align-top">
+        <div className="flex items-start gap-3">
+          <span
+            className={`mt-2 h-3 w-3 shrink-0 rounded-full ${statusDotClass}`}
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="break-words text-[15px] font-bold text-slate-800">
+                {driver.raw_name || driver.name}
+              </span>
+              {driver.is_team_leader ? (
+                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">
+                  組長
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1 text-xs text-slate-400">ID: {driver.id}</div>
+          </div>
+        </div>
+      </td>
+      <td className="px-3 py-4 text-center align-top">
+        <span className="inline-flex items-center justify-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
+          {driver.today_trip_count || 0} 趟
+        </span>
+      </td>
+      <td className="px-3 py-4 text-center align-top">
+        <span
+          className={`inline-flex min-h-[44px] min-w-[112px] items-center justify-center rounded-xl px-3 py-2 text-[13px] font-bold whitespace-normal break-words ${
+            hasConflict
+              ? "border border-orange-200 bg-orange-50 text-orange-700"
+              : "border border-emerald-200 bg-emerald-50 text-emerald-700"
+          }`}
+        >
+          {scheduleText}
+        </span>
+      </td>
+      <td className="px-4 py-4 text-left align-top">
+        {distanceLabel ? (
+          <div className="mb-2 inline-flex items-center gap-1 rounded-full border border-fuchsia-200 bg-fuchsia-50 px-2.5 py-1 text-[11px] font-semibold text-fuchsia-700">
+            <MapPin className="h-3.5 w-3.5" />
+            {distanceLabel}
+          </div>
+        ) : null}
+        {driver.notes ? (
+          <div className="text-[12px] leading-6 text-slate-600 whitespace-normal break-words">
+            {driver.notes}
+          </div>
+        ) : (
+          <span className="text-xs text-slate-400">-</span>
+        )}
+      </td>
+      <td className="px-3 py-4 text-center align-top">
+        <span
+          className={`inline-flex max-w-full items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-normal break-words ${
+            hasStairClimber
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : "border-rose-200 bg-rose-50 text-rose-700"
+          }`}
+        >
+          {hasStairClimber ? "有" : "無"}
+        </span>
+      </td>
+      <td className="px-3 py-4 align-top">
+        <button
+          type="button"
+          disabled={isGrabbing || hasConflict}
+          onClick={() => onAssign(driver, hasConflict)}
+          className={`w-full rounded-xl px-3 py-2.5 text-sm font-bold transition-colors ${
+            isGrabbing || hasConflict
+              ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
+              : "border border-slate-800 bg-slate-800 text-white hover:bg-slate-700"
+          }`}
+        >
+          指派
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function ReturnAssignmentTable({ children }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="min-w-full table-fixed text-sm">
+        <colgroup>
+          <col className="w-[28%]" />
+          <col className="w-[12%]" />
+          <col className="w-[18%]" />
+          <col className="w-[22%]" />
+          <col className="w-[10%]" />
+          <col className="w-[10%]" />
+        </colgroup>
+        <thead className="bg-slate-50 text-[13px] text-slate-500">
+          <tr>
+            <th className="px-4 py-3 text-left font-semibold">司機</th>
+            <th className="px-3 py-3 text-center font-semibold">今日趟數</th>
+            <th className="px-3 py-3 text-center font-semibold">時段狀態</th>
+            <th className="px-4 py-3 text-left font-semibold">備註</th>
+            <th className="px-3 py-3 text-center font-semibold">爬梯機</th>
+            <th className="px-3 py-3 text-center font-semibold">操作</th>
+          </tr>
+        </thead>
+        <tbody className="bg-white">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+function ReturnAssignmentPanel({
+  order,
+  members,
+  currentDriverId,
+  isGrabbing,
+  onAssign,
+  onClose,
+}) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [priorityDriver, setPriorityDriver] = useState(null);
+  const [sameTeamDrivers, setSameTeamDrivers] = useState([]);
+  const [nearbyDrivers, setNearbyDrivers] = useState([]);
+  const [nearbyMessage, setNearbyMessage] = useState("");
+
+  useEffect(() => {
+    let isActive = true;
+
+    const loadReturnCandidates = async () => {
+      setLoading(true);
+      setError("");
+      setPriorityDriver(null);
+      setSameTeamDrivers([]);
+      setNearbyDrivers([]);
+      setNearbyMessage("");
+
+      const memberMap = new Map(
+        (members || []).map((member) => [normalizeDriverId(member.id), member]),
+      );
+      const goDriverId = normalizeDriverId(order.go_trip_driver_id);
+      const fallbackPriorityDriver = goDriverId
+        ? buildReturnDriverCandidate({
+            driver: {
+              driver_id: goDriverId,
+              driver_name: order.go_trip_driver_name,
+            },
+            member: memberMap.get(goDriverId),
+            statusMap: new Map(),
+          })
+        : null;
+
+      if (!isSupabaseConfigured || !supabase) {
+        warnMissingSupabaseConfig();
+        if (!isActive) {
+          return;
+        }
+        setPriorityDriver(fallbackPriorityDriver);
+        setError("尚未設定 Supabase，無法載入回程候選司機。");
+        setNearbyMessage("尚未偵測到可支援的跨區司機。");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        let goDriverRecord = null;
+        if (goDriverId) {
+          const { data, error: goDriverError } = await supabase
+            .from("drivers")
+            .select(RETURN_DRIVER_COLUMNS)
+            .eq("driver_id", goDriverId)
+            .maybeSingle();
+
+          if (goDriverError) {
+            throw goDriverError;
+          }
+
+          goDriverRecord = data;
+        }
+
+        const { data: rideLocation, error: rideLocationError } = await supabase
+          .from("rides")
+          .select("dropoff_lng, dropoff_lat")
+          .eq("ride_id", order.id)
+          .maybeSingle();
+
+        if (rideLocationError) {
+          throw rideLocationError;
+        }
+
+        let sameTeamRows = [];
+        if (goDriverRecord?.team_id) {
+          const { data: sameTeamData, error: sameTeamError } = await supabase
+            .from("drivers")
+            .select(RETURN_DRIVER_COLUMNS)
+            .eq("team_id", goDriverRecord.team_id);
+
+          if (sameTeamError) {
+            throw sameTeamError;
+          }
+
+          sameTeamRows = sameTeamData || [];
+        }
+
+        const dropoffLng = Number(rideLocation?.dropoff_lng);
+        const dropoffLat = Number(rideLocation?.dropoff_lat);
+        const hasDropoffCoordinates =
+          Number.isFinite(dropoffLng) && Number.isFinite(dropoffLat);
+
+        const nearbyTeamMeta = new Map();
+        const nearbyTeamIds = new Set();
+        let nextNearbyMessage = "";
+        let nearbyRows = [];
+        if (hasDropoffCoordinates) {
+          const { data: nearbyTeams, error: nearbyTeamsError } = await supabase.rpc(
+            "get_teams_in_donut_radius",
+            {
+              dropoff_lng: dropoffLng,
+              dropoff_lat: dropoffLat,
+            },
+          );
+
+          if (nearbyTeamsError) {
+            nextNearbyMessage = "尚未偵測到可支援的跨區司機。";
+          } else {
+            (nearbyTeams || []).forEach((team) => {
+              const teamId = team?.team_id;
+              if (
+                teamId === null ||
+                teamId === undefined ||
+                teamId === goDriverRecord?.team_id
+              ) {
+                  return;
+                }
+              nearbyTeamIds.add(teamId);
+              nearbyTeamMeta.set(String(teamId), {
+                district_name: team.district_name,
+                distance_meters: team.distance_meters,
+              });
+            });
+
+            const nearbyTeamIdList = Array.from(nearbyTeamIds);
+            if (nearbyTeamIdList.length > 0) {
+              const { data: nearbyDriversData, error: nearbyDriversError } =
+                await supabase
+                  .from("drivers")
+                  .select(RETURN_DRIVER_COLUMNS)
+                  .in("team_id", nearbyTeamIdList);
+
+              if (nearbyDriversError) {
+                nextNearbyMessage = "尚未偵測到可支援的跨區司機。";
+              } else {
+                nearbyRows = nearbyDriversData || [];
+              }
+            }
+          }
+        } else {
+          nextNearbyMessage = "缺少下車地點座標，無法搜尋附近小組。";
+        }
+
+        const driverIds = Array.from(
+          new Set(
+            [goDriverRecord?.driver_id, goDriverId]
+              .concat(sameTeamRows.map((driver) => driver.driver_id))
+              .concat(nearbyRows.map((driver) => driver.driver_id))
+              .map(normalizeDriverId)
+              .filter(Boolean),
+          ),
+        );
+
+        let statusMap = new Map();
+        if (driverIds.length > 0) {
+          const { data: statusRows, error: statusError } = await supabase
+            .from("driver_status")
+            .select("driver_id, is_online")
+            .in("driver_id", driverIds);
+
+          if (!statusError) {
+            statusMap = buildDriverStatusMap(statusRows || []);
+          }
+        }
+
+        const priorityCandidate = goDriverRecord
+          ? buildReturnDriverCandidate({
+              driver: goDriverRecord,
+              member: memberMap.get(goDriverId),
+              statusMap,
+            })
+          : fallbackPriorityDriver;
+
+        const sameTeamCandidates = dedupeDriversById(
+          sameTeamRows
+            .filter(
+              (driver) => normalizeDriverId(driver.driver_id) !== goDriverId,
+            )
+            .map((driver) =>
+              buildReturnDriverCandidate({
+                driver,
+                member: memberMap.get(normalizeDriverId(driver.driver_id)),
+                statusMap,
+              }),
+            ),
+        );
+
+        const excludedDriverIds = new Set(
+          [goDriverId]
+            .concat(sameTeamCandidates.map((driver) => driver.id))
+            .filter(Boolean),
+        );
+
+        const nearbyCandidates = dedupeDriversById(
+          nearbyRows
+            .filter((driver) => {
+              const driverId = normalizeDriverId(driver.driver_id);
+              return driverId && !excludedDriverIds.has(driverId);
+            })
+            .map((driver) => {
+              const teamMeta = nearbyTeamMeta.get(String(driver.team_id)) || {};
+              return buildReturnDriverCandidate({
+                driver,
+                member: memberMap.get(normalizeDriverId(driver.driver_id)),
+                statusMap,
+                districtName: teamMeta.district_name || null,
+                distanceMeters: teamMeta.distance_meters ?? null,
+              });
+            })
+            .sort((left, right) => {
+              const leftDistance = Number.isFinite(left.distance_meters)
+                ? left.distance_meters
+                : Number.MAX_SAFE_INTEGER;
+              const rightDistance = Number.isFinite(right.distance_meters)
+                ? right.distance_meters
+                : Number.MAX_SAFE_INTEGER;
+              return leftDistance - rightDistance;
+            }),
+        );
+
+        if (!isActive) {
+          return;
+        }
+
+        setPriorityDriver(priorityCandidate);
+        setSameTeamDrivers(sameTeamCandidates);
+        setNearbyDrivers(nearbyCandidates);
+        setNearbyMessage(
+          nextNearbyMessage ||
+            (nearbyCandidates.length ? "" : "目前沒有附近司機可指派。"),
+        );
+      } catch (loadError) {
+        console.error("[ReturnAssignmentPanel] load failed", loadError);
+        if (!isActive) {
+          return;
+        }
+        setPriorityDriver(fallbackPriorityDriver);
+        setError("回程候選司機載入失敗，請稍後再試。");
+        setNearbyMessage("尚未偵測到可支援的跨區司機。");
+      } finally {
+        if (isActive) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadReturnCandidates();
+
+    return () => {
+      isActive = false;
+    };
+  }, [
+    members,
+    order.go_trip_driver_id,
+    order.go_trip_driver_name,
+    order.id,
+  ]);
+
+  const handleAssign = (driver, hasConflict) => {
+    const targetDriverId = normalizeDriverId(driver.id);
+    if (!targetDriverId) {
+      return;
+    }
+
+    const driverName = driver.raw_name || driver.name || `司機 #${targetDriverId}`;
+    const warningText = hasConflict
+      ? "\n注意：這位司機目前有時間衝突。"
+      : "";
+    const action =
+      normalizeDriverId(currentDriverId) === targetDriverId
+        ? "self_assign"
+        : "assign";
+
+    if (
+      window.confirm(
+        `確定要將回程訂單指派給 ${driverName} 嗎？${warningText}`,
+      )
+    ) {
+      onAssign(order.id, targetDriverId, action);
+      onClose();
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {loading ? (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500">
+          載入回程指派資訊中...
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          {error}
+        </div>
+      ) : null}
+      <div className="space-y-4 rounded-[28px] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.35)] sm:p-5">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <Users className="h-4 w-4 text-slate-500" />
+            <span>回程指派名單</span>
+            總覽
+          </div>
+        </div>
+
+        <div className="hidden border-b border-white/10 px-5 py-3 text-xs font-semibold tracking-[0.2em] text-slate-400 md:grid md:grid-cols-[minmax(0,1.75fr)_112px_minmax(0,1.3fr)_92px]">
+          <div>司機</div>
+          <div className="text-center">今日趟次</div>
+          <div>時段狀態</div>
+          <div className="text-right">操作</div>
+        </div>
+
+        <ReturnAssignmentSection
+          title={
+            <div className="flex items-center gap-2 text-[15px] font-semibold tracking-wide text-slate-100">
+              <span className="text-amber-300">去</span>
+              <span>原去程司機</span>
+            </div>
+          }
+          description="若原去程司機可接回程，會優先顯示在這裡。"
+          emptyText="目前沒有原去程司機資料。"
+        >
+          {priorityDriver ? (
+            <ReturnDriverCard
+              driver={priorityDriver}
+              order={order}
+              isGrabbing={isGrabbing}
+              onAssign={handleAssign}
+              showConflictInfo
+            />
+          ) : null}
+        </ReturnAssignmentSection>
+
+        <ReturnAssignmentSection
+          title={
+            <div className="flex items-center gap-2 text-[15px] font-semibold tracking-wide text-slate-100">
+              <Users className="h-4 w-4 text-violet-300" />
+              <span>同隊候選司機</span>
+            </div>
+          }
+          description="優先顯示與去程司機同隊的可支援司機，方便就近接手。"
+          emptyText="目前沒有同隊候選司機。"
+        >
+          {sameTeamDrivers.map((driver) => (
+            <ReturnDriverCard
+              key={driver.id}
+              driver={driver}
+              order={order}
+              isGrabbing={isGrabbing}
+              onAssign={handleAssign}
+              showConflictInfo
+            />
+          ))}
+        </ReturnAssignmentSection>
+
+        <ReturnAssignmentSection
+          title={
+            <div className="flex items-center gap-2 text-[15px] font-semibold tracking-wide text-slate-100">
+              <MapPin className="h-4 w-4 text-fuchsia-300" />
+              <span>跨行政區鄰近車隊（約 300-500m）</span>
+            </div>
+          }
+          description="依回程下車地點附近隊伍排序，協助快速找到可支援司機。"
+          emptyText={nearbyMessage || "目前沒有附近司機可指派。"}
+        >
+          {nearbyDrivers.map((driver) => (
+            <ReturnDriverCard
+              key={driver.id}
+              driver={driver}
+              order={order}
+              isGrabbing={isGrabbing}
+              onAssign={handleAssign}
+              showNearbyMeta
+            />
+          ))}
+        </ReturnAssignmentSection>
+      </div>
+    </div>
+  );
+}
+
+//
+function ReturnAssignmentInlinePanel({
+  order,
+  members,
+  currentDriverId,
+  isGrabbing,
+  onAssign,
+  onClose,
+}) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [priorityDriver, setPriorityDriver] = useState(null);
+  const [sameTeamDrivers, setSameTeamDrivers] = useState([]);
+  const [nearbyDrivers, setNearbyDrivers] = useState([]);
+  const [nearbyMessage, setNearbyMessage] = useState("");
+
+  useEffect(() => {
+    let isActive = true;
+
+    const loadReturnCandidates = async () => {
+      setLoading(true);
+      setError("");
+      setPriorityDriver(null);
+      setSameTeamDrivers([]);
+      setNearbyDrivers([]);
+      setNearbyMessage("");
+
+      const memberMap = new Map(
+        (members || []).map((member) => [normalizeDriverId(member.id), member]),
+      );
+      const goDriverId = normalizeDriverId(order.go_trip_driver_id);
+      const fallbackPriorityDriver = goDriverId
+        ? buildReturnDriverCandidate({
+            driver: {
+              driver_id: goDriverId,
+              driver_name: order.go_trip_driver_name,
+            },
+            member: memberMap.get(goDriverId),
+            statusMap: new Map(),
+          })
+        : null;
+
+      if (!isSupabaseConfigured || !supabase) {
+        warnMissingSupabaseConfig();
+        if (!isActive) return;
+        setPriorityDriver(fallbackPriorityDriver);
+        setError("尚未設定 Supabase，無法載入附近候選司機。");
+        setNearbyMessage("目前沒有同隊司機可指派。");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        let goDriverRecord = null;
+        if (goDriverId) {
+          const { data, error: goDriverError } = await supabase
+            .from("drivers")
+            .select(RETURN_DRIVER_COLUMNS)
+            .eq("driver_id", goDriverId)
+            .maybeSingle();
+          if (goDriverError) throw goDriverError;
+          goDriverRecord = data;
+        }
+
+        const { data: rideLocation, error: rideLocationError } = await supabase
+          .from("rides")
+          .select("dropoff_lng, dropoff_lat")
+          .eq("ride_id", order.id)
+          .maybeSingle();
+        if (rideLocationError) throw rideLocationError;
+
+        let sameTeamRows = [];
+        if (goDriverRecord?.team_id) {
+          const { data: sameTeamData, error: sameTeamError } = await supabase
+            .from("drivers")
+            .select(RETURN_DRIVER_COLUMNS)
+            .eq("team_id", goDriverRecord.team_id);
+          if (sameTeamError) throw sameTeamError;
+          sameTeamRows = sameTeamData || [];
+        }
+
+        const dropoffLng = Number(rideLocation?.dropoff_lng);
+        const dropoffLat = Number(rideLocation?.dropoff_lat);
+        const hasDropoffCoordinates =
+          Number.isFinite(dropoffLng) && Number.isFinite(dropoffLat);
+
+        const nearbyTeamMeta = new Map();
+        const nearbyTeamIds = new Set();
+        let nextNearbyMessage = "";
+        let nearbyRows = [];
+
+        if (hasDropoffCoordinates) {
+          const { data: nearbyTeams, error: nearbyTeamsError } = await supabase.rpc(
+            "get_teams_in_donut_radius",
+            { dropoff_lng: dropoffLng, dropoff_lat: dropoffLat },
+          );
+
+          if (nearbyTeamsError) {
+            nextNearbyMessage = "目前沒有同隊司機可指派。";
+          } else {
+            (nearbyTeams || []).forEach((team) => {
+              const teamId = team?.team_id;
+              if (
+                teamId === null ||
+                teamId === undefined ||
+                teamId === goDriverRecord?.team_id
+              ) {
+                return;
+              }
+              nearbyTeamIds.add(teamId);
+              nearbyTeamMeta.set(String(teamId), {
+                district_name: team.district_name,
+                distance_meters: team.distance_meters,
+              });
+            });
+
+            const nearbyTeamIdList = Array.from(nearbyTeamIds);
+            if (nearbyTeamIdList.length > 0) {
+              const { data: nearbyDriversData, error: nearbyDriversError } =
+                await supabase
+                  .from("drivers")
+                  .select(RETURN_DRIVER_COLUMNS)
+                  .in("team_id", nearbyTeamIdList);
+              if (nearbyDriversError) {
+                nextNearbyMessage = "目前沒有同隊司機可指派。";
+              } else {
+                nearbyRows = nearbyDriversData || [];
+              }
+            }
+          }
+        } else {
+          nextNearbyMessage = "缺少回程地點座標，無法計算附近組員。";
+        }
+
+        const driverIds = Array.from(
+          new Set(
+            [goDriverRecord?.driver_id, goDriverId]
+              .concat(sameTeamRows.map((driver) => driver.driver_id))
+              .concat(nearbyRows.map((driver) => driver.driver_id))
+              .map(normalizeDriverId)
+              .filter(Boolean),
+          ),
+        );
+
+        let statusMap = new Map();
+        if (driverIds.length > 0) {
+          const { data: statusRows, error: statusError } = await supabase
+            .from("driver_status")
+            .select("driver_id, is_online")
+            .in("driver_id", driverIds);
+          if (!statusError) {
+            statusMap = buildDriverStatusMap(statusRows || []);
+          }
+        }
+
+        const priorityCandidate = goDriverRecord
+          ? buildReturnDriverCandidate({
+              driver: goDriverRecord,
+              member: memberMap.get(goDriverId),
+              statusMap,
+            })
+          : fallbackPriorityDriver;
+
+        const sameTeamCandidates = dedupeDriversById(
+          sameTeamRows
+            .filter(
+              (driver) => normalizeDriverId(driver.driver_id) !== goDriverId,
+            )
+            .map((driver) =>
+              buildReturnDriverCandidate({
+                driver,
+                member: memberMap.get(normalizeDriverId(driver.driver_id)),
+                statusMap,
+              }),
+            ),
+        );
+
+        const excludedDriverIds = new Set(
+          [goDriverId]
+            .concat(sameTeamCandidates.map((driver) => driver.id))
+            .filter(Boolean),
+        );
+
+        const nearbyCandidates = dedupeDriversById(
+          nearbyRows
+            .filter((driver) => {
+              const driverId = normalizeDriverId(driver.driver_id);
+              return driverId && !excludedDriverIds.has(driverId);
+            })
+            .map((driver) => {
+              const teamMeta = nearbyTeamMeta.get(String(driver.team_id)) || {};
+              return buildReturnDriverCandidate({
+                driver,
+                member: memberMap.get(normalizeDriverId(driver.driver_id)),
+                statusMap,
+                districtName: teamMeta.district_name || null,
+                distanceMeters: teamMeta.distance_meters ?? null,
+              });
+            })
+            .sort((left, right) => {
+              const leftDistance = Number.isFinite(left.distance_meters)
+                ? left.distance_meters
+                : Number.MAX_SAFE_INTEGER;
+              const rightDistance = Number.isFinite(right.distance_meters)
+                ? right.distance_meters
+                : Number.MAX_SAFE_INTEGER;
+              return leftDistance - rightDistance;
+            }),
+        );
+
+        if (!isActive) return;
+        setPriorityDriver(priorityCandidate);
+        setSameTeamDrivers(sameTeamCandidates);
+        setNearbyDrivers(nearbyCandidates);
+        setNearbyMessage(
+          nextNearbyMessage ||
+            (nearbyCandidates.length ? "" : "目前沒有附近組員可指派"),
+        );
+      } catch (loadError) {
+        console.error("[ReturnAssignmentInlinePanel] load failed", loadError);
+        if (!isActive) return;
+        setPriorityDriver(fallbackPriorityDriver);
+        setError("回程候選司機載入失敗，請稍後再試。");
+        setNearbyMessage("目前無法載入附近組員");
+      } finally {
+        if (isActive) setLoading(false);
+      }
+    };
+
+    loadReturnCandidates();
+    return () => {
+      isActive = false;
+    };
+  }, [members, order.go_trip_driver_id, order.go_trip_driver_name, order.id]);
+
+  const handleAssign = (driver, hasConflict) => {
+    const targetDriverId = normalizeDriverId(driver.id);
+    if (!targetDriverId) return;
+
+    const driverName = driver.raw_name || driver.name || `司機 #${targetDriverId}`;
+    const warningText = hasConflict ? "\n注意：這位司機目前有時間衝突。" : "";
+    const action =
+      normalizeDriverId(currentDriverId) === targetDriverId
+        ? "self_assign"
+        : "assign";
+
+    if (
+      window.confirm(`確定要把回程訂單指派給 ${driverName} 嗎？${warningText}`)
+    ) {
+      onAssign(order.id, targetDriverId, action);
+      onClose();
+    }
+  };
+
+  return (
+    <div className="space-y-4 rounded-[28px] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.35)] sm:p-5">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="flex items-center gap-2 text-lg font-bold text-slate-900">
+          <Users className="h-4 w-4 text-slate-500" />
+          <span>重新指派回程司機</span>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+        >
+          關閉
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500">
+          載入回程指派資訊中...
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          {error}
+        </div>
+      ) : null}
+
+      <ReturnAssignmentSection
+        title={
+          <div className="flex items-center gap-2 text-[15px] font-semibold tracking-wide text-slate-800">
+            <span className="text-amber-500">去</span>
+            <span>原去程司機</span>
+          </div>
+        }
+        description="若原去程司機可接回程，會優先顯示在這裡。"
+        emptyText="目前暫無可優先指派司機。"
+      >
+        {priorityDriver ? (
+          <ReturnAssignmentTable>
+            <ReturnDriverTableRow
+              driver={priorityDriver}
+              order={order}
+              isGrabbing={isGrabbing}
+              onAssign={handleAssign}
+              showConflictInfo
+            />
+          </ReturnAssignmentTable>
+        ) : null}
+      </ReturnAssignmentSection>
+
+      <ReturnAssignmentSection
+        title={
+          <div className="flex items-center gap-2 text-[15px] font-semibold tracking-wide text-slate-800">
+            <Users className="h-4 w-4 text-slate-500" />
+            <span>同隊組員</span>
+          </div>
+        }
+        description="先列出同隊可支援的組員，方便由原隊伍優先承接。"
+        emptyText="目前沒有同隊組員可指派。"
+      >
+        {sameTeamDrivers.length ? (
+          <ReturnAssignmentTable>
+            {sameTeamDrivers.map((driver) => (
+              <ReturnDriverTableRow
+                key={driver.id}
+                driver={driver}
+                order={order}
+                isGrabbing={isGrabbing}
+                onAssign={handleAssign}
+                showConflictInfo
+              />
+            ))}
+          </ReturnAssignmentTable>
+        ) : null}
+      </ReturnAssignmentSection>
+
+      <ReturnAssignmentSection
+        title={
+          <div className="flex items-center gap-2 text-[15px] font-semibold tracking-wide text-slate-800">
+            <MapPin className="h-4 w-4 text-fuchsia-500" />
+            <span>附近組員</span>
+          </div>
+        }
+        description="依回程下車地點周邊隊伍排序，補位時可快速查看。"
+        emptyText={nearbyMessage || "目前沒有附近組員可指派"}
+      >
+        {nearbyDrivers.length ? (
+          <ReturnAssignmentTable>
+            {nearbyDrivers.map((driver) => (
+              <ReturnDriverTableRow
+                key={driver.id}
+                driver={driver}
+                order={order}
+                isGrabbing={isGrabbing}
+                onAssign={handleAssign}
+                showNearbyMeta
+              />
+            ))}
+          </ReturnAssignmentTable>
+        ) : null}
+      </ReturnAssignmentSection>
+    </div>
+  );
+}
+
+function AssignmentModal({
+  isOpen,
+  onClose,
+  title,
+  children,
+  maxWidthClass = "max-w-6xl",
+}) {
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const originalOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[220] flex items-center justify-center p-4 sm:p-6">
+      <button
+        type="button"
+        aria-label="Close assignment modal"
+        className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]"
+        onClick={onClose}
+      />
+
+      <div
+        className={`relative z-[221] flex max-h-[88vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_35px_90px_-25px_rgba(15,23,42,0.35)] ring-1 ring-slate-100`}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+          <div>
+            <h3 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <Users className="h-4 w-4 text-slate-500" />
+              {title}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+          >
+            關閉
+          </button>
+        </div>
+
+        <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+          {children}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function OrderCard({
   order,
   members,
@@ -348,6 +1576,7 @@ function OrderCard({
   zIndex = 1,
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isAssignPanelOpen, setIsAssignPanelOpen] = useState(false);
   const purpose = getPurposeTag(order.ride_purpose);
   const isGrabbing = grabbing === order.id;
   const rejectedCount = (order.assignment_logs || []).filter(
@@ -362,6 +1591,12 @@ function OrderCard({
   const canRelease = Boolean(order.can_release);
   const isClaimStage =
     order.order_type === "new_match" && canClaim && !canAssign;
+  const currentLeader = members.find((member) => member.id === currentDriverId);
+  const leaderScheduleStatus = currentLeader
+    ? getMemberScheduleConflict(currentLeader, order)
+    : null;
+  const leaderHasConflict =
+    !isClaimStage && Boolean(leaderScheduleStatus?.conflictRide);
   const releaseProgressText =
     order.order_type === "new_match" && order.district_team_count
       ? `已釋出 ${order.released_team_count || 0}/${order.district_team_count} 個小組`
@@ -369,7 +1604,7 @@ function OrderCard({
 
   return (
     <div
-      className={`group relative bg-white rounded-2xl shadow-md border transition-all duration-300 hover:shadow-lg overflow-hidden ${
+      className={`group relative bg-white rounded-2xl shadow-md border transition-all duration-300 hover:shadow-lg ${
         isReturn
           ? "border-teal-200 ring-1 ring-teal-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-teal-400 before:to-emerald-500"
           : isReassign
@@ -378,7 +1613,7 @@ function OrderCard({
       }`}
       style={{ zIndex }}
     >
-      {/* ─ 常駐摘要列 ─ */}
+      {/* */}
       <div
         onClick={() => setIsExpanded(!isExpanded)}
         className="flex justify-between items-center gap-4 p-4 pl-8 cursor-pointer hover:bg-slate-50/50 transition-colors"
@@ -447,7 +1682,7 @@ function OrderCard({
           </div>
         </div>
 
-        {/* Right side: 長照/自費 + expand */}
+        {/* */}
         <div className="flex items-center gap-3 shrink-0 pl-4">
           {order.is_subsidized ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm whitespace-nowrap">
@@ -456,7 +1691,7 @@ function OrderCard({
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 shadow-sm whitespace-nowrap">
-              自費
+              ?芾祥
             </span>
           )}
           <ChevronDown
@@ -467,11 +1702,11 @@ function OrderCard({
         </div>
       </div>
 
-      {/* ─ 展開的詳細資訊 ─ */}
+      {/* */}
       {isExpanded && (
         <div className="flex flex-col lg:flex-row lg:items-stretch gap-8 p-6 pl-8 border-t border-slate-100 bg-slate-50/30">
           <div className="flex-1 space-y-5">
-            {/* 主要資訊區塊 Info Grid */}
+            {/* */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-4 mb-4">
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
@@ -484,7 +1719,7 @@ function OrderCard({
 
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                  📞 聯絡電話
+                  乘客電話
                 </div>
                 <div className="text-base font-bold text-slate-900">
                   {order.passenger_phone || "無"}
@@ -532,15 +1767,10 @@ function OrderCard({
 
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5" /> 陪同者 / 聯絡電話
+                  <Users className="w-3.5 h-3.5" /> 陪同者/電話
                 </div>
                 <div className="text-base font-bold text-slate-900">
-                  {(order.companion_name ||
-                    (order.companion_id
-                      ? `陪同者 #${order.companion_id}`
-                      : "無")) +
-                    " / " +
-                    (order.companion_phone || "無")}
+                  {`${order.companion_name || (order.companion_id ? `陪同者 #${order.companion_id}` : "無")} / ${order.companion_phone || "無"}`}
                 </div>
               </div>
 
@@ -569,7 +1799,7 @@ function OrderCard({
               {isReturn && (
                 <div className="space-y-1">
                   <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                    <User className="w-3.5 h-3.5" /> 去程負責司機
+                    <User className="w-3.5 h-3.5" /> 去程司機
                   </div>
                   <div className="text-base font-bold text-slate-900">
                     {order.go_trip_driver_name
@@ -580,7 +1810,7 @@ function OrderCard({
               )}
             </div>
 
-          {/* Route Section - 強調地點顯示 */}
+          {/* */}
           <div className="relative pl-2 pb-2 mb-2">
             {/* Timeline Line */}
             <div className="absolute left-[15px] top-6 bottom-12 w-0.5 bg-slate-300" />
@@ -599,7 +1829,7 @@ function OrderCard({
                 </p>
                 {order.pickup_description && (
                   <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
-                    📍 {order.pickup_description}
+                    說明：{order.pickup_description}
                   </div>
                 )}
               </div>
@@ -619,14 +1849,14 @@ function OrderCard({
                 </p>
                 {order.dropoff_description && (
                   <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
-                    📍 {order.dropoff_description}
+                    說明：{order.dropoff_description}
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {/* 司機拒單紀錄 */}
+          {/* */}
           {showRejectionInfo && rejectedCount > 0 ? (
             <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 mt-2">
               <div className="flex items-center gap-2 font-bold mb-2">
@@ -641,7 +1871,7 @@ function OrderCard({
                     clipRule="evenodd"
                   ></path>
                 </svg>
-                過往拒單紀錄 ({rejectedCount} 次)
+                司機拒單紀錄（{rejectedCount} 次）
               </div>
               <div className="pl-6 space-y-2.5 max-h-32 overflow-y-auto pr-1">
                 {(order.assignment_logs || [])
@@ -680,7 +1910,7 @@ function OrderCard({
                     clipRule="evenodd"
                   ></path>
                 </svg>
-                原指定司機拒絕
+                原指定司機拒單
               </div>
               <div className="pl-6 text-orange-700/80">
                 {order.preferred_driver_name}{" "}
@@ -691,7 +1921,7 @@ function OrderCard({
             </div>
           ) : null}
 
-          {/* 詳細指派狀態 */}
+          {/* */}
           <div className="flex items-center gap-2 text-xs font-medium text-slate-400 bg-slate-50 px-3 py-2 rounded-lg w-fit">
             <svg
               className="w-4 h-4 text-slate-300"
@@ -715,31 +1945,49 @@ function OrderCard({
           )}
         </div>
 
-        {/* ─ 右側：搶單 / 派單操作 ─ */}
-        <div className="lg:w-72 shrink-0 flex flex-col justify-center">
-          <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 shadow-inner h-full flex flex-col justify-center space-y-5">
+        {/* */}
+        <div className="relative shrink-0 flex flex-col justify-center lg:w-72">
+          <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 shadow-inner h-full flex flex-col justify-start space-y-5">
             {isClaimStage && (
               <div className="rounded-xl border border-blue-100 bg-blue-50/80 p-4 text-sm text-blue-900">
-                <p className="font-bold">這筆訂單還沒被任何小組拿下。</p>
-                <p className="mt-1 text-blue-700">
-                  請先由組長拿單，拿下後才能決定分配給組員或自己接單。
-                </p>
+                <p className="font-bold">這筆訂單還沒被任何小組拿下</p>
+                <p className="mt-1 text-blue-700">請先由組長拿單，拿下後才能決定</p>
+                <p className="text-blue-700">分配給組員或自己接單</p>
               </div>
             )}
-            {/* 快速搶單（指派給自己） */}
-            <div>
+            {/* */}
+            <div
+              className={`flex flex-col justify-center ${
+                isClaimStage ? "" : "min-h-[220px]"
+              }`}
+            >
+              {!isClaimStage && leaderScheduleStatus && (
+                <div className="mb-3">
+                  <span
+                    className={`inline-flex min-h-[40px] w-full items-center justify-center rounded-xl px-3 py-2 text-[13px] font-bold whitespace-normal break-words shadow-sm ${
+                      leaderScheduleStatus.conflictRide
+                        ? "border border-orange-200 bg-orange-50 text-orange-700"
+                        : "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                    }`}
+                  >
+                    {formatTime(leaderScheduleStatus.orderTimeValue)}{" "}
+                    {leaderScheduleStatus.conflictRide ? "有行程" : "無行程"}
+                  </span>
+                </div>
+              )}
               <button
                 onClick={() => {
+                  if (leaderHasConflict) return;
                   const actionText = isClaimStage
-                    ? "由本組先拿下這筆訂單"
+                    ? "先搶下此單"
                     : isReassign || isReturn
-                      ? "重新指派給自己"
-                      : "由組長自己接單";
+                      ? "重新指派給組員"
+                      : "我要接單";
                   if (
                     window.confirm(
                       isClaimStage
-                        ? "確定要由本組先拿下這筆訂單嗎？\n拿下後其他小組將暫時看不到這筆訂單。"
-                        : `確定要${actionText}嗎？\n(司機 ID:${currentDriverId})`,
+                        ? "確定要先搶下這筆訂單嗎？\n搶單成功後，之後仍可再指派給其他組員。"
+                        : `確定要執行「${actionText}」嗎？\n(司機 ID: ${currentDriverId})`,
                     )
                   ) {
                     onGrab(
@@ -749,9 +1997,9 @@ function OrderCard({
                     );
                   }
                 }}
-                disabled={isGrabbing}
+                disabled={isGrabbing || leaderHasConflict}
                 className={`group relative w-full overflow-hidden rounded-xl font-bold text-white shadow-lg transition-all duration-300 ${
-                  isGrabbing
+                  isGrabbing || leaderHasConflict
                     ? "bg-slate-300 shadow-none cursor-not-allowed"
                     : isReturn
                       ? "bg-gradient-to-r from-teal-500 to-emerald-500 hover:shadow-teal-500/30 hover:-translate-y-0.5"
@@ -805,6 +2053,23 @@ function OrderCard({
                       </svg>
                       先拿下訂單
                     </>
+                  ) : leaderHasConflict ? (
+                    <>
+                      <svg
+                        className="w-5 h-5 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2.5"
+                          d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                        ></path>
+                      </svg>
+                      該時段有行程
+                    </>
                   ) : isReassign || isReturn ? (
                     <>
                       <svg
@@ -854,178 +2119,207 @@ function OrderCard({
                   <div className="flex-grow border-t border-slate-200"></div>
                 </div>
 
-                {/* 或指派給組員 */}
+                {/* */}
                 <div className="space-y-2">
-              <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                <svg
-                  className="w-4 h-4 text-slate-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                  ></path>
-                </svg>
-                {isReassign || isReturn ? "重新指派給組員" : "指派給其他組員"}
-              </label>
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                    <svg
+                      className="w-4 h-4 text-slate-400"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+                      ></path>
+                    </svg>
+                    重新指派給組員
+                  </label>
 
-              <div className="border border-slate-100 rounded-xl overflow-hidden bg-white mt-3 shadow-sm">
-                <div className="overflow-x-auto overflow-y-auto max-h-[280px]">
-                  <table className="w-full text-sm text-center whitespace-nowrap">
-                    <thead className="text-slate-500 bg-white border-b border-slate-100 text-[13px] sticky top-0 z-10">
-                      <tr>
-                        <th className="px-4 py-3 font-normal text-left">
-                          司機
-                        </th>
-                        <th className="px-4 py-3 font-normal">今日趟數</th>
-                        <th className="px-4 py-3 font-normal">時段狀態</th>
-                        <th className="px-4 py-3 font-normal text-center">
-                          操作
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      {members
-                        .filter((m) => m.id !== currentDriverId) // 過濾掉組長自己
-                        .map((m) => {
-                          const parseTime = (str) => {
-                            if (!str) return 0;
-                            const [h, min] = str.split(":").map(Number);
-                            return h * 60 + (min || 0);
-                          };
+                  <div className="relative mt-3">
+                    <button
+                      type="button"
+                      onClick={() => setIsAssignPanelOpen(true)}
+                      className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.25)] transition-all hover:bg-slate-50"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Users className="h-4 w-4 text-slate-500" />
+                        指派給組員
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 text-slate-400 transition-transform ${
+                          isAssignPanelOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
 
-                          const formatTime = (mins) => {
-                            let h = Math.floor(mins / 60) % 24;
-                            if (h < 0) h += 24;
-                            const min = ((mins % 60) + 60) % 60;
-                            return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
-                          };
+                    {!isClaimStage && (
+                      <AssignmentModal
+                        isOpen={isAssignPanelOpen}
+                        onClose={() => setIsAssignPanelOpen(false)}
+                        title={
+                          isReassign || isReturn
+                            ? "重新指派給組員"
+                            : "指派給組員"
+                        }
+                        maxWidthClass={isReturn ? "max-w-6xl" : "max-w-5xl"}
+                      >
+                        {isReturn ? (
+                          <ReturnAssignmentInlinePanel
+                            order={order}
+                            members={members}
+                            currentDriverId={currentDriverId}
+                            isGrabbing={isGrabbing}
+                            onAssign={onGrab}
+                            onClose={() => setIsAssignPanelOpen(false)}
+                          />
+                        ) : (
+                          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                            <table className="w-full table-fixed text-sm text-center">
+                              <colgroup>
+                                <col className="w-[22%]" />
+                                <col className="w-[10%]" />
+                                <col className="w-[18%]" />
+                                <col className="w-[26%]" />
+                                <col className="w-[12%]" />
+                                <col className="w-[12%]" />
+                              </colgroup>
+                              <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 text-[13px] text-slate-500">
+                                <tr>
+                                  <th className="px-4 py-3 font-semibold text-left">司機</th>
+                                  <th className="px-3 py-3 font-semibold">今日趟次</th>
+                                  <th className="px-4 py-3 font-semibold">時段狀態</th>
+                                  <th className="px-4 py-3 font-semibold">備註</th>
+                                  <th className="px-3 py-3 font-semibold">爬梯機</th>
+                                  <th className="px-3 py-3 font-semibold">操作</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 bg-white align-top">
+                                {members
+                                  .filter((m) => m.id !== currentDriverId)
+                                  .map((m) => {
+                                    const { conflictRide, orderTimeValue } =
+                                      getMemberScheduleConflict(m, order);
+                                    const tripCount = m.today_trip_count || 0;
+                                    const hasStairClimber = hasStairClimberCapability(m);
 
-                          const oTimeStr = order.time
-                            ? order.time.substring(0, 5)
-                            : "12:00";
-                          const oTimeVal = parseTime(oTimeStr);
-
-                          const windowStart = oTimeVal - 60;
-                          const windowEnd = oTimeVal + 60;
-
-                          let conflictEv = null;
-                          const scheduleItems = (m.today_rides || []).map(
-                            (r) => {
-                              const s = parseTime(r.time);
-                              const e = r.end_time
-                                ? parseTime(r.end_time)
-                                : s + 60;
-                              return { ...r, timeVal: s, endTimeVal: e };
-                            },
-                          );
-
-                          scheduleItems.forEach((ev) => {
-                            if (
-                              Math.max(windowStart, ev.timeVal) <
-                              Math.min(windowEnd, ev.endTimeVal)
-                            ) {
-                              conflictEv = ev;
-                            }
-                          });
-
-                          const tripCount = m.today_trip_count || 0;
-
-                          return (
-                            <tr
-                              key={m.id}
-                              className="hover:bg-slate-50/50 transition-colors"
-                            >
-                              <td className="px-4 py-3 text-left">
-                                <div className="flex items-center gap-2">
-                                  <div
-                                    className={`w-2 h-2 rounded-full ${
-                                      m.status === "online"
-                                        ? "bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.6)]"
-                                        : "bg-slate-300"
-                                    }`}
-                                  ></div>
-                                  <span className="font-bold text-slate-800">
-                                    {m.name}
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className="bg-slate-100 text-slate-500 px-3 py-1 rounded-[8px] text-xs font-bold">
-                                  {tripCount} 趟
-                                </span>
-                              </td>
-                              <td className="px-4 py-3">
-                                {conflictEv ? (
-                                  <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-md text-[13px] font-bold bg-orange-50 border border-orange-200 text-orange-700 min-w-[140px] shadow-sm">
-                                    {formatTime(windowStart)}~
-                                    {formatTime(windowEnd)} 有行程
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-md text-[13px] font-bold bg-emerald-50 border border-emerald-200 text-emerald-700 min-w-[140px] shadow-sm">
-                                    {formatTime(windowStart)}~
-                                    {formatTime(windowEnd)} 無行程
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-center">
-                                {conflictEv ? (
-                                  <button
-                                    disabled={isGrabbing}
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？\n⚠️ 警告：此司機時段有重疊！\n\n`,
-                                        )
-                                      ) {
-                                        onGrab(order.id, m.id, "assign");
-                                      }
-                                    }}
-                                    className="w-[60px] py-1.5 rounded-lg text-[13px] font-bold bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 transition-colors shadow-sm disabled:opacity-50"
-                                  >
-                                    指派
-                                  </button>
-                                ) : (
-                                  <button
-                                    disabled={isGrabbing}
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？`,
-                                        )
-                                      ) {
-                                        onGrab(order.id, m.id, "assign");
-                                      }
-                                    }}
-                                    className="w-[60px] py-1.5 rounded-lg text-[13px] font-bold bg-[#1e293b] text-white border border-[#1e293b] hover:bg-[#0f172a] transition-colors shadow-sm disabled:opacity-50"
-                                  >
-                                    指派
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                                    return (
+                                      <tr
+                                        key={m.id}
+                                        className="transition-colors hover:bg-slate-50/70"
+                                      >
+                                        <td className="px-4 py-4 text-left">
+                                          <div className="flex items-center gap-2">
+                                            <div
+                                              className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
+                                                m.status === "online"
+                                                  ? "bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.6)]"
+                                                  : "bg-slate-300"
+                                              }`}
+                                            ></div>
+                                            <div className="min-w-0">
+                                              <div className="break-words font-bold text-slate-800">
+                                                {m.name}
+                                              </div>
+                                              <div className="mt-1 text-xs text-slate-400">
+                                                {getDriverStatusText(m.status)}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </td>
+                                        <td className="px-3 py-4">
+                                          <span className="inline-flex items-center justify-center rounded-[8px] bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
+                                            {tripCount} 趟
+                                          </span>
+                                        </td>
+                                        <td className="px-4 py-4">
+                                          <span
+                                            className={`inline-flex min-h-[44px] w-full items-center justify-center rounded-md px-3 py-2 text-[13px] font-bold whitespace-normal break-words ${
+                                              conflictRide
+                                                ? "border border-orange-200 bg-orange-50 text-orange-700"
+                                                : "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                                            }`}
+                                          >
+                                            {formatTime(orderTimeValue)}{" "}
+                                            {conflictRide ? "有行程" : "無行程"}
+                                          </span>
+                                        </td>
+                                        <td className="px-4 py-4 text-left">
+                                          {m.notes ? (
+                                            <div
+                                              className="text-[12px] leading-6 text-slate-600 whitespace-normal break-words"
+                                              title={m.notes}
+                                            >
+                                              {m.notes}
+                                            </div>
+                                          ) : (
+                                            <span className="text-xs text-slate-400">-</span>
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-4">
+                                          <span
+                                            className={`inline-flex max-w-full items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-normal break-words ${
+                                              hasStairClimber
+                                                ? order.need_stair
+                                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                  : "border-sky-200 bg-sky-50 text-sky-700"
+                                                : order.need_stair
+                                                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                                                  : "border-slate-200 bg-slate-50 text-slate-500"
+                                            }`}
+                                          >
+                                            {hasStairClimber ? "有" : "無"}
+                                          </span>
+                                        </td>
+                                        <td className="px-3 py-4">
+                                          <button
+                                            disabled={isGrabbing || Boolean(conflictRide)}
+                                            onClick={() => {
+                                              if (conflictRide) return;
+                                              if (
+                                                window.confirm(
+                                                  conflictRide
+                                                    ? `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？\n⚠️ 注意：這位司機目前有時間衝突。\n\n`
+                                                    : `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？`
+                                                )
+                                              ) {
+                                                onGrab(order.id, m.id, "assign");
+                                                setIsAssignPanelOpen(false);
+                                              }
+                                            }}
+                                            className={`w-full rounded-lg py-2 text-[13px] font-bold transition-colors shadow-sm disabled:opacity-50 ${
+                                              conflictRide
+                                                ? "border border-slate-200 bg-slate-100 text-slate-400"
+                                                : "border border-[#1e293b] bg-[#1e293b] text-white hover:bg-[#0f172a]"
+                                            }`}
+                                          >
+                                            {conflictRide ? "無法指派" : "指派"}
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </AssignmentModal>
+                    )}
+                  </div>
                 </div>
               </>
             )}
 
-            {/* 釋出訂單（組長已拿單但決定釋出時使用） */}
+            {/* */}
             {canRelease && (
               <div className="pt-2">
                 <button
                   onClick={() => {
                     if (
                       window.confirm(
-                        "確定要釋出此訂單嗎？\n釋出後其他尚未釋出的同行政區小組可繼續搶單。",
+                        "確定要釋出這筆訂單嗎？\n釋出後其他尚未取得訂單的鄰近小組可繼續接單。",
                       )
                     ) {
                       onRelease(order.id);
@@ -1058,7 +2352,7 @@ function OrderCard({
   );
 }
 
-// ─── 主元件 ─────────────────────────────────────────────────
+//
 export default function Dispatch() {
   const [grabOrders, setGrabOrders] = useState([]);
   const [reassignOrders, setReassignOrders] = useState([]);
@@ -1074,7 +2368,7 @@ export default function Dispatch() {
     ? user?.driver_id || user?.driver_profile_id
     : null;
 
-  // ─── 載入資料 ─────────────────────────────────────────────
+  //
   const fetchData = async () => {
     if (!CURRENT_DRIVER_ID) {
       setError("請先登入組長帳號。");
@@ -1102,7 +2396,7 @@ export default function Dispatch() {
             ") 不是組長，無法檢視此頁面。",
         );
       } else {
-        setError("無法載入資料，請確認後端伺服器是否啟動。");
+        setError("無法載入資料，請確認後端服務是否正常啟動。");
       }
     } finally {
       setLoading(false);
@@ -1116,7 +2410,7 @@ export default function Dispatch() {
   // Auto-refresh when rides table changes in Supabase Realtime
   useRidesRealtime(fetchData);
 
-  // ─── 搶單 / 派單 ─────────────────────────────────────────
+  //
   const handleGrab = async (rideId, targetDriverId, action = "assign") => {
     try {
       setGrabbing(rideId);
@@ -1131,7 +2425,7 @@ export default function Dispatch() {
 
       await axios.patch("http://127.0.0.1:8000/api/team-dispatch/assign/", payload);
 
-      // alert("✅ 操作成功！");
+      // alert("操作成功");
       fetchData();
     } catch (err) {
       console.error(err);
@@ -1139,35 +2433,35 @@ export default function Dispatch() {
         alert("⚠️ 此訂單已被其他組搶走或發生衝突！");
         fetchData();
       } else {
-        alert("❌ 操作失敗：" + (err.response?.data?.error || "未知錯誤"));
+        alert("操作失敗：" + (err.response?.data?.error || "未知錯誤"));
       }
     } finally {
       setGrabbing(null);
     }
   };
 
-  // ─── 釋出訂單 ─────────────────────────────────────────────
+  //
   const handleRelease = async (rideId) => {
     try {
       await axios.post("http://127.0.0.1:8000/api/team-dispatch/release/", {
         ride_id: rideId,
         leader_id: CURRENT_DRIVER_ID,
       });
-      // alert("✅ 已釋出訂單，其他小組可搶單");
+      // alert("已釋出訂單");
       fetchData();
     } catch (err) {
       console.error(err);
-      alert("❌ 釋出失敗：" + (err.response?.data?.error || "未知錯誤"));
+      alert("釋出失敗：" + (err.response?.data?.error || "未知錯誤"));
     }
   };
 
   const currentOrders = activeTab === "grab" ? grabOrders : activeTab === "return" ? returnOrders : reassignOrders;
 
-  // ─── 渲染 ─────────────────────────────────────────────────
+  //
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
       <div className="max-w-5xl mx-auto">
-        {/* ===== 標題列 ===== */}
+        {/* */}
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
@@ -1227,7 +2521,7 @@ export default function Dispatch() {
           </button>
         </div>
 
-        {/* ===== 錯誤訊息 ===== */}
+        {/* */}
         {error ? (
           <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg mb-6 flex items-start gap-3">
             <svg
@@ -1247,7 +2541,7 @@ export default function Dispatch() {
           </div>
         ) : null}
 
-        {/* ===== 組員狀態儀表板 ===== */}
+        {/* */}
         {!loading && members.length > 0 && (
           <div className="mb-6">
             <h3 className="text-[11px] font-bold text-slate-500 mb-3 uppercase tracking-wider flex items-center gap-1.5">
@@ -1296,7 +2590,7 @@ export default function Dispatch() {
           </div>
         )}
 
-        {/* ===== Tab 切換 ===== */}
+        {/* */}
         <div className="flex items-center gap-1 mb-6 bg-white p-1 rounded-lg border border-slate-200 w-fit">
           <button
             onClick={() => setActiveTab("grab")}
@@ -1319,7 +2613,7 @@ export default function Dispatch() {
                 d="M13 10V3L4 14h7v7l9-11h-7z"
               ></path>
             </svg>
-            媒合服務
+            媒合服務(無指定司機)
             <span
               className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${
                 activeTab === "grab"
@@ -1351,7 +2645,7 @@ export default function Dispatch() {
                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
               ></path>
             </svg>
-            小組互助
+            小組互助(指定司機)
             <span
               className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${
                 activeTab === "reassign"
@@ -1396,7 +2690,7 @@ export default function Dispatch() {
           </button>
         </div>
 
-        {/* ===== 訂單列表 ===== */}
+        {/* */}
         {loading ? (
           <div className="text-center py-10 text-slate-500 text-sm font-medium">
             同步資料中...
@@ -1434,3 +2728,5 @@ export default function Dispatch() {
     </div>
   );
 }
+
+

@@ -13,8 +13,16 @@ import {
   X,
 } from "lucide-react";
 import AdminLayout from "../../component/AdminLayout";
+import TeamAreaEntryNav from "../../component/TeamAreaEntryNav";
 
 const API_BASE = "http://127.0.0.1:8000/api";
+
+const getDistrictLabel = (district) => {
+  if (!district) return "未分類";
+  return district.district_code
+    ? `${district.district_name} (${district.district_code})`
+    : district.district_name || "未分類";
+};
 
 // ==========================================
 // 小組設定 (§6.1)
@@ -248,6 +256,8 @@ export default function TeamSettings() {
   return (
     <AdminLayout title="小組設定">
       <div className="max-w-6xl mx-auto">
+        <TeamAreaEntryNav />
+
         {/* Header Action */}
         <div className="mb-6 flex justify-end">
           <button
@@ -274,7 +284,7 @@ export default function TeamSettings() {
                 <option value="">全部行政區</option>
                 {districts.map((d) => (
                   <option key={d.district_id} value={d.district_id}>
-                    {d.district_name}
+                    {getDistrictLabel(d)}
                   </option>
                 ))}
               </select>
@@ -604,7 +614,7 @@ export default function TeamSettings() {
                   <option value="">請選擇行政區</option>
                   {districts.map((d) => (
                     <option key={d.district_id} value={d.district_id}>
-                      {d.district_name}
+                      {getDistrictLabel(d)}
                     </option>
                   ))}
                 </select>

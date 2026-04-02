@@ -7,6 +7,9 @@ import {
   ChevronRight,
   TrendingUp,
   ListChecks,
+  MapPin,
+  Phone,
+  ArrowRight,
 } from "lucide-react";
 import AddSchedule from "./AddSchedule";
 import AddPassengerForm from "./AddPassengerForm";
@@ -104,31 +107,95 @@ function KpiProgressBar({ kpi }) {
   );
 }
 
-function RideCard({ booking, isHistory, onEdit, onHide }) {
+function RideCard({ booking, isHistory, onHide, variant = "default" }) {
   const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
   const now = new Date();
   const isExpired = booking.fullDateTime && booking.fullDateTime < now;
   const isCancelled =
     booking.status === "已取消" || booking.status === "cancelled";
   const canRemove = isExpired || isCancelled;
+  const isUpcomingHighlight = variant === "upcoming";
+
+  if (isUpcomingHighlight) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-blue-200 hover:shadow-md">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-slate-900">
+              <Clock className="h-4 w-4 text-blue-500" />
+              <span className="text-xl font-bold">{booking.time}</span>
+              <span className="text-sm font-bold text-black">{booking.date}</span>
+            </div>
+            <div className="mt-3 text-lg font-semibold text-slate-900">
+              {booking.passenger}
+            </div>
+            <div className="mt-1 flex items-center gap-2 text-sm font-bold text-black">
+              <Phone className="h-4 w-4 text-slate-500" />
+              <span>{booking.phone || "未提供電話"}</span>
+            </div>
+          </div>
+          <div
+            className={`rounded-full px-2.5 py-1 text-xs font-medium ${purposeConfig.color}`}
+          >
+            {purposeConfig.name}
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-2">
+          <div className="flex items-start gap-2 rounded-xl bg-slate-100 px-3 py-2.5">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-black">上車地點</div>
+              <div className="truncate text-sm font-bold text-black" title={booking.pickup}>
+                {booking.pickup || "未設定"}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-start gap-2 rounded-xl bg-slate-100 px-3 py-2.5">
+            <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-black">下車地點</div>
+              <div className="truncate text-sm font-bold text-black" title={booking.dropoff}>
+                {booking.dropoff || "未設定"}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {canRemove && (
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onHide(booking.originalId);
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 text-sm font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+            >
+              移除
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`relative rounded-xl border p-4 transition-all hover:shadow-md ${
+      className={`relative overflow-hidden rounded-2xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${
         isHistory
           ? "bg-slate-50 border-slate-200"
-          : "bg-white border-slate-200 hover:border-blue-300"
+          : "bg-white border-slate-200 hover:border-blue-200"
       }`}
     >
-      <div className="flex items-center justify-between mb-3">
+      <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4 text-blue-500" />
-          <span className="text-lg font-bold text-slate-900">
+          <Clock className="h-4 w-4 text-blue-500" />
+          <span className="text-3xl font-bold leading-none text-slate-900">
             {booking.time}
           </span>
-          <span className="text-sm text-slate-500">{booking.date}</span>
+          <span className="text-sm font-medium text-slate-500">{booking.date}</span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {booking.is_subsidized && (
             <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-green-100 text-green-700 border border-green-300">
               補助
@@ -155,7 +222,7 @@ function RideCard({ booking, isHistory, onEdit, onHide }) {
         </div>
       </div>
 
-      <div className="mb-3">
+      <div className="mb-3 rounded-xl bg-slate-50 px-3 py-2.5">
         <div className="font-semibold text-slate-900 mb-0.5">
           {booking.passenger}
         </div>
@@ -165,13 +232,13 @@ function RideCard({ booking, isHistory, onEdit, onHide }) {
       </div>
 
       <div className="space-y-2 text-sm">
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
           <div className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 flex-shrink-0" />
           <div className="text-slate-600 line-clamp-1" title={booking.pickup}>
             {booking.pickup || "未設定"}
           </div>
         </div>
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
           <div className="w-2 h-2 rounded-full bg-red-500 mt-1.5 flex-shrink-0" />
           <div className="text-slate-600 line-clamp-1" title={booking.dropoff}>
             {booking.dropoff || "未設定"}
@@ -181,7 +248,7 @@ function RideCard({ booking, isHistory, onEdit, onHide }) {
 
       {booking.need_stair !== null && booking.need_stair !== undefined && (
         <div className="mt-3 pt-3 border-t border-slate-100">
-          <div className="text-xs text-amber-700 bg-amber-50 rounded-md p-2 line-clamp-2">
+          <div className="text-xs text-amber-700 bg-amber-50 rounded-md p-2.5 line-clamp-2">
             爬梯機服務：{booking.need_stair ? "需要" : "不需要"}
           </div>
         </div>
@@ -189,32 +256,21 @@ function RideCard({ booking, isHistory, onEdit, onHide }) {
 
       {booking.note && (
         <div className="mt-2">
-          <div className="text-xs text-slate-500 bg-slate-50 rounded-md p-2 line-clamp-2">
+          <div className="text-xs text-slate-500 bg-slate-50 rounded-md p-2.5 line-clamp-2">
             {booking.note}
           </div>
         </div>
       )}
 
       {!isHistory && (
-        <div className="pt-3 mt-3 border-t border-slate-200 flex gap-2">
-          {booking.status !== "已取消" && booking.status !== "cancelled" && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(booking);
-              }}
-              className="flex-1 text-center rounded border border-blue-200 bg-blue-50 py-1.5 text-sm text-blue-600 hover:bg-blue-100 transition-colors"
-            >
-              編輯
-            </button>
-          )}
+        <div className="pt-3 mt-3 border-t border-slate-200">
           {canRemove && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 onHide(booking.originalId);
               }}
-              className="flex-1 text-center rounded border border-slate-300 bg-white py-1.5 text-sm text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+              className="w-full text-center rounded-lg border border-slate-300 bg-white py-2 text-sm font-medium text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
             >
               移除
             </button>
@@ -546,30 +602,38 @@ export default function Schedule() {
 
         <KpiProgressBar kpi={kpi} />
 
-        <div className="mb-6 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="border-b border-slate-200 bg-slate-50 px-6 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-white text-blue-700 shadow-sm border border-slate-200 w-fit">
-              <ListChecks className="w-4 h-4" />
-              即將到來
+        <div className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-blue-700 shadow-sm w-fit">
+                <ListChecks className="w-4 h-4" />
+                即將到來
+                {nearestUpcomingRides.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">
+                    {nearestUpcomingRides.length}
+                  </span>
+                )}
+              </div>
+              <h2 className="mt-3 text-xl font-bold text-slate-900">下一批待出發行程</h2>
               {nearestUpcomingRides.length > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">
-                  {nearestUpcomingRides.length}
-                </span>
+                <p className="mt-1 text-sm font-bold text-black">
+                  最近日期：{nearestUpcomingRides[0].date}，共 {nearestUpcomingRides.length} 筆
+                </p>
               )}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <button
-              onClick={() => setShowAddSchedule(true)}
-              className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm"
-            >
-              + 新增行程
-            </button>
-            <button
-              onClick={() => setShowAddPassengerForm(true)}
-              className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm"
-            >
-              + 新增乘客
-            </button>
+              <button
+                onClick={() => setShowAddSchedule(true)}
+                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+              >
+                + 新增行程
+              </button>
+              <button
+                onClick={() => setShowAddPassengerForm(true)}
+                className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+              >
+                + 新增乘客
+              </button>
             </div>
           </div>
 
@@ -587,14 +651,14 @@ export default function Schedule() {
                 </p>
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 lg:grid-cols-2">
                 {nearestUpcomingRides.map((booking) => (
                   <RideCard
                     key={booking.id}
                     booking={booking}
                     isHistory={false}
-                    onEdit={setEditingBooking}
                     onHide={handleHideBooking}
+                    variant="upcoming"
                   />
                 ))}
               </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useDeferredValue } from "react";
 import axios from "axios";
 import {
   Calendar,
@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Users,
+  Search,
 } from "lucide-react";
 import { useResponsiveView } from "../../hooks/useResponsiveView";
 import {
@@ -81,6 +82,30 @@ export default function TeamSchedule() {
 
   const [driverList, setDriverList] = useState([]);
   const [selectedDriverId, setSelectedDriverId] = useState("");
+  const [passengerKeyword, setPassengerKeyword] = useState("");
+  const deferredPassengerKeyword = useDeferredValue(passengerKeyword);
+  const selectedDriver = useMemo(
+    () =>
+      driverList.find(
+        (driver) => String(driver.id) === String(selectedDriverId),
+      ) || null,
+    [driverList, selectedDriverId],
+  );
+  const passengerList = selectedDriver?.passengers || [];
+  const filteredPassengers = useMemo(() => {
+    const keyword = deferredPassengerKeyword.trim().toLowerCase();
+    if (!keyword) return passengerList;
+    return passengerList.filter((passenger) => {
+      const name = String(passenger.passenger_name || "").toLowerCase();
+      const phone = String(passenger.phone || "").toLowerCase();
+      const address = String(passenger.home_address || "").toLowerCase();
+      return (
+        name.includes(keyword) ||
+        phone.includes(keyword) ||
+        address.includes(keyword)
+      );
+    });
+  }, [passengerList, deferredPassengerKeyword]);
 
   // 1. 初始化：抓取「同組」的所有司機
   useEffect(() => {
@@ -164,6 +189,10 @@ export default function TeamSchedule() {
       }
     };
     fetchDriverSchedule();
+  }, [selectedDriverId]);
+
+  useEffect(() => {
+    setPassengerKeyword("");
   }, [selectedDriverId]);
 
   // ... (UI Helper 保持原樣) ...
@@ -256,6 +285,85 @@ export default function TeamSchedule() {
               <Clock className="w-4 h-4" />{" "}
               <span className="hidden sm:inline">時間軸</span>
             </button>
+          </div>
+        </div>
+
+        <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-sm text-slate-500">目前檢視組員</p>
+              <h2 className="text-xl font-semibold text-slate-900">
+                {selectedDriver?.username || "尚未選擇組員"}
+              </h2>
+            </div>
+            <div className="inline-flex w-fit items-center rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-700">
+              負責 {passengerList.length} 位乘客
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-4">
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-sm font-semibold text-slate-700">負責乘客</div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label className="relative block">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={passengerKeyword}
+                    onChange={(e) => setPassengerKeyword(e.target.value)}
+                    placeholder="搜尋姓名 / 電話 / 地址"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-100 sm:w-64"
+                  />
+                </label>
+                <div className="text-xs font-medium text-slate-500">
+                  顯示 {filteredPassengers.length} / {passengerList.length}
+                </div>
+              </div>
+            </div>
+            {passengerList.length ? (
+              filteredPassengers.length ? (
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <div className="max-h-[420px] overflow-auto">
+                    <table className="w-full min-w-[720px] table-fixed text-sm">
+                      <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-slate-600">
+                        <tr>
+                          <th className="w-[22%] px-4 py-2.5 text-left font-semibold">姓名</th>
+                          <th className="w-[22%] px-4 py-2.5 text-left font-semibold">電話</th>
+                          <th className="px-4 py-2.5 text-left font-semibold">地址</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredPassengers.map((passenger) => (
+                          <tr
+                            key={passenger.passenger_id}
+                            className="hover:bg-slate-50/70"
+                          >
+                            <td className="px-4 py-3 font-semibold text-slate-900">
+                              {passenger.passenger_name || "未命名乘客"}
+                            </td>
+                            <td className="px-4 py-3 text-slate-600">
+                              {passenger.phone || "未提供電話"}
+                            </td>
+                            <td className="px-4 py-3 text-slate-600">
+                              <span className="line-clamp-2">
+                                {passenger.home_address || "未提供地址"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">
+                  找不到符合條件的乘客
+                </div>
+              )
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">
+                目前沒有負責乘客
+              </div>
+            )}
           </div>
         </div>
 

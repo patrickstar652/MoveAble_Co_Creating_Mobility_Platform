@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import AdminLayout from "../../component/AdminLayout";
+import TeamAreaEntryNav from "../../component/TeamAreaEntryNav";
 import axios from "axios";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
@@ -129,6 +130,8 @@ const AdminTeamSplit = () => {
 
   return (
     <AdminLayout title="拆組審核">
+      <TeamAreaEntryNav />
+
       {/* 待審核申請 */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mb-8">
         <div className="bg-amber-50 px-6 py-4 border-b border-amber-200">

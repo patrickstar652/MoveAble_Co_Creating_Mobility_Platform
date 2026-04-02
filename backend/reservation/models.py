@@ -18,21 +18,13 @@ class RidePurposeEnum(models.TextChoices):
 
 
 class RideStatusEnum(models.TextChoices):
-    SCHEDULED = 'scheduled', '已排程'
-    CONFIRMED = 'confirmed', '預約成功'
-    HEADING = 'heading', '前往載客中'
+    PENDING = 'pending', '尋找司機中'
+    SCHEDULED = 'scheduled', '預約成功'
+    EN_ROUTE = 'en_route', '司機前往中'
     ARRIVED = 'arrived', '已抵達'
-    ONBOARD = 'onboard', '行程進行中'
-    ONGOING = 'ongoing', '進行中'
+    IN_PROGRESS = 'in_progress', '行程進行中'
     COMPLETED = 'completed', '已完成'
     CANCELLED = 'cancelled', '已取消'
-    # PENDING = 'pending', '尋找司機中'
-    # SCHEDULED = 'scheduled', '預約成功'
-    # EN_ROUTE = 'en_route', '司機前往中'
-    # ARRIVED = 'arrived', '已抵達'
-    # IN_PROGRESS = 'in_progress', '行程進行中'
-    # COMPLETED = 'completed', '已完成'
-    # CANCELLED = 'cancelled', '已取消'
     ABANDONED = 'abandoned', '無車可派'
 
 
@@ -82,6 +74,7 @@ class Districts(models.Model):
     city = models.ForeignKey(Cities, models.DO_NOTHING, blank=True, null=True)
     district_name = models.CharField(max_length=50)
     created_at = models.DateTimeField(blank=True, null=True)
+    district_code = models.CharField(max_length=50, blank=True, null=True)
 
     class Meta:
         managed = False
@@ -189,15 +182,18 @@ class Passengers(models.Model):
 
 class Companions(models.Model):
     companion_id = models.BigAutoField(primary_key=True)
-    passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
     companion_phone_number = models.CharField(max_length=20, blank=True, null=True)
     relationship = models.TextField(blank=True, null=True)
-    is_primary_contactor = models.BooleanField(default=False)
     name = models.CharField(max_length=255, blank=True, null=True)
+    user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True, db_column='user_id')
 
     class Meta:
         managed = False
         db_table = 'companions'
+
+    @property
+    def is_primary_contactor(self):
+        return False
 
 
 # ============================================================
@@ -211,7 +207,6 @@ class Rides(models.Model):
     driver = models.ForeignKey(Drivers, models.DO_NOTHING, blank=True, null=True)
     ride_purpose = models.CharField(max_length=20, choices=RidePurposeEnum.choices)
     ride_date = models.DateTimeField()
-    companion = models.ForeignKey(Companions, models.DO_NOTHING, blank=True, null=True)
     pickup_address = models.TextField()
     dropoff_address = models.TextField()
     pickup_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
@@ -223,7 +218,7 @@ class Rides(models.Model):
     status = models.CharField(
         max_length=20,
         choices=RideStatusEnum.choices,
-        default=RideStatusEnum.SCHEDULED,
+        default=RideStatusEnum.PENDING,
     )
     ride_type = models.CharField(max_length=10, blank=True, null=True)  # 'go' / 'return'
     team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
@@ -238,6 +233,30 @@ class Rides(models.Model):
 
     def __str__(self):
         return f'Ride #{self.ride_id} - {self.status}'
+
+    @property
+    def companion_links(self):
+        prefetched = getattr(self, '_prefetched_objects_cache', {})
+        if 'ridecompanions_set' in prefetched:
+            return prefetched['ridecompanions_set']
+        return self.ridecompanions_set.select_related('companion').all()
+
+    @property
+    def companions(self):
+        return [
+            link.companion
+            for link in self.companion_links
+            if getattr(link, 'companion', None) is not None
+        ]
+
+    @property
+    def companion(self):
+        return self.companions[0] if self.companions else None
+
+    @property
+    def companion_id(self):
+        companion = self.companion
+        return companion.companion_id if companion else None
 
 
 class RideCompanions(models.Model):

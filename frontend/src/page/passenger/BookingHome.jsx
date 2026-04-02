@@ -50,7 +50,7 @@ export default function BookingHome() {
 
                 // 1. Find upcoming pending trip
                 const upcoming = sorted.filter(item =>
-                    ['pending', 'confirmed', 'heading', 'arrived', 'onboard', '司機前往中', '司機已抵達', '預約成功', '預約中', '行程中'].includes(item.status)
+                    ['pending', 'scheduled', 'en_route', 'arrived', 'in_progress', 'confirmed', 'heading', 'onboard', '司機前往中', '司機已抵達', '預約成功', '預約中', '行程中'].includes(item.status)
                 ).sort((a, b) => new Date(a.datetime) - new Date(b.datetime))[0];
 
                 if (upcoming) {

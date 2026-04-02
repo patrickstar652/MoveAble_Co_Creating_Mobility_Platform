@@ -12,9 +12,17 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import AdminLayout from "../../component/AdminLayout";
+import TeamAreaEntryNav from "../../component/TeamAreaEntryNav";
 import axios from "axios";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+
+const getDistrictLabel = (district) => {
+  if (!district) return "";
+  return district.district_code
+    ? `${district.district_name} (${district.district_code})`
+    : district.district_name;
+};
 
 const AdminDistricts = () => {
   const { user } = useAuth();
@@ -86,7 +94,12 @@ const AdminDistricts = () => {
   const filteredDistricts = districts.filter((d) => {
     if (filterCityId && String(d.city_id) !== String(filterCityId))
       return false;
-    if (searchText && !d.district_name.includes(searchText)) return false;
+    if (searchText) {
+      const keyword = searchText.trim();
+      const matchesName = d.district_name?.includes(keyword);
+      const matchesCode = d.district_code?.includes(keyword);
+      if (!matchesName && !matchesCode) return false;
+    }
     return true;
   });
 
@@ -104,6 +117,8 @@ const AdminDistricts = () => {
 
   return (
     <AdminLayout title="行政區管理">
+      <TeamAreaEntryNav />
+
       {/* 頂部操作列 */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3 flex-1 w-full sm:w-auto">
@@ -260,8 +275,13 @@ const AdminDistricts = () => {
                             </div>
                             <div>
                               <h3 className="text-base font-bold text-gray-800">
-                                {district.district_name}
+                                {getDistrictLabel(district)}
                               </h3>
+                              {district.district_code && (
+                                <p className="text-xs font-medium text-blue-600 mt-0.5">
+                                  代碼：{district.district_code}
+                                </p>
+                              )}
                               {district.created_at && (
                                 <p className="text-xs text-gray-400 mt-0.5">
                                   建立時間:{" "}

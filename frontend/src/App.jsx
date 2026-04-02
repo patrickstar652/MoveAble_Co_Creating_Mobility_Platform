@@ -68,6 +68,10 @@ const router = createBrowserRouter([
         path: "driver/orders",
         element: <Order />,
       },
+      {
+        path: "driver/team-schedule",
+        element: <TeamSchedule />,
+      },
 
       // ========== 小組長路由（司機組） ==========
       {
