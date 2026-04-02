@@ -12,7 +12,7 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
     <div className="fixed inset-0 z-[100] flex items-center justify-center px-6">
       <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose}></div>
       <div className="bg-white rounded-[2rem] w-full max-w-lg overflow-hidden shadow-2xl relative z-10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
-        
+
         {/* Header */}
         <div className="p-6 border-b border-slate-50 flex items-center justify-between">
           <div>
@@ -152,12 +152,32 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
             )}
           </div>
 
-          <div className="pt-2">
-            <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">特殊需求與備註</div>
-            <div className="bg-amber-50/50 rounded-2xl p-4 border border-amber-100/50">
-              <p className="text-sm font-medium text-slate-600 leading-relaxed">
-                {booking.rawData.note || booking.rawData.notes || "無特殊需求"}
-              </p>
+          <div className="space-y-6 pt-2">
+            {/* 爬梯機需求 */}
+            <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">爬梯機需求</div>
+              <div className={`rounded-2xl p-4 border transition-all ${booking.rawData?.need_stair ? 'bg-amber-50/50 border-amber-200' : 'bg-slate-50/50 border-slate-100'}`}>
+                <div className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${booking.rawData?.need_stair ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-400'}`}>
+                    <HeartPulse size={16} />
+                  </div>
+                  <div>
+                    <p className={`text-sm font-black ${booking.rawData?.need_stair ? 'text-amber-700' : 'text-slate-600'}`}>
+                      {booking.rawData?.need_stair ? "需使用爬梯機" : "不需使用爬梯機"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 其他備註 */}
+            <div className="animate-in fade-in slide-in-from-top-4 duration-500">
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">特殊需求與其他備註</div>
+              <div className="bg-slate-50/30 rounded-2xl p-4 border border-slate-100">
+                <p className="text-sm font-medium text-slate-600 leading-relaxed italic">
+                  {booking.rawData.note || booking.rawData.notes || "無填寫額外備註"}
+                </p>
+              </div>
             </div>
           </div>
         </div>

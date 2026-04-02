@@ -148,7 +148,7 @@ export default function PassengerModal({
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6" style={{ backgroundColor: 'rgba(15, 23, 42, 0.4)' }}>
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6" style={{ backgroundColor: 'rgba(15, 23, 42, 0.4)' }}>
             <div className="absolute inset-0" onClick={onClose}></div>
             <div className="relative w-full max-w-lg bg-white rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-full animate-in zoom-in-95 duration-200">
                 <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">

@@ -79,7 +79,9 @@ export function useValueAdded(user) {
             const response = await axios.post('/buy/', {
                 ...rest,
                 product: product_id,
-                user_id: userId
+                user_id: userId,
+                // 確保提交時包含總價
+                total_price: Math.round((orderPayload.price || 0) * (orderPayload.amount || 1))
             });
             if (response.status === 201 || response.status === 200) {
                 await fetchProducts(); // 重新整理熱門列表

@@ -78,6 +78,12 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
               <User size={11} />
               {booking.driver}
             </span>
+            {booking.rawData?.need_stair && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-50 text-amber-600 border border-amber-100 animate-pulse">
+                <Zap size={11} fill="currentColor" />
+                需爬梯機
+              </span>
+            )}
           </div>
         </div>
 
