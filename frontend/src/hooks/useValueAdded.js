@@ -75,8 +75,10 @@ export function useValueAdded(user) {
     // 5. 提交訂單
     const submitOrder = async (orderPayload) => {
         try {
+            const { product_id, ...rest } = orderPayload;
             const response = await axios.post('/buy/', {
-                ...orderPayload,
+                ...rest,
+                product: product_id,
                 user_id: userId
             });
             if (response.status === 201 || response.status === 200) {

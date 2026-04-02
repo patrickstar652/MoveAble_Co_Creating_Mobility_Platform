@@ -34,7 +34,6 @@ const STATUS_OPTIONS = {
  * 負責處理行程列表的抓取、分頁、搜尋與過濾邏輯
  */
 export function useReservationHistory(user, initialTab = 'all') {
-    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState(initialTab);
     const [statusFilter, setStatusFilter] = useState("");
     const [searchQuery, setSearchQuery] = useState("");

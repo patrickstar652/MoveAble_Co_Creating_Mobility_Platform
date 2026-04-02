@@ -136,7 +136,9 @@ const Member = () => {
                     const matched = products.find(p => (p.product_id || p.id) === order.product);
                     return {
                         ...order,
-                        displayUnit: matched?.unit || '份'
+                        displayUnit: matched?.unit || '份',
+                        product_name: matched?.product_name || order.product_name || "團購商品",
+                        total_price: order.total_price || (matched ? matched.price * order.amount : 0)
                     };
                 });
                 setHistoryOrders(ordersWithUnit.sort((a, b) => (b.buy_record_id || b.id) - (a.buy_record_id || a.id)));
