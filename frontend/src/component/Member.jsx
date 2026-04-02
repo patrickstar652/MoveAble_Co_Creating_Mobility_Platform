@@ -45,10 +45,14 @@ const Member = () => {
             if (!isLoggedIn) navigate('/login');
             else setCurrentPage('memberCenter');
         } else if (location.pathname === '/login') {
-            if (isLoggedIn) navigate('/booking');
-            else setCurrentPage('login');
+            if (isLoggedIn) {
+                if (user?.isPassenger) navigate('/booking');
+                else setCurrentPage('memberCenter');
+            } else {
+                setCurrentPage('login');
+            }
         }
-    }, [location.pathname, isLoggedIn, navigate]);
+    }, [location.pathname, isLoggedIn, user, navigate]);
 
     const [activeSidebarTab, setActiveSidebarTab] = useState('memberData');
     const [allPassengers, setAllPassengers] = useState([]);
@@ -58,10 +62,12 @@ const Member = () => {
     const [allCompanions, setAllCompanions] = useState([]);
     const [editingCompanion, setEditingCompanion] = useState(null);
     const [showAddCompanion, setShowAddCompanion] = useState(null);
+    const [isDeletingCompanion, setIsDeletingCompanion] = useState(null);
     const [newCompanion, setNewCompanion] = useState({ name: '', relationship: '', companion_phone_number: '' });
 
     const [isEditingProfile, setIsEditingProfile] = useState(false);
     const [isEditingPhone, setIsEditingPhone] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [tempPhone, setTempPhone] = useState('');
     const [phoneOtpSent, setPhoneOtpSent] = useState(false);
     const [phoneOtp, setPhoneOtp] = useState('');
@@ -246,12 +252,26 @@ const Member = () => {
     };
 
     const handleDeleteCompanion = async (id) => {
+        if (!id || isDeletingCompanion) return;
         if (!window.confirm("確定要刪除這位陪同者嗎？")) return;
+        
         try {
+            setIsDeletingCompanion(id);
+            console.log(`[DEBUG] 正在刪除陪同者, ID: ${id}`);
             await axios.delete(`${API_BASE_URL}/companions/${id}/`);
-            setAllCompanions(prev => prev.filter(c => c.companion_id !== id));
+            
+            // 同時更新三個可能的 state 來源 (為了保險)
+            setAllCompanions(prev => prev.filter(c => (c.companion_id || c.id) !== id));
+            setManagedCompanions(prev => prev.filter(c => (c.companion_id || c.id) !== id));
+            
             alert('刪除成功');
-        } catch (err) { alert('刪除失敗'); }
+        } catch (err) {
+            console.error('[ERROR] 刪除陪同者失敗:', err.response?.data || err.message);
+            const errorMsg = err.response?.data?.detail || err.response?.data?.error || '請檢查網路連線或稍後再試';
+            alert(`刪除失敗: ${errorMsg}`);
+        } finally {
+            setIsDeletingCompanion(null);
+        }
     };
 
     const handleSaveLocation = async () => {
@@ -479,11 +499,12 @@ const Member = () => {
                                         <Edit3 size={14} /> 修改
                                     </button>
                                     <button
-                                        onClick={() => handleDeleteCompanion(c.companion_id)}
-                                        className="flex items-center gap-1 text-red-400 text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-red-50 transition"
+                                        onClick={() => handleDeleteCompanion(c.companion_id || c.id)}
+                                        disabled={isDeletingCompanion === (c.companion_id || c.id)}
+                                        className={`flex items-center gap-1 text-red-400 text-xs font-bold px-3 py-1.5 rounded-xl transition ${isDeletingCompanion === (c.companion_id || c.id) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-50'}`}
                                         title="刪除"
                                     >
-                                        刪除
+                                        {isDeletingCompanion === (c.companion_id || c.id) ? '刪除中...' : '刪除'}
                                     </button>
                                 </div>
                             </div>
@@ -605,14 +626,21 @@ const Member = () => {
         };
 
         const handleCancelOrder = async (id) => {
+            if (isSubmitting) return;
             if (!window.confirm("確定要取消這筆訂單嗎？")) return;
             try {
+                setIsSubmitting(true);
                 await axios.patch(`${API_BASE_URL}/buy/${id}/`, { order_status: 'cancelled' });
                 alert("訂單已取消");
                 // Refresh data
                 const res = await axios.get(`${API_BASE_URL}/buy/?user_id=${user.user_id}`);
                 setHistoryOrders(res.data);
-            } catch (error) { alert("取消失敗"); }
+            } catch (error) { 
+                console.error("取消訂單失敗:", error);
+                alert("取消失敗"); 
+            } finally {
+                setIsSubmitting(false);
+            }
         };
 
         const openOrderModal = (order, type) => {

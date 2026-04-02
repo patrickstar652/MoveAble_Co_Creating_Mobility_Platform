@@ -3,10 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import {
-    User, Phone, Lock, FileText, CheckCircle2, Shield, Plus, Trash2,
-    MapPin, HeartPulse, UserPlus, AlertCircle, X, ChevronRight, Car, Building2, UserCircle
+    User, Phone, Lock, CheckCircle2, Plus, Trash2,
+    MapPin, UserPlus, AlertCircle, ChevronRight, UserCircle
 } from 'lucide-react';
-import LocationPicker from '../component/LocationPicker';
 import PassengerModal from '../component/PassengerModal';
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
@@ -57,7 +56,6 @@ export default function Register() {
     };
 
     const isPhoneValid = (phone) => /^09\d{8}$/.test(phone);
-    const isIDCardValid = (id) => /^[A-Za-z][12]\d{8}$/.test(id);
 
     const contactPhoneError = touched.contactPhone && contact.phone && !isPhoneValid(contact.phone) ? "手機格式錯誤，請輸入 09 開頭的 10 碼數字" : "";
     const passwordError = touched.contactPassword && contact.password && contact.password.length < 6 ? "密碼長度需至少 6 碼" : "";

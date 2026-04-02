@@ -128,9 +128,9 @@ export default function PlatformHome() {
                 )}
 
                 {/* Main Action Grid */}
-                <div className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+                <div className="max-w-2xl mx-auto">
                     {/* Passenger Entry */}
-                    <div className="animate-in fade-in slide-in-from-left-8 duration-1000 delay-300">
+                    <div className="animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-300">
                         <button
                             onClick={() => navigate(isLoggedIn ? '/booking' : '/login')}
                             className="w-full group relative overflow-hidden h-[400px] bg-gradient-to-br from-blue-600 to-indigo-700 p-10 rounded-[3rem] shadow-3xl shadow-blue-200/50 text-left active:scale-[0.98] transition-all hover:-translate-y-2 hover:shadow-blue-300/60"
@@ -144,7 +144,6 @@ export default function PlatformHome() {
                                     <div className="bg-white/20 w-16 h-16 rounded-3xl flex items-center justify-center backdrop-blur-lg border border-white/30 shadow-xl group-hover:rotate-12 transition-transform">
                                         <Car size={36} className="text-white" />
                                     </div>
-
                                 </div>
 
                                 <div className="space-y-4">
@@ -154,36 +153,6 @@ export default function PlatformHome() {
                                     </p>
                                     <div className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 border border-white/30 backdrop-blur-md rounded-2xl text-white font-bold transition-colors">
                                         立即預約 <ChevronRight size={18} />
-                                    </div>
-                                </div>
-                            </div>
-                        </button>
-                    </div>
-
-                    {/* Driver Entry */}
-                    <div className="animate-in fade-in slide-in-from-right-8 duration-1000 delay-500">
-                        <button
-                            onClick={() => navigate('/driver/schedule')}
-                            className="w-full group relative overflow-hidden h-[400px] bg-white border border-slate-100 p-10 rounded-[3rem] shadow-2xl shadow-slate-100 text-left active:scale-[0.98] transition-all hover:-translate-y-2 hover:shadow-slate-200/60"
-                        >
-                            <div className="absolute top-0 right-0 p-12 opacity-5 group-hover:scale-125 transition-transform duration-700 ease-out">
-                                <Briefcase size={240} />
-                            </div>
-
-                            <div className="h-full flex flex-col justify-between relative z-10">
-                                <div className="flex justify-between items-start">
-                                    <div className="bg-slate-100 w-16 h-16 rounded-3xl flex items-center justify-center group-hover:-rotate-12 transition-transform shadow-inner">
-                                        <Briefcase size={36} className="text-slate-600" />
-                                    </div>
-                                </div>
-
-                                <div className="space-y-4">
-                                    <h2 className="text-4xl font-black text-slate-800">司機工作台</h2>
-                                    <p className="text-slate-400 text-lg font-medium leading-relaxed max-w-[240px]">
-                                        即時查看派單任務，管理您的每日行程。
-                                    </p>
-                                    <div className="inline-flex items-center gap-2 px-6 py-3 bg-slate-50 hover:bg-slate-100 border border-slate-100 rounded-2xl text-slate-700 font-bold transition-colors">
-                                        進入系統 <ChevronRight size={18} />
                                     </div>
                                 </div>
                             </div>

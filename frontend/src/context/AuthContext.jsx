@@ -80,11 +80,16 @@ export function AuthProvider({ children }) {
     }, []);
 
     const handleSuccessfulLogin = (userData, jwtToken) => {
-        // 統一 user_id 欄位
+        // 統一 user_id 欄位與角色旗標
+        const rid = userData.role_id || userData.role || 1;
         const formattedUser = {
             ...userData,
             user_id: userData.user_id || userData.id,
             id: userData.user_id || userData.id,
+            role_id: rid,
+            isPassenger: rid === 1 || rid === 'member',
+            isDriver: rid === 2 || rid === 4,
+            isAdmin: rid === 3 || rid === 'admin',
         };
 
         setUser(formattedUser);

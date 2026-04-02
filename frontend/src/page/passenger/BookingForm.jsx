@@ -764,78 +764,89 @@ export default function BookingForm() {
 
         try {
             setIsSubmitting(true);
+            
             if (!form.pickup_category || !form.dropoff_category) {
                 alert("請選擇上/下車地點類別");
                 setIsSubmitting(false);
                 return;
             }
 
-        if (syncToProfile && initialPassengerData) {
-            try {
-                await axios.patch(`/passengers/${initialPassengerData.passenger_id}/`, {
-                    need_stair: form.special_needs.includes("需要爬梯機"),
-                    notes: form.special_notes
+            // 同步特需資訊至基本資料
+            if (syncToProfile && initialPassengerData) {
+                try {
+                    await axios.patch(`/passengers/${initialPassengerData.passenger_id}/`, {
+                        need_stair: form.special_needs.includes("需要爬梯機"),
+                        notes: form.special_notes
+                    });
+                    console.log("已成功同步特需資訊至基本資料");
+                } catch (err) {
+                    console.error("同步至基本資料失敗:", err);
+                }
+            }
+
+            // 24小時預約檢查
+            const combined = dayjs(form.pickup_date)
+                .hour(dayjs(form.pickup_time).hour())
+                .minute(dayjs(form.pickup_time).minute());
+            const limitDateTime = dayjs().add(24, 'hour').subtract(1, 'minute'); 
+
+            if (combined.isBefore(limitDateTime)) {
+                alert("預約時間需在 24 小時之後，請重新選擇時間。");
+                setIsSubmitting(false);
+                return;
+            }
+
+            // 同步新增至常用地點
+            const passengerId = selectedPassengerId;
+            if (passengerId) {
+                try {
+                    if (savePickupAsFrequent && form.pickup_location) {
+                        const pickupData = {
+                            name: form.pickup_category,
+                            address: form.pickup_location,
+                            lat: form.pickup_lat,
+                            lng: form.pickup_lng,
+                            detail: form.pickup_description,
+                            passenger: passengerId
+                        };
+                        if (selectedPickupLoc) {
+                            await axios.patch(`/frequent-locations/${selectedPickupLoc.id}/`, pickupData);
+                        } else {
+                            await axios.post(`/frequent-locations/`, pickupData);
+                        }
+                    }
+                    if (saveDropoffAsFrequent && form.dropoff_location) {
+                        const dropoffData = {
+                            name: form.dropoff_category,
+                            address: form.dropoff_location,
+                            lat: form.dropoff_lat,
+                            lng: form.dropoff_lng,
+                            detail: form.dropoff_description,
+                            passenger: passengerId
+                        };
+                        if (selectedDropoffLoc) {
+                            await axios.patch(`/frequent-locations/${selectedDropoffLoc.id}/`, dropoffData);
+                        } else {
+                            await axios.post(`/frequent-locations/`, dropoffData);
+                        }
+                    }
+                } catch (err) {
+                    console.error("儲存常用地點失敗:", err);
+                }
+            }
+
+            const rideId = await saveRide();
+            if (rideId) {
+                navigate("/booking/pending", { 
+                    state: { 
+                        rideId, 
+                        form: { 
+                            ...form, 
+                            passenger_name: passengerName || user?.passenger_name || user?.name || "我的行程" 
+                        } 
+                    } 
                 });
-                console.log("已成功同步特需資訊至基本資料");
-            } catch (err) {
-                console.error("同步至基本資料失敗:", err);
             }
-        }
-
-        // 24小時預約檢查
-        const combined = dayjs(form.pickup_date)
-            .hour(dayjs(form.pickup_time).hour())
-            .minute(dayjs(form.pickup_time).minute());
-        const limitDateTime = dayjs().add(24, 'hour').subtract(1, 'minute'); // 寬限 1 分鐘避免邊界問題
-
-        if (combined.isBefore(limitDateTime)) {
-            alert("預約時間需在 24 小時之後，請重新選擇時間。");
-            return;
-        }
-
-        // 同步新增至常用地點
-        const passengerId = selectedPassengerId;
-        if (passengerId) {
-            try {
-                if (savePickupAsFrequent && form.pickup_location) {
-                    const pickupData = {
-                        name: form.pickup_category,
-                        address: form.pickup_location,
-                        lat: form.pickup_lat,
-                        lng: form.pickup_lng,
-                        detail: form.pickup_description,
-                        passenger: passengerId
-                    };
-                    if (selectedPickupLoc) {
-                        await axios.patch(`/frequent-locations/${selectedPickupLoc.id}/`, pickupData);
-                    } else {
-                        await axios.post(`/frequent-locations/`, pickupData);
-                    }
-                }
-                if (saveDropoffAsFrequent && form.dropoff_location) {
-                    const dropoffData = {
-                        name: form.dropoff_category,
-                        address: form.dropoff_location,
-                        lat: form.dropoff_lat,
-                        lng: form.dropoff_lng,
-                        detail: form.dropoff_description,
-                        passenger: passengerId
-                    };
-                    if (selectedDropoffLoc) {
-                        await axios.patch(`/frequent-locations/${selectedDropoffLoc.id}/`, dropoffData);
-                    } else {
-                        await axios.post(`/frequent-locations/`, dropoffData);
-                    }
-                }
-            } catch (err) {
-                console.error("儲存常用地點失敗:", err);
-            }
-        }
-
-        const rideId = await saveRide();
-        if (rideId) {
-            navigate("/booking/pending", { state: { rideId, form: { ...form, passenger_name: passengerName || user?.passenger_name || user?.name || "我的行程" } } });
-        }
         } catch (err) {
             console.error("提交預約系統錯誤:", err);
             alert("提交預約發生錯誤，請稍後再試。");

@@ -74,12 +74,12 @@ export default function BookingHome() {
                 axios.get(`${API_BASE_URL}/frequent-locations/?user_id=${userId}`).catch(() => ({ data: [] }))
             ]);
 
-            const data = resResponse.data;
-            setFrequentLocations(locResponse.data);
+            const data = Array.isArray(resResponse.data) ? resResponse.data : [];
+            setFrequentLocations(locResponse.data || []);
 
             // --- 行程分類處理 ---
             const activeTrips = data.filter(item =>
-                ['en_route', 'arrived'].includes(item.status)
+                ['en_route', 'arrived', 'in_progress'].includes(item.status)
             ).sort((a, b) => new Date(a.ride_date || a.datetime) - new Date(b.ride_date || b.datetime));
 
             const upcomingTrips = data.filter(item =>
@@ -125,39 +125,38 @@ export default function BookingHome() {
                 setReturnTripTarget(null);
             }
 
-            // 2. 抓取加值服務產品 (如果是自動重整，可以考慮跳過或降低頻率)
+            // 2. 抓取加值服務產品
             if (!silent) {
                 setIsProductLoading(true);
                 try {
                     const prodRes = await axios.get(`${API_BASE_URL}/products/`);
-                    setProducts(prodRes.data);
+                    setProducts(prodRes.data || []);
                 } catch (e) {
                     console.error("Failed to fetch products", e);
                 } finally {
                     setIsProductLoading(false);
                 }
             }
-
         } catch (err) {
-            console.error("[BookingHome] Failed to fetch data", err);
+            console.error('[ERROR] 獲取資料失敗:', err);
         }
     }, [user]);
 
-    // =========================================================================
-    // [副作用] 初始化與自動計時器
-    // =========================================================================
+    // ===== [Auto Refresh] 每一段時間自動抓取一次行程狀態 =====
     useEffect(() => {
-        // 初次執行
+        if (!user) return;
+        
+        // 初始抓取
         fetchAllData();
-
-        // 設定自動重整計時器
+        
+        // 設定定時器
         const timer = setInterval(() => {
-            console.log("[BookingHome] Auto-refreshing status...");
-            fetchAllData(true); // 靜默重整，不顯示 Loading 狀態以優化體驗
+            console.log(`[AUTO-REFRESH] ${new Date().toLocaleTimeString()} - 更新行程狀態中...`);
+            fetchAllData(true);
         }, AUTO_REFRESH_MS);
-
+        
         return () => clearInterval(timer);
-    }, [fetchAllData]);
+    }, [user, fetchAllData]);
 
     // Format Helpers
     const formatDate = (dateString) => {
