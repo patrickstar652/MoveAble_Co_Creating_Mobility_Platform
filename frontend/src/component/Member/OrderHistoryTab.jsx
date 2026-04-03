@@ -55,11 +55,20 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
       setIsSubmitting(false);
     }
   };
+  const handleCancelClick = async (orderId) => {
+    if (!window.confirm("確定要取消此訂單嗎？")) return;
+    try {
+      await onCancelOrder(orderId);
+      if (onRefresh) onRefresh();
+    } catch (error) {
+      console.error("取消失敗", error);
+    }
+  };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex items-center gap-3">
-        <History className="text-blue-600" size={28} /> 
+        <History className="text-blue-600" size={28} />
         <h2 className="text-2xl font-black text-slate-800">購買紀錄 ({orders.length})</h2>
       </div>
 
@@ -87,7 +96,7 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
                 {/* Content Area */}
                 <div className="flex-1 min-w-0">
                   <h3 className="text-2xl font-black text-slate-800 mb-3">{order.product_name || "團購商品"}</h3>
-                  
+
                   {/* Detailed Data Badges */}
                   <div className="flex flex-wrap items-center gap-4 mb-5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400">
@@ -120,7 +129,7 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
               {/* Action Buttons Overlay or Footer */}
               <div className="mt-8 pt-6 border-t border-slate-50 flex justify-end items-center gap-6">
                 {(order.order_status === 'confirmed' || order.order_status === 'shipped') && (
-                  <button 
+                  <button
                     onClick={() => handleEditClick(order)}
                     className="flex items-center gap-2 text-blue-600 text-[13px] font-black border border-blue-100 px-5 py-2.5 rounded-2xl hover:bg-blue-50 transition-all active:scale-95"
                   >
@@ -128,8 +137,8 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
                   </button>
                 )}
                 {order.order_status === 'confirmed' && (
-                  <button 
-                    onClick={() => onCancelOrder(order.buy_record_id || order.id)}
+                  <button
+                    onClick={() => handleCancelClick(order.buy_record_id || order.id)}
                     className="text-red-400 text-[13px] font-black hover:text-red-600 transition-all px-4 active:scale-95"
                   >
                     取消
@@ -171,8 +180,8 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
                   <label className={labelStyle + " !mb-0"}>配送地址</label>
                   {frequentLocations.length > 0 && (
                     <div className="relative">
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={() => setShowLocationList(!showLocationList)}
                         className="text-[11px] font-black text-blue-600 flex items-center gap-1.5 hover:bg-blue-50 px-3 py-1 rounded-lg transition-all"
                       >
@@ -208,11 +217,11 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
 
                 <div className="relative group">
                   <MapPin size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" />
-                  <input 
-                    type="text" 
-                    value={editingOrder.newAddress} 
-                    onChange={e => setEditingOrder({ ...editingOrder, newAddress: e.target.value })} 
-                    className={inputStyle + " pl-12"} 
+                  <input
+                    type="text"
+                    value={editingOrder.newAddress}
+                    onChange={e => setEditingOrder({ ...editingOrder, newAddress: e.target.value })}
+                    className={inputStyle + " pl-12"}
                     placeholder="請輸入詳細地址"
                   />
                 </div>

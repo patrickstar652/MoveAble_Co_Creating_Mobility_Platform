@@ -15,7 +15,8 @@ import {
     HeartPulse,
     Clock,
     Users,
-    Edit3
+    Edit3,
+    Package
 } from "lucide-react";
 
 export default function BookingSuccess() {
@@ -68,13 +69,16 @@ export default function BookingSuccess() {
 
                         {/* 聯絡司機按鈕 */}
                         {ride.driver_phone && (
-                            <a
-                                href={`tel:${ride.driver_phone}`}
-                                className="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 font-black py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
-                            >
-                                <Phone size={18} />
-                                撥打司機電話
-                            </a>
+                            <div className="space-y-3">
+                                <a
+                                    href={`tel:${ride.driver_phone}`}
+                                    className="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 font-black py-4 rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-95"
+                                >
+                                    <Phone size={18} />
+                                    司機聯絡電話：{ride.driver_phone}
+                                </a>
+
+                            </div>
                         )}
                     </div>
                 </div>
@@ -114,6 +118,24 @@ export default function BookingSuccess() {
                                 </div>
                             </div>
 
+                            {/* 乘車詳情 */}
+                            <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-50">
+                                <div>
+                                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+                                        <User size={12} /> 搭車人
+                                    </p>
+                                    <p className="font-bold text-slate-800">{ride.passenger_name || ride.passenger?.passenger_name || "未知"}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+                                        <Package size={12} /> 爬梯機需求
+                                    </p>
+                                    <p className={`font-bold ${ride.need_stair ? "text-blue-600" : "text-slate-800"}`}>
+                                        {ride.need_stair ? '需要' : '不需要'}
+                                    </p>
+                                </div>
+                            </div>
+
                             {/* 日期與用途 */}
                             <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-50">
                                 <div>
@@ -123,7 +145,7 @@ export default function BookingSuccess() {
                                     {form ? (
                                         <p className="font-bold text-slate-800">{dayjs(form.pickup_date).format('YYYY/MM/DD')} <span className="text-blue-600">{dayjs(form.pickup_time).format('HH:mm')}</span></p>
                                     ) : (
-                                        <p className="font-bold text-slate-800">{new Date(ride.ride_date).toLocaleString('zh-TW', { hour12: false }).slice(0, 16)}</p>
+                                        <p className="font-bold text-slate-800">{new Date(ride.ride_date).toLocaleString('zh-TW', { hour12: false }).slice(0, 16).replace(/-/g, '/')}</p>
                                     )}
                                 </div>
                                 <div>

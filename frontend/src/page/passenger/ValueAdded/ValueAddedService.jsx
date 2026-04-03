@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Flame, Star, Plus } from 'lucide-react';
 
 import { useValueAdded } from '../../../hooks/useValueAdded';
@@ -25,15 +25,29 @@ const ValueAddedService = () => {
         frequentLocations,
         loading,
         submitOrder,
-        submitWish
+        submitWish,
+        refreshProducts
     } = useValueAdded(user);
+
+    // 💡 修正處：監聽分頁切換
+    // 當使用者切換回 'groupbuy' 分頁時，強制刷新商品清單，以同步最新的購買量
+    useEffect(() => {
+        // 只有在切換到團購分頁時才執行一次
+        if (activeTab === 'groupbuy' && typeof refreshProducts === 'function') {
+            console.log("✅ 執行單次刷新，同步商品進度");
+            refreshProducts();
+        }
+
+        // ⚠️ 關鍵：這裡絕對不能放 refreshProducts
+        // 只要放了，每次刷新完資料，它就會偵測到函式變動而再次刷新，造成無限循環
+    }, [activeTab]);
 
     // Modal 狀態管理
     const [orderModal, setOrderModal] = useState({ isOpen: false, product: null });
     const [isWishModalOpen, setIsWishModalOpen] = useState(false);
 
     // ========== 動作處理 ==========
-    
+
     // 處理「我要加一」或「一鍵加購」
     const handleQuickBuy = (product) => {
         setOrderModal({ isOpen: true, product });
@@ -70,19 +84,19 @@ const ValueAddedService = () => {
         return name.includes(query) && (!endDate || endDate > now);
     }).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-    const filteredWishes = wishlistData.filter(wish => 
+    const filteredWishes = wishlistData.filter(wish =>
         wish.wish_title?.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     return (
         <div className="min-h-screen bg-slate-50 flex font-sans text-slate-900">
-            
+
             <ValueAddedSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
             <main className="flex-1 overflow-y-auto px-4 lg:px-12 py-10 relative">
                 <div className="max-w-6xl mx-auto">
-                    
-                    <ValueAddedHeader 
+
+                    <ValueAddedHeader
                         searchQuery={searchQuery}
                         onSearchChange={setSearchQuery}
                         placeholder={activeTab === 'groupbuy' ? "尋找感興趣的團購商品..." : "看看大家都在許願什麼..."}
@@ -114,8 +128,8 @@ const ValueAddedService = () => {
                                     <h3 className="font-black text-slate-700 text-xl flex items-center gap-2">
                                         <Star className="text-yellow-500" size={24} /> 大家都在敲碗什麼？
                                     </h3>
-                                    <button 
-                                        onClick={() => setIsWishModalOpen(true)} 
+                                    <button
+                                        onClick={() => setIsWishModalOpen(true)}
                                         className="flex items-center gap-2 text-sm font-bold text-white bg-blue-600 px-6 py-3 rounded-2xl hover:bg-blue-700 transition shadow-lg shadow-blue-100"
                                     >
                                         <Plus size={20} /> 我要許願
@@ -123,11 +137,11 @@ const ValueAddedService = () => {
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
                                     {filteredWishes.length > 0 ? filteredWishes.map((wish, index) => (
-                                        <WishCard 
-                                            key={wish.wish_item_id} 
-                                            index={index} 
-                                            wish={wish} 
-                                            onSupport={handleWishSubmit} 
+                                        <WishCard
+                                            key={wish.wish_item_id}
+                                            index={index}
+                                            wish={wish}
+                                            onSupport={handleWishSubmit}
                                         />
                                     )) : (
                                         <div className="col-span-full py-24 text-center text-slate-400 bg-white rounded-[3rem] border-2 border-dashed border-slate-100 font-bold">
@@ -142,7 +156,7 @@ const ValueAddedService = () => {
             </main>
 
             {/* Modals */}
-            <OrderModal 
+            <OrderModal
                 isOpen={orderModal.isOpen}
                 product={orderModal.product}
                 frequentLocations={frequentLocations}
@@ -150,7 +164,7 @@ const ValueAddedService = () => {
                 onSubmit={handleOrderSubmit}
             />
 
-            <WishModal 
+            <WishModal
                 isOpen={isWishModalOpen}
                 onClose={() => setIsWishModalOpen(false)}
                 onSubmit={handleWishSubmit}

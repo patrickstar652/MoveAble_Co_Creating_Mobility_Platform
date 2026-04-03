@@ -27,11 +27,16 @@ class RideStatusEnum(models.TextChoices):
 
 
 class OrderStatusEnum(models.TextChoices):
-    CONFIRMED = 'confirmed', '已確認'
-    SHIPPED = 'shipped', '已出貨'
-    COMPLETED = 'completed', '已完成'
-    FAILED = 'failed', '失敗'
+    CONFIRMED = 'confirmed', '待確認'
+    SHIPPED = 'shipped', '待出貨'
+    COMPLETED = 'completed', '已出貨'
+    FAILED = 'failed', '流團'
     CANCELLED = 'cancelled', '已取消'
+
+class ProductStatus(models.TextChoices):
+    ACTIVE = 'active', '進行中'
+    REACHED = 'reached', '已成團'
+    FAILED = 'failed', '流團'
 
 
 class AssignmentStatusEnum(models.TextChoices):
@@ -289,19 +294,27 @@ class Products(models.Model):
     target_quantity = models.IntegerField(default=0)
     product_image_url = models.TextField(blank=True, null=True)
     product_description = models.TextField(blank=True, null=True)
-    notes = models.TextField(blank=True, null=True)
+    unit = models.TextField(null=True, blank=True)  # 販售單位：箱、包
+    min_purchase_quantity = models.IntegerField(null=True,blank=True ,default=1)
     price = models.DecimalField(max_digits=19, decimal_places=2, default=0)
-    unit = models.CharField(max_length=20, default='份')
-    min_purchase_quantity = models.IntegerField(default=1)
-    target_quantity = models.IntegerField(default=0)
-    current_quantity = models.IntegerField(default=0)
-    product_status = models.CharField(max_length=20, default='ongoing')
     estimated_cycle_days = models.IntegerField(blank=True, null=True)
     end_time = models.DateTimeField(blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+    current_quantity = models.IntegerField(
+        default=0, 
+        null=True, 
+        blank=True,
+        verbose_name="當前累積數量"
+    )
+    product_status = models.CharField(
+        max_length=20,
+        choices=ProductStatus.choices,
+        default=ProductStatus.ACTIVE,
+        null=True
+    )
 
     class Meta:
-        managed = True
+        managed = False
         db_table = 'products'
 
     def __str__(self):
@@ -315,6 +328,7 @@ class BuyRecord(models.Model):
     total_price = models.DecimalField(max_digits=19, decimal_places=2, default=0)
     amount = models.IntegerField(default=1)
     estimated_cycle_days = models.IntegerField(blank=True, null=True)
+    actual_cycle_days = models.IntegerField(null=True, blank=True)
     delivery_address = models.TextField(blank=True, null=True)
     notes = models.TextField(blank=True, null=True)
     order_status = models.CharField(
@@ -323,11 +337,10 @@ class BuyRecord(models.Model):
         default=OrderStatusEnum.CONFIRMED,
     )
     created_at = models.DateTimeField(blank=True, null=True)
-    last_purchase_date = models.DateTimeField(blank=True, null=True)
-    actual_cycle_days = models.IntegerField(blank=True, null=True)
+    last_purchase_date = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        managed = True
+        managed = False
         db_table = 'buy_record'
 
 
@@ -335,19 +348,20 @@ class WishItems(models.Model):
     wish_item_id = models.BigAutoField(primary_key=True)
     passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
     wish_title = models.CharField(max_length=255)
+    wish_item_image_url = models.TextField(null=True, blank=True)
+    wish_item_url = models.TextField(null=True, blank=True)
+    wish_count = models.IntegerField(default=1, null=True, blank=True)
     preferred_product = models.ForeignKey(Products, models.DO_NOTHING, blank=True, null=True)
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
-    wish_item_image_url = models.TextField(blank=True, null=True)
-    wish_item_url = models.TextField(blank=True, null=True)
-    wish_count = models.IntegerField(blank=True, null=True)
 
     class Meta:
-        managed = True
+        managed = False
         db_table = 'wish_items'
 
     def __str__(self):
         return self.wish_title
+
 
 
 # ============================================================
@@ -450,6 +464,5 @@ class SystemErrorLog(models.Model):
 
     def __str__(self):
         return f'[{self.error_type}] {self.chinese_description} ({self.created_at})'
-
 
 

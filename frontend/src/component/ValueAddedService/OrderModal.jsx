@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { ShoppingCart, X, MapPin, Info } from "lucide-react";
 
-export default function OrderModal({ 
-  isOpen, 
-  onClose, 
-  product, 
-  frequentLocations, 
-  onSubmit 
+export default function OrderModal({
+  isOpen,
+  onClose,
+  product,
+  frequentLocations,
+  onSubmit
 }) {
   const [orderForm, setOrderForm] = useState({
     amount: product?.amount || product?.min_purchase_quantity || 1,

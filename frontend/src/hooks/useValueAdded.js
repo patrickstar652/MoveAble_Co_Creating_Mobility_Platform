@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { 
-    calculateReplenishmentNotifications, 
-    groupAndSortWishes, 
-    formatDbNotifications 
+import {
+    calculateReplenishmentNotifications,
+    groupAndSortWishes,
+    formatDbNotifications
 } from "../utils/valueAddedUtils";
 
 /**
@@ -30,7 +30,7 @@ export function useValueAdded(user) {
 
             const dbNotifs = formatDbNotifications(notifRes.data);
             const replenishNotifs = calculateReplenishmentNotifications(ordersRes.data);
-            
+
             setNotifications([...dbNotifs, ...replenishNotifs]);
         } catch (error) {
             console.error("[useValueAdded] fetchNotifications failed:", error);
@@ -41,7 +41,7 @@ export function useValueAdded(user) {
     const fetchProducts = async () => {
         try {
             setLoading(true);
-            const response = await axios.get('/products/');
+            const response = await axios.get(`/products/?t=${new Date().getTime()}`);
             setOngoingOrders(response.data);
         } catch (error) {
             console.error("[useValueAdded] fetchProducts failed:", error);
@@ -53,7 +53,7 @@ export function useValueAdded(user) {
     // 3. 抓取並統計許願池
     const fetchWishes = async () => {
         try {
-            const response = await axios.get('/wishes/'); 
+            const response = await axios.get('/wishes/');
             const grouped = groupAndSortWishes(response.data);
             setWishlistData(grouped);
         } catch (error) {
