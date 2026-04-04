@@ -12,7 +12,7 @@ const BottomNav = ({ activeNav, setActiveNav }) => {
             </button>
             <button onClick={() => navigate('/booking')} className={`flex flex-col items-center gap-1 w-20 transition-all ${activeNav === 'ride' ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <Car size={24} strokeWidth={activeNav === 'ride' ? 2.5 : 2} />
-                <span className={`text-[10px] ${activeNav === 'ride' ? 'font-bold' : 'font-medium'}`}>安心搭車行</span>
+                <span className={`text-[10px] ${activeNav === 'ride' ? 'font-bold' : 'font-medium'}`}>行程管理</span>
             </button>
         </nav>
     );

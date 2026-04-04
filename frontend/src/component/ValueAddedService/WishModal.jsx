@@ -1,0 +1,98 @@
+import React, { useState } from "react";
+import { X, Gift, Image as ImageIcon, Link as LinkIcon } from "lucide-react";
+
+export default function WishModal({ isOpen, onClose, onSubmit }) {
+  const [wishForm, setWishForm] = useState({
+    wish_title: "",
+    wish_item_image_url: "",
+    wish_item_url: ""
+  });
+
+  if (!isOpen) return null;
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setWishForm({ ...wishForm, wish_item_image_url: reader.result });
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSubmit = () => {
+    if (!wishForm.wish_title) {
+      alert("請輸入商品名稱");
+      return;
+    }
+    onSubmit(wishForm);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 z-[110] animate-in fade-in duration-300">
+      <div className="bg-white w-full max-w-md rounded-[2.5rem] p-8 relative shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-300">
+        <button onClick={onClose} className="absolute right-6 top-6 text-slate-300 hover:text-slate-600 transition-colors">
+          <X size={24} />
+        </button>
+
+        <div className="mb-8">
+          <h3 className="font-black text-2xl flex items-center gap-2 text-slate-800">
+            <Gift className="text-blue-600" /> 發起商品許願
+          </h3>
+          <p className="text-sm text-slate-400 font-bold mt-1">告訴我們您需要的商品，大家一起來敲碗！</p>
+        </div>
+
+        <div className="space-y-6">
+          <div>
+            <label className="text-xs font-black text-slate-500 mb-2 block uppercase tracking-wider">
+              商品名稱 <span className="text-red-500">*</span>
+            </label>
+            <textarea
+              className="w-full bg-slate-50 border-2 border-slate-50 rounded-2xl p-4 focus:bg-white focus:border-blue-500 outline-none text-sm font-bold transition-all min-h-[100px]"
+              placeholder="例如：某品牌成人紙尿褲 L 號"
+              value={wishForm.wish_title}
+              onChange={(e) => setWishForm({ ...wishForm, wish_title: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-black text-slate-500 mb-2 block uppercase tracking-wider">商品圖片 (非必填)</label>
+            <label className="relative border-2 border-dashed border-slate-200 rounded-2xl p-6 flex flex-col items-center justify-center hover:bg-slate-50 hover:border-blue-300 transition-all cursor-pointer overflow-hidden aspect-video group">
+              {wishForm.wish_item_image_url ? (
+                <img src={wishForm.wish_item_image_url} alt="Preview" className="w-full h-full object-contain" />
+              ) : (
+                <>
+                  <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                    <ImageIcon size={24} className="text-slate-400" />
+                  </div>
+                  <span className="text-xs text-slate-400 font-black">點擊或拖曳上傳圖片</span>
+                </>
+              )}
+              <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
+            </label>
+          </div>
+
+          <div>
+            <label className="text-xs font-black text-slate-500 mb-2 block uppercase tracking-wider">參考連結 (非必填)</label>
+            <div className="flex items-center gap-3 bg-slate-50 border-2 border-slate-50 rounded-2xl px-4 py-3.5 focus-within:bg-white focus-within:border-blue-500 transition-all">
+              <LinkIcon size={18} className="text-slate-400" />
+              <input
+                type="text"
+                className="w-full bg-transparent outline-none text-sm font-bold placeholder:text-slate-300"
+                placeholder="貼上 momo 或裝皮連結"
+                value={wishForm.wish_item_url}
+                onChange={(e) => setWishForm({ ...wishForm, wish_item_url: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <button
+            onClick={handleSubmit}
+            className="w-full bg-slate-900 text-white py-4.5 rounded-2xl font-black text-lg shadow-xl shadow-slate-200 hover:bg-blue-600 hover:shadow-blue-200 active:scale-[0.98] transition-all mt-4"
+          >
+            確認送出許願
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

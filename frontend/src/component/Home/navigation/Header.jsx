@@ -31,7 +31,7 @@ const Header = ({ activeNav, setActiveNav }) => {
                         <Home size={18} /><span>首頁</span>
                     </button>
                     <button onClick={() => navigate('/booking')} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${activeNav === 'ride' ? 'text-blue-600 bg-blue-50 font-bold' : 'text-gray-500 hover:text-gray-900'}`}>
-                        <Car size={18} /><span>安心搭車行</span>
+                        <Car size={18} /><span>行程管理</span>
                     </button>
                 </div>
 
