@@ -1,395 +1,449 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
-import {
-    User, Phone, Lock, CheckCircle2, Plus, Trash2,
-    MapPin, UserPlus, AlertCircle, ChevronRight, UserCircle
-} from 'lucide-react';
-import PassengerModal from '../component/PassengerModal';
-
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+import { UserPlus, ChevronLeft, Plus, Trash2, Phone, Shield, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export default function Register() {
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const [step, setStep] = useState(1); // 1=填寫資料, 2=手機驗證, 3=完成
 
-    // ==========================================
-    // State: 會員資料 (Member Data)
-    // ==========================================
-    const [contact, setContact] = useState({
+    // 表單資料
+    const [form, setForm] = useState({
         name: '',
         phone: '',
-        password: '',
-        confirmPassword: '',
-        privacyAgreed: false,
+        is_longterm: false,
+        id_card_number: '',
+        social_status: '',     // 一般 / 低收入戶 / 中低收入戶
+        address: '',
+        health_condition: '',
+        companions: [],        // [{ name, phone }]
+        designated_driver_phone: '',
+        contact_address: '',
+        notes: '',
+        privacy_agreed: false,
     });
 
-    const [otpState, setOtpState] = useState({
-        sent: false,
-        code: '',
-        verified: false,
-    });
+    const [otpCode, setOtpCode] = useState('');
+    const [otpSent, setOtpSent] = useState(false);
+    const [errors, setErrors] = useState({});
 
-    const [errorMsg, setErrorMsg] = useState("");
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // ==========================================
-    // State: 乘客資料 (Passenger Data)
-    // ==========================================
-    const [passengers, setPassengers] = useState([]);
-    const [isModalOpen, setIsModalOpen] = useState(false);
-
-
-    const [touched, setTouched] = useState({
-        contactPhone: false,
-        contactPassword: false,
-        contactConfirmPassword: false
-    });
-
-    // ==========================================
-    // Handlers
-    // ==========================================
-    const updateContact = (field, value) => {
-        setContact(prev => ({ ...prev, [field]: value }));
-        if (errorMsg) setErrorMsg("");
+    // 動態新增陪同者
+    const addCompanion = () => {
+        setForm(prev => ({
+            ...prev,
+            companions: [...prev.companions, { name: '', phone: '' }]
+        }));
     };
 
-    const isPhoneValid = (phone) => /^09\d{8}$/.test(phone);
+    const removeCompanion = (index) => {
+        setForm(prev => ({
+            ...prev,
+            companions: prev.companions.filter((_, i) => i !== index)
+        }));
+    };
 
-    const contactPhoneError = touched.contactPhone && contact.phone && !isPhoneValid(contact.phone) ? "手機格式錯誤，請輸入 09 開頭的 10 碼數字" : "";
-    const passwordError = touched.contactPassword && contact.password && contact.password.length < 6 ? "密碼長度需至少 6 碼" : "";
-    const confirmPasswordError = touched.contactConfirmPassword && contact.confirmPassword && contact.password !== contact.confirmPassword ? "兩次密碼輸入不一致" : "";
+    const updateCompanion = (index, field, value) => {
+        setForm(prev => {
+            const updated = [...prev.companions];
+            updated[index] = { ...updated[index], [field]: value };
+            return { ...prev, companions: updated };
+        });
+    };
 
-
-    const handleSendOTP = async () => {
-        if (!contact.phone || !isPhoneValid(contact.phone)) {
-            setErrorMsg("請輸入有效的手機號碼 (09開頭共10碼數字)");
-            return;
+    const updateField = (field, value) => {
+        setForm(prev => ({ ...prev, [field]: value }));
+        // 清除該欄位的錯誤
+        if (errors[field]) {
+            setErrors(prev => ({ ...prev, [field]: null }));
         }
+    };
 
-        // Check if phone exists (Optional verification)
-        try {
-            const res = await axios.get(`${API_BASE_URL}/check-phone/?phone=${contact.phone}`);
-            if (res.data.exists) {
-                setErrorMsg("此手機號碼已被註冊，請直接登入");
-                return;
-            }
-        } catch (err) {
-            console.error(err);
+    // 驗證第一步
+    const validateStep1 = () => {
+        const newErrors = {};
+        if (!form.name.trim()) newErrors.name = '請輸入姓名';
+        if (!form.phone.trim()) newErrors.phone = '請輸入手機號碼';
+        else if (!/^09\d{8}$/.test(form.phone.replace(/-/g, ''))) newErrors.phone = '手機號碼格式不正確（例：0912345678）';
+        if (!form.address.trim()) newErrors.address = '請輸入住家地址';
+        if (!form.privacy_agreed) newErrors.privacy_agreed = '請同意個資聲明';
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
+    const handleNextStep = () => {
+        if (validateStep1()) {
+            setStep(2);
         }
+    };
 
-        setErrorMsg("");
-        setOtpState(prev => ({ ...prev, sent: true }));
+    const handleSendOTP = () => {
+        // TODO: 呼叫後端 API 發送 OTP
+        setOtpSent(true);
     };
 
     const handleVerifyOTP = () => {
-        if (otpState.code.length !== 4) {
-            setErrorMsg("驗證碼需為4碼");
-            return;
-        }
-        setOtpState(prev => ({ ...prev, verified: true }));
-        setErrorMsg("");
+        // TODO: 呼叫後端 API 驗證 OTP 並建立帳號
+        // 成功後跳到完成頁
+        setStep(3);
     };
 
-    const handleAddPassenger = (formData) => {
-        setPassengers(prev => [...prev, { ...formData, id: Date.now() }]);
-        setIsModalOpen(false);
-    };
+    // ============ STEP 1: 填寫資料 ============
+    const renderStep1 = () => (
+        <div className="space-y-6">
+            {/* 必填區塊 */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <div className="w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center text-xs font-bold">1</div>
+                    基本資料
+                </h3>
 
-    const removePassenger = (idToRemove) => {
-        setPassengers(prev => prev.filter(p => p.id !== idToRemove));
-    };
+                {/* 姓名 */}
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        姓名 <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        value={form.name}
+                        onChange={(e) => updateField('name', e.target.value)}
+                        placeholder="請輸入真實姓名"
+                        className={`w-full border p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors.name ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                    />
+                    {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
+                </div>
 
-    const handleSubmit = async () => {
-        // Validation
-        if (!contact.name.trim()) return setErrorMsg("請填寫會員姓名");
-        if (!isPhoneValid(contact.phone)) return setErrorMsg("請填寫正確格式的會員電話");
-        if (!otpState.verified) return setErrorMsg("請先完成手機號碼驗證");
-        if (contact.password.length < 6) return setErrorMsg("密碼長度需至少6碼");
-        if (contact.password !== contact.confirmPassword) return setErrorMsg("兩次密碼輸入不一致");
-        if (!contact.privacyAgreed) return setErrorMsg("請勾選同意個資聲明");
-
-        if (passengers.length === 0) {
-            return setErrorMsg("請至少新增一位個案資料");
-        }
-
-        const payload = {
-            contact: {
-                name: contact.name,
-                phone: contact.phone,
-            },
-            password: contact.password,
-            passengers: passengers.map(p => ({
-                name: p.name,
-                phone: p.phone || contact.phone, // fallback
-                address: p.address,
-                lat: p.lat,
-                lng: p.lng,
-                preferred_driver_id: p.preferred_driver_id || null,
-                need_stair: p.need_stair,
-                notes: p.notes,
-                is_longterm: p.is_longterm,
-                id_card: p.is_longterm ? p.id_card : null,
-                care_level: p.is_longterm ? p.care_level : null,
-                social_status: p.is_longterm ? p.social_status : null,
-                sameAsContact: false
-            }))
-        };
-
-        try {
-            setIsSubmitting(true);
-            const response = await axios.post(`${API_BASE_URL}/register/`, payload);
-            if (response.data.status === 'success') {
-                alert("註冊成功！請重新登入。");
-                navigate('/login');
-            }
-        } catch (err) {
-            setIsSubmitting(false);
-            setErrorMsg(err.response?.data?.message || "註冊失敗，請稍後再試。");
-        }
-    };
-
-    // ==========================================
-    // RENDER 
-    // ==========================================
-    return (
-        <div className="min-h-screen bg-slate-50 flex justify-center py-10 px-4 sm:px-6 lg:px-8 overflow-y-auto">
-            <div className="w-full max-w-2xl space-y-8">
-
-                {/* Header */}
-                <div className="text-center">
-                    <div className="mx-auto w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-blue-200">
-                        <UserPlus size={32} className="text-white" />
+                {/* 手機號碼 */}
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        手機號碼 <span className="text-red-500">*</span>
+                        <span className="text-xs text-gray-400 font-normal ml-2">（將作為您的帳號 ID）</span>
+                    </label>
+                    <div className="relative">
+                        <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input
+                            type="tel"
+                            value={form.phone}
+                            onChange={(e) => updateField('phone', e.target.value)}
+                            placeholder="0912345678"
+                            className={`w-full border p-3 pl-10 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors.phone ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                        />
                     </div>
-                    <h2 className="text-3xl font-black text-slate-900 tracking-tight">建立帳號</h2>
-                    <p className="mt-2 text-sm font-medium text-slate-500">
-                        加入我們，輕鬆管理您的所有長照接送行程
+                    {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
+                </div>
+
+                {/* 住家地址 */}
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        住家地址 <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        value={form.address}
+                        onChange={(e) => updateField('address', e.target.value)}
+                        placeholder="請輸入住家地址"
+                        className={`w-full border p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition ${errors.address ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                    />
+                    {errors.address && <p className="text-red-500 text-xs mt-1">{errors.address}</p>}
+                </div>
+            </div>
+
+            {/* 長照資格 */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <div className="w-6 h-6 bg-emerald-600 text-white rounded-full flex items-center justify-center text-xs font-bold">2</div>
+                    長照補助資格
+                </h3>
+
+                {/* 長照勾選 */}
+                <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 cursor-pointer hover:bg-blue-50 transition">
+                    <input
+                        type="checkbox"
+                        checked={form.is_longterm}
+                        onChange={(e) => updateField('is_longterm', e.target.checked)}
+                        className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <div>
+                        <span className="font-semibold text-gray-800">具有長照補助資格</span>
+                        <p className="text-xs text-gray-500 mt-0.5">勾選後需填寫社會身份別</p>
+                    </div>
+                </label>
+
+                {/* 長照展開欄位 */}
+                {form.is_longterm && (
+                    <div className="space-y-4 pl-2 border-l-4 border-emerald-200 ml-2 animate-in fade-in duration-300">
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">身分證字號（驗證用）</label>
+                            <input
+                                type="text"
+                                value={form.id_card_number}
+                                onChange={(e) => updateField('id_card_number', e.target.value.toUpperCase())}
+                                placeholder="A123456789"
+                                maxLength={10}
+                                className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">社會身份別</label>
+                            <select
+                                value={form.social_status}
+                                onChange={(e) => updateField('social_status', e.target.value)}
+                                className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                            >
+                                <option value="">請選擇</option>
+                                <option value="一般">一般</option>
+                                <option value="低收入戶">低收入戶</option>
+                                <option value="中低收入戶">中低收入戶</option>
+                            </select>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* 身體狀況與備註 */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <div className="w-6 h-6 bg-amber-500 text-white rounded-full flex items-center justify-center text-xs font-bold">3</div>
+                    額外資訊
+                </h3>
+
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">身體狀況</label>
+                    <textarea
+                        value={form.health_condition}
+                        onChange={(e) => updateField('health_condition', e.target.value)}
+                        placeholder="例如：行動不便需輪椅、視力障礙..."
+                        rows={2}
+                        className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+                    />
+                </div>
+
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">聯絡地址（如與住家不同）</label>
+                    <input
+                        type="text"
+                        value={form.contact_address}
+                        onChange={(e) => updateField('contact_address', e.target.value)}
+                        placeholder="選填"
+                        className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                    />
+                </div>
+
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">指定司機（電話號碼）</label>
+                    <input
+                        type="tel"
+                        value={form.designated_driver_phone}
+                        onChange={(e) => updateField('designated_driver_phone', e.target.value)}
+                        placeholder="選填，填入司機的手機號碼"
+                        className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                    />
+                </div>
+
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">備註</label>
+                    <textarea
+                        value={form.notes}
+                        onChange={(e) => updateField('notes', e.target.value)}
+                        placeholder="選填，例如：希望的司機特徵..."
+                        rows={2}
+                        className="w-full border border-gray-200 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+                    />
+                </div>
+            </div>
+
+            {/* 陪同者 */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <div className="w-6 h-6 bg-violet-500 text-white rounded-full flex items-center justify-center text-xs font-bold">4</div>
+                        陪同者
+                    </h3>
+                    <button
+                        onClick={addCompanion}
+                        className="flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg transition"
+                    >
+                        <Plus size={14} /> 新增陪同者
+                    </button>
+                </div>
+
+                {form.companions.length === 0 && (
+                    <p className="text-sm text-gray-400 text-center py-4">尚未新增陪同者（選填）</p>
+                )}
+
+                {form.companions.map((comp, index) => (
+                    <div key={index} className="flex gap-3 items-start p-3 bg-gray-50 rounded-xl">
+                        <div className="flex-1 space-y-2">
+                            <input
+                                type="text"
+                                value={comp.name}
+                                onChange={(e) => updateCompanion(index, 'name', e.target.value)}
+                                placeholder="陪同者姓名"
+                                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            />
+                            <input
+                                type="tel"
+                                value={comp.phone}
+                                onChange={(e) => updateCompanion(index, 'phone', e.target.value)}
+                                placeholder="陪同者電話（選填）"
+                                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            />
+                        </div>
+                        <button
+                            onClick={() => removeCompanion(index)}
+                            className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                        >
+                            <Trash2 size={16} />
+                        </button>
+                    </div>
+                ))}
+            </div>
+
+            {/* 個資聲明 */}
+            <div className="bg-amber-50 rounded-2xl border border-amber-200 p-5">
+                <label className={`flex items-start gap-3 cursor-pointer ${errors.privacy_agreed ? 'text-red-600' : ''}`}>
+                    <input
+                        type="checkbox"
+                        checked={form.privacy_agreed}
+                        onChange={(e) => updateField('privacy_agreed', e.target.checked)}
+                        className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-0.5"
+                    />
+                    <div>
+                        <span className="font-semibold text-gray-800">我已閱讀並同意個資聲明</span>
+                        <p className="text-xs text-gray-500 mt-1">
+                            您的個人資料將依據個人資料保護法相關規定進行蒐集、處理及利用，僅供安心搭車行服務使用。
+                        </p>
+                    </div>
+                </label>
+                {errors.privacy_agreed && <p className="text-red-500 text-xs mt-2 ml-8">{errors.privacy_agreed}</p>}
+            </div>
+
+            {/* 下一步 */}
+            <button
+                onClick={handleNextStep}
+                className="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold text-lg shadow-lg shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5 active:translate-y-0 transition-all"
+            >
+                下一步：手機驗證
+            </button>
+        </div>
+    );
+
+    // ============ STEP 2: 手機驗證 ============
+    const renderStep2 = () => (
+        <div className="max-w-sm mx-auto space-y-6">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center space-y-6">
+                <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto">
+                    <Phone size={36} className="text-blue-600" />
+                </div>
+                <div>
+                    <h3 className="text-xl font-bold text-gray-800 mb-2">手機號碼驗證</h3>
+                    <p className="text-sm text-gray-500">
+                        我們將發送驗證碼至 <span className="font-bold text-gray-800">{form.phone}</span>
                     </p>
                 </div>
 
-                {errorMsg && (
-                    <div className="bg-red-50 text-red-600 p-4 rounded-xl flex items-center gap-3 text-sm font-bold animate-in fade-in slide-in-from-top-2 border border-red-100 shadow-sm shadow-red-50">
-                        <AlertCircle size={18} /> {errorMsg}
+                {!otpSent ? (
+                    <button
+                        onClick={handleSendOTP}
+                        className="w-full bg-blue-600 text-white py-3.5 rounded-xl font-bold shadow-md hover:bg-blue-700 transition"
+                    >
+                        發送驗證碼
+                    </button>
+                ) : (
+                    <div className="space-y-4">
+                        <div className="bg-emerald-50 text-emerald-700 p-3 rounded-xl text-sm font-medium">
+                            ✓ 驗證碼已送出
+                        </div>
+                        <input
+                            type="text"
+                            value={otpCode}
+                            onChange={(e) => setOtpCode(e.target.value)}
+                            placeholder="請輸入 6 位驗證碼"
+                            maxLength={6}
+                            className="w-full border border-gray-200 p-4 rounded-xl text-center text-2xl tracking-[0.5em] font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                        />
+                        <button
+                            onClick={handleVerifyOTP}
+                            disabled={otpCode.length < 6}
+                            className="w-full bg-emerald-600 text-white py-3.5 rounded-xl font-bold shadow-md hover:bg-emerald-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            驗證並完成註冊
+                        </button>
                     </div>
                 )}
 
-                {/* ===================================== */}
-                {/* Section 1: 會員資料 (Member Data)        */}
-                {/* ===================================== */}
-                <div className="bg-white p-7 rounded-[2rem] shadow-sm border border-slate-100 transition-all">
-                    <h3 className="text-lg font-black text-slate-800 mb-6 flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold leading-none select-none">1</span>
-                        會員基本資料
-                    </h3>
+                <button
+                    onClick={() => setStep(1)}
+                    className="text-sm text-gray-400 hover:text-gray-600 transition"
+                >
+                    ← 返回修改資料
+                </button>
+            </div>
+        </div>
+    );
 
-                    <div className="space-y-5">
-                        {/* 姓名 */}
-                        <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">會員姓名</label>
-                            <div className="relative">
-                                <User size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                <input
-                                    type="text"
-                                    placeholder="請輸入姓名"
-                                    value={contact.name}
-                                    onChange={(e) => updateContact('name', e.target.value)}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pl-11 pr-4 text-sm font-medium text-slate-800 focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-50 transition-all outline-none"
-                                />
-                            </div>
-                        </div>
-
-                        {/* 電話與驗證 */}
-                        <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">電話號碼 (作為登入帳號)</label>
-                            <div className="flex gap-2">
-                                <div className="relative flex-1">
-                                    <Phone size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                    <input
-                                        type="tel"
-                                        placeholder="請輸入電話號碼"
-                                        value={contact.phone}
-                                        disabled={otpState.verified}
-                                        onChange={(e) => updateContact('phone', e.target.value)}
-                                        onBlur={() => setTouched(prev => ({ ...prev, contactPhone: true }))}
-                                        className={`w-full bg-slate-50 border rounded-xl py-3 pl-11 pr-4 text-sm font-medium transition-all outline-none disabled:opacity-60 disabled:cursor-not-allowed ${contactPhoneError ? 'border-red-400 focus:bg-white focus:ring-4 focus:ring-red-50 text-red-900' : 'border-slate-200 text-slate-800 focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-50'}`}
-                                    />
-                                </div>
-                                {!otpState.verified && (
-                                    <button
-                                        onClick={handleSendOTP}
-                                        disabled={otpState.sent}
-                                        className="bg-slate-900 text-white px-5 rounded-xl text-sm font-bold shadow-md hover:bg-slate-800 transition-all disabled:opacity-50 whitespace-nowrap"
-                                    >
-                                        {otpState.sent ? '已發送' : '傳送驗證碼'}
-                                    </button>
-                                )}
-                                {otpState.verified && (
-                                    <div className="bg-emerald-50 text-emerald-600 px-5 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold font-mono">
-                                        <CheckCircle2 size={16} /> 已驗證
-                                    </div>
-                                )}
-                            </div>
-                            {contactPhoneError && <p className="text-red-500 text-xs font-bold mt-1.5 ml-1">{contactPhoneError}</p>}
-                        </div>
-
-                        {/* 驗證碼輸入 (Conditional) */}
-                        {otpState.sent && !otpState.verified && (
-                            <div className="animate-in fade-in slide-in-from-top-2 bg-blue-50/50 p-4 rounded-2xl border border-blue-100 flex gap-2">
-                                <input
-                                    type="text"
-                                    maxLength={4}
-                                    placeholder="輸入4碼 OTP"
-                                    value={otpState.code}
-                                    onChange={(e) => setOtpState(prev => ({ ...prev, code: e.target.value }))}
-                                    className="flex-1 bg-white border border-blue-200 rounded-xl py-3 px-4 text-sm font-bold text-center tracking-widest text-blue-900 placeholder:tracking-normal placeholder:font-medium placeholder:text-blue-300 focus:border-blue-400 focus:ring-4 focus:ring-blue-100 transition-all outline-none"
-                                />
-                                <button
-                                    onClick={handleVerifyOTP}
-                                    className="bg-blue-600 text-white px-6 rounded-xl text-sm font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all"
-                                >
-                                    驗證
-                                </button>
-                            </div>
-                        )}
-
-                        {/* 密碼 */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">設定密碼</label>
-                                <div className="relative">
-                                    <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                    <input
-                                        type="password"
-                                        placeholder="至少6碼"
-                                        value={contact.password}
-                                        onChange={(e) => updateContact('password', e.target.value)}
-                                        onBlur={() => setTouched(prev => ({ ...prev, contactPassword: true }))}
-                                        className={`w-full bg-slate-50 border rounded-xl py-3 pl-11 pr-4 text-sm font-medium transition-all outline-none ${passwordError ? 'border-red-400 focus:bg-white focus:ring-4 focus:ring-red-50 text-red-900' : 'border-slate-200 text-slate-800 focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-50'}`}
-                                    />
-                                </div>
-                                {passwordError && <p className="text-red-500 text-xs font-bold mt-1.5 ml-1">{passwordError}</p>}
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">確認密碼</label>
-                                <div className="relative">
-                                    <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                    <input
-                                        type="password"
-                                        placeholder="再次輸入密碼"
-                                        value={contact.confirmPassword}
-                                        onChange={(e) => updateContact('confirmPassword', e.target.value)}
-                                        onBlur={() => setTouched(prev => ({ ...prev, contactConfirmPassword: true }))}
-                                        className={`w-full bg-slate-50 border rounded-xl py-3 pl-11 pr-4 text-sm font-medium transition-all outline-none ${confirmPasswordError ? 'border-red-400 focus:bg-white focus:ring-4 focus:ring-red-50 text-red-900' : 'border-slate-200 text-slate-800 focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-50'}`}
-                                    />
-                                </div>
-                                {confirmPasswordError && <p className="text-red-500 text-xs font-bold mt-1.5 ml-1">{confirmPasswordError}</p>}
-                            </div>
-                        </div>
-
-                        {/* 同意書 */}
-                        <div className="pt-2">
-                            <label className="flex items-center gap-3 cursor-pointer group">
-                                <div className={`w-5 h-5 rounded flex items-center justify-center transition-all ${contact.privacyAgreed ? 'bg-blue-600' : 'bg-slate-200 group-hover:bg-slate-300'}`}>
-                                    {contact.privacyAgreed && <CheckCircle2 size={14} className="text-white" />}
-                                </div>
-                                <input
-                                    type="checkbox"
-                                    className="hidden"
-                                    checked={contact.privacyAgreed}
-                                    onChange={(e) => updateContact('privacyAgreed', e.target.checked)}
-                                />
-                                <span className="text-sm font-bold text-slate-600 select-none">
-                                    我已詳閱並同意 <a href="#" className="text-blue-600 hover:underline">個資保護聲明</a> 與服務條款
-                                </span>
-                            </label>
-                        </div>
-                    </div>
+    // ============ STEP 3: 完成 ============
+    const renderStep3 = () => (
+        <div className="max-w-sm mx-auto text-center space-y-6">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 space-y-6">
+                <div className="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
+                    <CheckCircle2 size={48} className="text-emerald-600" />
                 </div>
-
-                {/* ===================================== */}
-                {/* Section 2: 乘客資料 (Passenger Data)     */}
-                {/* ===================================== */}
-                <div className="bg-white p-7 rounded-[2rem] shadow-sm border border-slate-100 transition-all">
-                    <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-lg font-black text-slate-800 flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs font-bold leading-none select-none">2</span>
-                            個案基本資料
-                        </h3>
-                        <button
-                            onClick={() => setIsModalOpen(true)}
-                            className="flex items-center gap-1.5 text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors shadow-sm"
-                        >
-                            <Plus size={14} /> 新增
-                        </button>
-                    </div>
-
-                    {passengers.length === 0 ? (
-                        <div className="py-10 text-center border-2 border-dashed border-slate-100 rounded-2xl bg-slate-50/50">
-                            <UserCircle size={40} className="mx-auto text-slate-300 mb-2" />
-                            <p className="text-sm font-bold text-slate-500">尚無個案資訊</p>
-                            <p className="text-xs font-medium text-slate-400 mt-0.5">請點選右上角新增，建立本人或家人乘車資訊</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-3">
-                            {passengers.map(p => (
-                                <div key={p.id} className="group flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-white hover:border-slate-200 hover:shadow-sm transition-all">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
-                                            <User size={18} />
-                                        </div>
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-bold text-slate-800">{p.name}</span>
-                                                {p.is_longterm && (
-                                                    <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">長照</span>
-                                                )}
-                                                {p.need_stair && (
-                                                    <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">爬梯機</span>
-                                                )}
-                                            </div>
-                                            <div className="text-xs font-medium text-slate-400 mt-0.5 flex items-center gap-1 truncate max-w-[200px] sm:max-w-xs">
-                                                <MapPin size={10} /> {p.address}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <button
-                                        onClick={() => removePassenger(p.id)}
-                                        className="w-8 h-8 rounded-full flex items-center justify-center text-red-300 hover:text-red-500 hover:bg-red-50 transition-colors"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {/* ===================================== */}
-                {/* Submit Action                         */}
-                {/* ===================================== */}
-                <div className="pt-4">
-                    <button
-                        onClick={handleSubmit}
-                        disabled={isSubmitting}
-                        className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-700 text-white font-bold text-lg py-4 rounded-2xl shadow-xl shadow-blue-200 hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-70 disabled:hover:scale-100"
-                    >
-                        {isSubmitting ? "建立中..." : "完成註冊"} <ChevronRight size={20} />
-                    </button>
-                    <p className="text-center mt-5 text-sm font-bold text-slate-400">
-                        已有帳號？ <button onClick={() => navigate('/login')} className="text-blue-600 hover:underline">立即登入</button>
+                <div>
+                    <h3 className="text-2xl font-bold text-gray-800 mb-2">註冊成功！</h3>
+                    <p className="text-sm text-gray-500">
+                        歡迎加入安心搭車行，<span className="font-bold">{form.name}</span>！
+                    </p>
+                    <p className="text-xs text-gray-400 mt-2">
+                        您的帳號為手機號碼：{form.phone}
                     </p>
                 </div>
-
+                <button
+                    onClick={() => navigate('/login')}
+                    className="w-full bg-blue-600 text-white py-3.5 rounded-xl font-bold shadow-md hover:bg-blue-700 transition"
+                >
+                    前往登入
+                </button>
             </div>
+        </div>
+    );
 
-            {/* Modal: Add Passenger */}
-            <PassengerModal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                onSave={handleAddPassenger}
-                contactInfo={{ name: contact.name, phone: contact.phone }}
-            />
+    return (
+        <div className="min-h-screen bg-gray-50">
+            {/* Header */}
+            <header className="bg-white border-b border-gray-100 px-5 py-4 sticky top-0 z-10">
+                <div className="max-w-2xl mx-auto flex items-center gap-4">
+                    <button
+                        onClick={() => step === 1 ? navigate('/') : setStep(step - 1)}
+                        className="p-2 rounded-xl hover:bg-gray-100 transition text-gray-500"
+                    >
+                        <ChevronLeft size={20} />
+                    </button>
+                    <div className="flex-1">
+                        <h1 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                            <UserPlus size={20} className="text-blue-600" />
+                            我要加入
+                        </h1>
+                        <p className="text-xs text-gray-400">
+                            {step === 1 && '填寫基本資料'}
+                            {step === 2 && '手機號碼驗證'}
+                            {step === 3 && '註冊完成'}
+                        </p>
+                    </div>
+                    {/* 步驟指示器 */}
+                    <div className="flex items-center gap-1.5">
+                        {[1, 2, 3].map(s => (
+                            <div key={s} className={`w-2.5 h-2.5 rounded-full transition-all ${s === step ? 'bg-blue-600 w-6' : s < step ? 'bg-emerald-500' : 'bg-gray-200'}`} />
+                        ))}
+                    </div>
+                </div>
+            </header>
+
+            {/* Content */}
+            <main className="max-w-2xl mx-auto px-5 py-6">
+                {step === 1 && renderStep1()}
+                {step === 2 && renderStep2()}
+                {step === 3 && renderStep3()}
+            </main>
         </div>
     );
 }

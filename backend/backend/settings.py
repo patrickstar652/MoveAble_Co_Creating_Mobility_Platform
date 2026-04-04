@@ -29,10 +29,10 @@ environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env('SECRET_KEY', default='django-insecure-@y5=+lwj0(s@2f1)qkx!l8h*b4x(a(+p5c@zdc&(esv060xpti')
+SECRET_KEY = 'django-insecure-@y5=+lwj0(s@2f1)qkx!l8h*b4x(a(+p5c@zdc&(esv060xpti'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env.bool('DEBUG', default=True)
+DEBUG = True
 
 ALLOWED_HOSTS = []
 
@@ -42,23 +42,23 @@ ALLOWED_HOSTS = []
 INSTALLED_APPS = [
     # 'django.contrib.admin',
     # 'django.contrib.auth',
-    # 'django.contrib.contenttypes',  # 已移除，不需要
-    # 'django.contrib.sessions',      # 已移除，不需要
-    # 'django.contrib.messages',      # 依賴 session，一起移除
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
     'django.contrib.staticfiles',
-    'corsheaders', #
-    'reservation',  #
-    'rest_framework', #
+    'corsheaders',
+    'reservation',
+    'rest_framework',
 ]
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',  #
     'django.middleware.security.SecurityMiddleware',
-    # 'django.contrib.sessions.middleware.SessionMiddleware',  # 已移除
+    'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     # 'django.contrib.auth.middleware.AuthenticationMiddleware',
-    # 'django.contrib.messages.middleware.MessageMiddleware',  # 依賴 session，一起移除
+    'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -72,14 +72,15 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
-                # 'django.contrib.auth.context_processors.auth',
-                # 'django.contrib.messages.context_processors.messages',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
             ],
         },
     },
 ]
 
 WSGI_APPLICATION = 'backend.wsgi.application'
+ASGI_APPLICATION = 'backend.asgi.application'
 
 
 # Database
@@ -94,6 +95,9 @@ DATABASES = {
         'PASSWORD': env('DB_PASSWORD'),
         'HOST': env('DB_HOST'),
         'PORT': env('DB_PORT'),
+        'OPTIONS': {
+            'options': '-c timezone=Asia/Taipei',
+        },
         'pool_mode':'session'
     }
 }
@@ -121,13 +125,13 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'zh-hant'
+LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'Asia/Taipei'
 
 USE_I18N = True
 
-USE_TZ = True
+USE_TZ = False
 
 
 # Static files (CSS, JavaScript, Images)
@@ -140,22 +144,34 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-CORS_ALLOW_ALL_ORIGINS = True
+# 允許您的 React 前端 (假設它跑在 3000 port)
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
 
 CORS_ALLOW_CREDENTIALS = True
 
 # 🔥🔥🔥 新增這段配置 🔥🔥🔥
 REST_FRAMEWORK = {
-    # 1. 使用我們客製化的 JWT 驗證類別
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'reservation.authentication.CustomJWTAuthentication',
-    ],
+    # 1. 清空驗證類別：告訴 DRF 不要檢查 Session 或 Basic Auth
+    'DEFAULT_AUTHENTICATION_CLASSES': [],
     
-    # 2. 預設所有 API 都需要登入才能訪問 (個別視圖可用 AllowAny 覆寫)
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticated',
-    ],
+    # 2. 清空權限類別：預設允許所有人訪問 (因為我們自己寫邏輯控制)
+    'DEFAULT_PERMISSION_CLASSES': [],
     
-    # 3. 未登入使用者物件設為 None (因為我們沒用 auth app)
+    # 3. 關鍵設定：設為 None
+    # 預設 DRF 會使用 django.contrib.auth.models.AnonymousUser
+    # 但因為我們把 auth app 關了，所以必須設為 None，否則會報錯
     'UNAUTHENTICATED_USER': None,
 }
+
+# 1. 授權 Python 讀取資料夾 (這段絕對不能刪！)
+if os.name == 'nt':
+    os.add_dll_directory(r'C:\Program Files\PostgreSQL\17\bin')
+
+# 2. 指定正確的 DLL 檔名 (請依資料夾實際看到的數字修改，很可能是 35)
+GDAL_LIBRARY_PATH = r'C:\Program Files\PostgreSQL\17\bin\libgdal-35.dll'
+GEOS_LIBRARY_PATH = r'C:\Program Files\PostgreSQL\17\bin\libgeos_c.dll'

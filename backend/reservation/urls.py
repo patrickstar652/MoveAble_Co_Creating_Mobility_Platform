@@ -1,54 +1,45 @@
 from django.urls import path
 from .views import (
-    LoginView, LogoutView, UserUpdateView, RegisterView, CheckPhoneView, CheckIDView,
+    LoginView, LogoutView,
     RideListCreateView, RideDetailView,
-    DriverOrdersView, TeamDispatchView, DriverStatusUpdateView, DriverListView, DriverLookupView,
+    DriverOrdersView, TeamDispatchView, TeamDispatchReleaseView, DriverStatusUpdateView, DriverListView,
+    RideAcceptView, RideRejectView,
+    RideAssignmentListCreateView,
+    DriverSelfRideCreateView,
     NotificationListView,
-    FrequentLocationListCreateView, FrequentLocationDetailView,
-    PassengerDetailView, PassengerListCreateView, ProductListView,
-    CompanionListView, CompanionDetailView,
-    BuyRecordListCreateView, BuyRecordDetailView, WishItemListCreateView
+    DriverProfileView,
+    TeamListCreateView, TeamDetailView,
+    DistrictListView,
+    TeamSplitListCreateView, TeamSplitReviewView,
 )
 
 urlpatterns = [
     # ========== 共用 — 登入/登出 ==========
     path('login/', LoginView.as_view(), name='login'),
     path('logout/', LogoutView.as_view(), name='logout'),
-    path('register/', RegisterView.as_view(), name='register'),
-    path('register/check-phone/', CheckPhoneView.as_view(), name='check-phone'),
-    path('register/check-id/', CheckIDView.as_view(), name='check-id'),
 
-    # ========== 乘客組 — 行程 ==========
+    # ========== 乘客組 ==========
     path('rides/', RideListCreateView.as_view(), name='ride-list-create'),
-    path('reservations/', RideListCreateView.as_view(), name='reservation-list-create'), # Alias for frontend
-    path('rides/<int:pk>/', RideDetailView.as_view(), name='ride-detail'),
-    path('reservations/<int:pk>/', RideDetailView.as_view(), name='reservation-detail'), # Alias for frontend
-    path('passengers/', PassengerListCreateView.as_view(), name='passenger-list-create'),
-    path('passengers/<int:pk>/', PassengerDetailView.as_view(), name='passenger-detail'),
-    path('users/<int:pk>/', UserUpdateView.as_view(), name='user-update'),
+    path('rides/<int:ride_id>/', RideDetailView.as_view(), name='ride-detail'),
 
     # ========== 司機組 ==========
     path('driver-orders/', DriverOrdersView.as_view(), name='driver-orders'),
     path('team-dispatch/', TeamDispatchView.as_view(), name='team-dispatch'),
     path('team-dispatch/assign/', TeamDispatchView.as_view(), name='team-assign'),
+    path('team-dispatch/release/', TeamDispatchReleaseView.as_view(), name='team-release'),
     path('driver-status/<int:driver_id>/', DriverStatusUpdateView.as_view(), name='driver-status-update'),
     path('drivers/', DriverListView.as_view(), name='driver-list'),
-    path('drivers/lookup/', DriverLookupView.as_view(), name='driver-lookup'),
+    path('drivers/<int:driver_id>/profile/', DriverProfileView.as_view(), name='driver-profile'),
+    path('rides/<int:ride_id>/accept/', RideAcceptView.as_view(), name='ride-accept'),
+    path('rides/<int:ride_id>/reject/', RideRejectView.as_view(), name='ride-reject'),
+    path('ride-assignments/', RideAssignmentListCreateView.as_view(), name='ride-assignment-list-create'),
+    path('driver-rides/create/', DriverSelfRideCreateView.as_view(), name='driver-self-ride-create'),
+    path('teams/', TeamListCreateView.as_view(), name='team-list-create'),
+    path('teams/<int:team_id>/', TeamDetailView.as_view(), name='team-detail'),
+    path('districts/', DistrictListView.as_view(), name='district-list'),
+    path('team-split/', TeamSplitListCreateView.as_view(), name='team-split-list-create'),
+    path('team-split/<int:request_id>/review/', TeamSplitReviewView.as_view(), name='team-split-review'),
 
-    # ========== 常用地點 ==========
-    path('frequent-locations/', FrequentLocationListCreateView.as_view(), name='frequent-location-list-create'),
-    path('frequent-locations/<int:pk>/', FrequentLocationDetailView.as_view(), name='frequent-location-detail'),
-
-    # ========== 陪同者 ==========
-    path('companions/', CompanionListView.as_view(), name='companion-list'),
-    path('companions/<int:pk>/', CompanionDetailView.as_view(), name='companion-detail'),
-
-    # ========== 產品 (加值服務) ==========
-    path('products/', ProductListView.as_view(), name='product-list'),
-    path('buy/', BuyRecordListCreateView.as_view(), name='buy-list-create'),
-    path('buy/<int:pk>/', BuyRecordDetailView.as_view(), name='buy-detail'),
-    path('wishes/', WishItemListCreateView.as_view(), name='wish-list-create'),
-
-    # ========== 通知 ==========
+    # ========== 數據分析組 ==========
     path('notifications/', NotificationListView.as_view(), name='notifications'),
 ]
