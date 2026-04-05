@@ -1,15 +1,16 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogIn, UserPlus, Car, History, ShoppingBag, Briefcase } from 'lucide-react';
+import { LogIn, UserPlus, Car, History, ShoppingBag, Briefcase, Compass } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { getRoleIdFromUser, LEADER_ROLE_ID, DRIVER_ROLE_ID } from '../../../utils/auth';
 
 const HugeActionButtons = () => {
     const navigate = useNavigate();
     const { isLoggedIn, user } = useAuth();
 
     // 判斷角色
-    const roleId = user?.role_id || 1;
-    const isDriver = roleId === 2 || roleId === 4;
+    const roleId = getRoleIdFromUser(isLoggedIn ? user : null);
+    const isDriver = roleId === DRIVER_ROLE_ID || roleId === LEADER_ROLE_ID;
 
     // ===== 未登入：顯示【登入系統】+【我要加入】 =====
     if (!isLoggedIn) {
@@ -75,7 +76,7 @@ const HugeActionButtons = () => {
         );
     }
 
-    // ===== 已登入 — 乘客：顯示【安心搭車行】大按鈕 + 行程記錄 + 加值服務 =====
+    // ===== 已登入 — 乘客：顯示【安心搭車行】大按鈕 + 行程記錄 + 加值服務 + 活動探索 =====
     return (
         <div className="grid grid-cols-2 gap-4 animate-fade-in-up transition-all duration-300">
             {/* 預約搭車 (安心搭車行) */}
@@ -107,17 +108,43 @@ const HugeActionButtons = () => {
                     <History size={32} />
                 </div>
                 <div className="text-left z-10 space-y-2">
-                    <div className="font-bold text-2xl leading-tight">行程<br />記錄</div>
-                    <div className="text-indigo-100 text-sm opacity-90">Trip History</div>
+                    <div className="font-bold text-2xl leading-tight">行程<br />管理</div>
+                    <div className="text-indigo-100 text-sm opacity-90">Trip Management</div>
                 </div>
             </button>
 
-            {/* 加值服務（暫時跳轉到首頁，之後接上） */}
+            {/* 加值服務 */}
             <button
-                className="col-span-2 bg-white border-2 border-dashed border-gray-300 text-gray-500 p-4 rounded-2xl flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors"
+                onClick={() => navigate('/value-added')}
+                className="col-span-1 bg-rose-500 text-white p-5 rounded-3xl shadow-xl shadow-rose-200 active:scale-95 transition-all flex flex-col justify-between h-48 relative overflow-hidden group"
             >
-                <ShoppingBag size={20} />
-                <span className="font-bold">加值服務（即將推出）</span>
+                <div className="absolute -bottom-4 -right-4 opacity-10 group-hover:scale-110 transition-transform">
+                    <ShoppingBag size={100} />
+                </div>
+                <div className="bg-white/20 w-12 h-12 rounded-2xl flex items-center justify-center backdrop-blur-md">
+                    <ShoppingBag size={28} />
+                </div>
+                <div className="text-left z-10 space-y-1">
+                    <div className="font-bold text-xl leading-tight">加值<br />服務</div>
+                    <div className="text-rose-50 text-xs opacity-90">Services</div>
+                </div>
+            </button>
+
+            {/* 活動探索 */}
+            <button
+                onClick={() => navigate('/events')}
+                className="col-span-1 bg-cyan-500 text-white p-5 rounded-3xl shadow-xl shadow-cyan-200 active:scale-95 transition-all flex flex-col justify-between h-48 relative overflow-hidden group"
+            >
+                <div className="absolute -bottom-4 -right-4 opacity-10 group-hover:scale-110 transition-transform">
+                    <Compass size={100} />
+                </div>
+                <div className="bg-white/20 w-12 h-12 rounded-2xl flex items-center justify-center backdrop-blur-md">
+                    <Compass size={28} />
+                </div>
+                <div className="text-left z-10 space-y-1">
+                    <div className="font-bold text-xl leading-tight">活動<br />探索</div>
+                    <div className="text-cyan-50 text-xs opacity-90">Events</div>
+                </div>
             </button>
         </div>
     );

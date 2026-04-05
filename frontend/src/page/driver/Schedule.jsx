@@ -1081,7 +1081,11 @@ export default function Schedule() {
       )}
 
       {showAddPassengerForm && (
-        <AddPassengerForm onClose={() => setShowAddPassengerForm(false)} />
+        <AddPassengerForm
+          driverId={currentDriverId}
+          onClose={() => setShowAddPassengerForm(false)}
+          onSuccess={handleRefreshAll}
+        />
       )}
 
       {editingBooking && (

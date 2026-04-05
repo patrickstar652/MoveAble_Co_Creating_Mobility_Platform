@@ -156,15 +156,17 @@ CORS_ALLOW_CREDENTIALS = True
 
 # 🔥🔥🔥 新增這段配置 🔥🔥🔥
 REST_FRAMEWORK = {
-    # 1. 清空驗證類別：告訴 DRF 不要檢查 Session 或 Basic Auth
-    'DEFAULT_AUTHENTICATION_CLASSES': [],
+    # 1. 使用我們客製化的 JWT 驗證類別
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'reservation.authentication.CustomJWTAuthentication',
+    ],
     
-    # 2. 清空權限類別：預設允許所有人訪問 (因為我們自己寫邏輯控制)
-    'DEFAULT_PERMISSION_CLASSES': [],
+    # 2. 預設所有 API 都需要登入才能訪問 (個別視圖可用 AllowAny 覆寫)
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
     
-    # 3. 關鍵設定：設為 None
-    # 預設 DRF 會使用 django.contrib.auth.models.AnonymousUser
-    # 但因為我們把 auth app 關了，所以必須設為 None，否則會報錯
+    # 3. 未登入使用者物件設為 None (因為我們沒用 auth app)
     'UNAUTHENTICATED_USER': None,
 }
 

@@ -1,256 +1,393 @@
 # ==========================================
-# 乘客組 — 行程相關 API
+# 乘客組 — 行程 (Rides) API
 # ==========================================
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.response import Response
-from django.db.models import Prefetch
+from rest_framework.pagination import PageNumberPagination
 from django.utils import timezone
-from datetime import timedelta
-import re
 
-from ..models import Drivers, Rides, Users, Notifications, Passengers, Districts, RideCompanions
-from ..serializers import RideSerializer
-
-
-def normalize_location_text(value):
-    return str(value or '').replace('臺', '台').replace(' ', '').strip()
-
-
-def extract_administrative_division(text):
-    normalized_text = normalize_location_text(text)
-    if not normalized_text:
-        return None
-
-    matches = re.findall(r'[\u4e00-\u9fff]{1,4}[區市鎮鄉]', normalized_text)
-    if not matches:
-        return None
-
-    for suffix in ('區', '鎮', '鄉', '市'):
-        filtered = [match for match in matches if match.endswith(suffix)]
-        if filtered:
-            return filtered[-1]
-
-    return matches[-1]
-
-
-def split_district_aliases(raw_name):
-    if not raw_name:
-        return []
-
-    normalized = str(raw_name).strip()
-    if '-' in normalized:
-        normalized = normalized.split('-', 1)[1].strip()
-
-    parts = re.split(r'[\\/、,，]+', normalized)
-    return [part for part in parts if part and part.strip()]
-
-
-def get_district_match_tokens(raw_name):
-    tokens = []
-
-    for part in split_district_aliases(raw_name):
-        extracted = extract_administrative_division(part)
-        normalized = extracted or normalize_location_text(part)
-        if not normalized:
-            continue
-
-        normalized = normalize_location_text(normalized)
-        tokens.append(normalized)
-
-        if normalized.startswith('台'):
-            tokens.append('臺' + normalized[1:])
-        elif normalized.startswith('臺'):
-            tokens.append('台' + normalized[1:])
-
-    return list(dict.fromkeys(token for token in tokens if token))
-
-
-def extract_district_from_address(address):
-    return extract_administrative_division(address)
-
-
-def address_matches_district(address, raw_district_name):
-    address_district = extract_district_from_address(address)
-    if not address_district:
-        return False
-
-    return address_district in get_district_match_tokens(raw_district_name)
-
-
-def debug_passenger_match_context(passenger, home_address, matched_districts):
-    extracted = extract_district_from_address(home_address)
-    district_labels = [
-        f"{district.district_id}:{get_district_match_tokens(district.district_name)}"
-        for district in matched_districts
-    ]
-    print(
-        "[MATCH DEBUG][passenger_create] "
-        f"passenger_id={getattr(passenger, 'passenger_id', None)} "
-        f"passenger_name={getattr(passenger, 'passenger_name', None)!r} "
-        f"preferred_driver_id={getattr(passenger, 'preferred_driver_id', None)} "
-        f"home_address={home_address!r} "
-        f"extracted_district={extracted!r} "
-        f"matched_districts={district_labels}"
-    )
+from ..models import (
+    Rides, Passengers, Drivers, Notifications, FrequentLocations, 
+    Products, Companions, BuyRecord, WishItems, RideStatusEnum
+)
+from ..serializers import (
+    RideSerializer, FrequentLocationSerializer, PassengerSerializer,
+    ProductSerializer, CompanionSerializer, BuyRecordSerializer, WishItemSerializer
+)
 
 
 # ==========================================
-# 1. 行程列表與新增 (整合組長查詢功能)
+# 0. 自定義分頁 (Pagination)
+# ==========================================
+class StandardResultsSetPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = 'page_size'
+    max_page_size = 100
+
+# ==========================================
+# 1. 行程列表與新增
 # ==========================================
 class RideListCreateView(generics.ListCreateAPIView):
     serializer_class = RideSerializer
+    pagination_class = StandardResultsSetPagination
+
+    def paginate_queryset(self, queryset):
+        """
+        僅在請求中包含 'page' 參數時才啟動分頁。
+        這能確保舊有的前端組件（預期收到陣列）不會因為分頁格式變更而壞掉。
+        """
+        if self.request.query_params.get('page') is None:
+            return None
+        return super().paginate_queryset(queryset)
+
+    def create(self, request, *args, **kwargs):
+        with open('/tmp/backend_entry.log', 'a') as f:
+            f.write(f"\n--- Entry at {timezone.now()} ---\n")
+            f.write(f"Method: {request.method}\n")
+            f.write(f"Path: {request.path}\n")
+            f.write(f"Headers: {request.headers}\n")
+            f.write(f"Data: {request.data}\n")
+
+        # [NEW] 限制在如果上一筆訂單還在 pending 的話則不能預約第二單
+        passenger_id = request.data.get('passenger')
+        if passenger_id:
+            pending_exists = Rides.objects.filter(
+                passenger_id=passenger_id, 
+                status=RideStatusEnum.PENDING
+            ).exists()
+            if pending_exists:
+                return Response(
+                    {"error": "您已有一筆預約正在配對中，請稍後再試。"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            with open('/tmp/backend_error.log', 'a') as f:
+                f.write(f"Validation error: {serializer.errors}\nData: {request.data}\n")
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def get_queryset(self):
-        queryset = (
-            Rides.objects.all()
-            .select_related('driver', 'passenger')
-            .prefetch_related(
-                Prefetch(
-                    'ridecompanions_set',
-                    queryset=RideCompanions.objects.select_related('companion'),
-                )
-            )
-            .defer('pickup_location', 'dropoff_location')
-            .order_by('-created_at')
-        )
+        # 1. 優化查詢：一次抓取所有關聯資料 (含司機及司機的手機/使用者資料)
+        # 2. 解決 N+1：使用 prefetch_related 抓取陪同者
+        queryset = Rides.objects.all().select_related(
+            'passenger', 'driver', 'driver__user', 'team'
+        ).prefetch_related(
+            'ridecompanions_set__companion'
+        ).order_by('-created_at')
 
+        # 依使用者 ID 篩選 (核心篩選)
         user_id = self.request.query_params.get('user_id')
-        team_id = self.request.query_params.get('team_id')
+        if user_id:
+            try:
+                # 透過 passenger.user_id 對應的所有乘客個案
+                passenger_ids = Passengers.objects.filter(user=user_id).values_list('passenger_id', flat=True)
+                queryset = queryset.filter(passenger_id__in=passenger_ids)
+            except Exception:
+                return queryset.none()
 
-        if user_id is not None:
-            # 透過 passenger 表對應 user_id
-            queryset = queryset.filter(passenger__user_id=user_id)
-        elif team_id is not None:
-            # 組長邏輯：查詢該組別下所有司機的行程
-            team_driver_ids = Drivers.objects.filter(team_id=team_id).values_list('driver_id', flat=True)
-            queryset = queryset.filter(driver_id__in=team_driver_ids)
+        # [NEW] 依 Tab 篩選 (讓前端不再需要全載後過濾)
+        tab = self.request.query_params.get('tab')
+        if tab == 'upcoming':
+            # 只顯示進行中或預計出發的行程
+            queryset = queryset.filter(status__in=['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'])
+        elif tab == 'history':
+            # 顯示已完成或已取消的紀錄
+            queryset = queryset.filter(status__in=['completed', 'cancelled', 'abandoned'])
+
+        # 原有細項篩選
+        passenger_id = self.request.query_params.get('passenger_id')
+        if passenger_id:
+            queryset = queryset.filter(passenger_id=passenger_id)
+
+        driver_id = self.request.query_params.get('driver_id')
+        if driver_id:
+            queryset = queryset.filter(driver_id=driver_id)
+
+        status_param = self.request.query_params.get('status')
+        if status_param:
+            queryset = queryset.filter(status=status_param)
+
+        team_id = self.request.query_params.get('team_id')
+        if team_id:
+            queryset = queryset.filter(team_id=team_id)
 
         return queryset
 
     def perform_create(self, serializer):
-        request_data = serializer.validated_data
-        driver = request_data.get('driver')
-        ride_date = request_data.get('ride_date')
-        passenger = request_data.get('passenger')
+        """建立新行程"""
+        # 如果前端沒提供 passenger FK，但提供了 user_id，自動查詢
+        passenger = serializer.validated_data.get('passenger')
+        if not passenger:
+            user_id = self.request.data.get('user_id')
+            if user_id:
+                try:
+                    passenger = Passengers.objects.filter(user_id=user_id).first()
+                except Exception:
+                    pass
 
-        # 如果沒指定司機，自動從乘客的偏好司機取得
-        if not driver and passenger:
-            if passenger.preferred_driver:
-                driver = passenger.preferred_driver
-                print(f"🚗 自動指派給乘客的偏好司機：Driver ID {driver.driver_id}")
+        try:
+            ride = serializer.save(
+                passenger=passenger,
+                created_at=timezone.now(),
+                updated_at=timezone.now(),
+            )
+        except Exception as e:
+            with open('/tmp/backend_error.log', 'a') as f:
+                f.write(f"Save error: {str(e)}\nData: {serializer.validated_data}\n")
+            raise e
 
-        # 決定訂單狀態
-        final_status = 'pending'
-
-        if driver and ride_date:
-            buffer_hours = 2
-            min_time = ride_date - timedelta(hours=buffer_hours)
-            max_time = ride_date + timedelta(hours=buffer_hours)
-
-            has_conflict = Rides.objects.filter(
-                driver=driver,
-                ride_date__range=(min_time, max_time),
-                status__in=['scheduled', 'in_progress']
-            ).exists()
-
-            if has_conflict:
-                final_status = 'pending'
-
-        ride = serializer.save(
-            driver=driver,
-            status=final_status
-        )
-
-        # 發送通知給司機
-        if ride.driver and ride.driver.user:
+        # 如果有指定司機，發送通知
+        if ride.driver:
             try:
-                title_text = '您有一筆新的訂單'
-
                 Notifications.objects.create(
                     user=ride.driver.user,
-                    type='dr_assigned',
-                    title=title_text,
-                    message=f"乘客將於 {ride.ride_date.strftime('%H:%M')} 在 {ride.pickup_address} 上車，請前往確認。",
-                    metadata={'ride_id': ride.ride_id},
+                    type='new_ride',
+                    title='您有一筆新的行程',
+                    message=f'乘客將於 {ride.ride_date.strftime("%Y/%m/%d %H:%M")} 在 {ride.pickup_address} 上車',
                     is_read=False,
-                    created_at=timezone.now()
+                    created_at=timezone.now(),
                 )
-                print(f"🔔 [系統通知] 已發送新行程通知給司機 (Driver ID: {ride.driver.driver_id})")
             except Exception as e:
-                print(f"❌ 發送通知失敗: {str(e)}")
-                import traceback
-                traceback.print_exc()
+                with open('/tmp/backend_error.log', 'a') as f:
+                    f.write(f"Notification error: {str(e)}\n")
 
-        if not ride.driver and passenger and not passenger.preferred_driver_id:
-            home_address = passenger.home_address or ''
-            matched_districts = []
-            for district in Districts.objects.all():
-                if address_matches_district(home_address, district.district_name):
-                    matched_districts.append(district)
-
-            debug_passenger_match_context(passenger, home_address, matched_districts)
-
-            matched_district_ids = [district.district_id for district in matched_districts]
-
-            if matched_district_ids:
-                leaders = Drivers.objects.select_related('user', 'team').filter(
-                    is_team_leader=True,
-                    team__district_id__in=matched_district_ids,
-                )
-                print(
-                    "[MATCH DEBUG][passenger_create] "
-                    f"leader_ids_notified={[leader.driver_id for leader in leaders]}"
-                )
-                for leader in leaders:
-                    if leader.user_id:
-                        Notifications.objects.create(
-                            user=leader.user,
-                            type='dr_new_match',
-                            title='有新的媒合服務訂單',
-                            message=f"乘客 {passenger.passenger_name} 於 {ride.ride_date.strftime('%H:%M')} 用車，請前往調度中心查看。",
-                            metadata={'ride_id': ride.ride_id},
-                            is_read=False,
-                            created_at=timezone.now(),
-                        )
-            else:
-                print(
-                    "[MATCH DEBUG][passenger_create] "
-                    "no_district_match_found_for_passenger"
-                )
 
 
 # ==========================================
-# 2. 單筆行程操作 (修改/取消/刪除)
+# 2. 單筆行程操作 (查詢/修改/取消)
 # ==========================================
 class RideDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = Rides.objects.all()
+    queryset = Rides.objects.all().select_related('passenger', 'driver')
     serializer_class = RideSerializer
     lookup_field = 'ride_id'
+    lookup_url_kwarg = 'pk'
 
-    def _notify_trip_cancelled(self, ride):
-        recipients = []
-        if ride.driver and ride.driver.user_id:
-            recipients.append(ride.driver.user)
-        if ride.passenger and ride.passenger.user_id:
-            recipients.append(ride.passenger.user)
 
-        for recipient in recipients:
-            Notifications.objects.create(
-                user=recipient,
-                type='trip_cancelled',
-                title='行程已取消',
-                message=f'行程 #{ride.ride_id} 已取消，請留意最新狀態。',
-                metadata={'ride_id': ride.ride_id},
-                is_read=False,
-                created_at=timezone.now(),
+# ==========================================
+# 3. 常用地點 API
+# ==========================================
+class FrequentLocationListCreateView(generics.ListCreateAPIView):
+    serializer_class = FrequentLocationSerializer
+
+    def get_queryset(self):
+        queryset = FrequentLocations.objects.all().order_by('-created_at')
+        passenger_id = self.request.query_params.get('passenger_id')
+        if passenger_id:
+            queryset = queryset.filter(passenger_id=passenger_id)
+        
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            # Get ALL passengers for this user (a user may have multiple)
+            passenger_ids = Passengers.objects.filter(user=user_id).values_list('passenger_id', flat=True)
+            if not passenger_ids:
+                return queryset.none()
+            queryset = queryset.filter(passenger_id__in=passenger_ids)
+            
+        return queryset
+
+class FrequentLocationDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = FrequentLocations.objects.all()
+    serializer_class = FrequentLocationSerializer
+    lookup_field = 'location_id'
+    lookup_url_kwarg = 'pk'
+
+
+# ==========================================
+# 4. 乘客資料 API
+# ==========================================
+class PassengerListCreateView(generics.ListCreateAPIView):
+    serializer_class = PassengerSerializer
+
+    def get_queryset(self):
+        queryset = Passengers.objects.all().order_by('-created_at')
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            queryset = queryset.filter(user_id=user_id)
+        preferred_driver_id = self.request.query_params.get('preferred_driver_id')
+        if preferred_driver_id:
+            queryset = queryset.filter(preferred_driver_id=preferred_driver_id)
+        return queryset
+
+    def list(self, request, *args, **kwargs):
+        try:
+            queryset = self.get_queryset()
+            serializer = self.get_serializer(queryset, many=True)
+            return Response(serializer.data)
+        except Exception as e:
+            print(f"[PassengerListCreateView] list failed: {e}")
+            return Response(
+                {'status': 'error', 'message': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-    def perform_update(self, serializer):
-        previous_status = serializer.instance.status
-        ride = serializer.save()
-        if previous_status != 'cancelled' and ride.status == 'cancelled':
-            self._notify_trip_cancelled(ride)
+class PassengerDetailView(generics.RetrieveUpdateAPIView):
+    queryset = Passengers.objects.all()
+    serializer_class = PassengerSerializer
+    lookup_field = 'passenger_id'
+    lookup_url_kwarg = 'pk'
 
-    def perform_destroy(self, instance):
-        self._notify_trip_cancelled(instance)
-        instance.delete()
+
+# ==========================================
+# 5. 產品 (加值服務) API
+# ==========================================
+class ProductListView(generics.ListCreateAPIView):
+    queryset = Products.objects.all().order_by('-created_at')
+    serializer_class = ProductSerializer
+
+# ==========================================
+# 6. 陪同者 API
+# ==========================================
+class CompanionListView(generics.ListCreateAPIView):
+    serializer_class = CompanionSerializer
+
+    def get_queryset(self):
+        queryset = Companions.objects.all().order_by('-companion_id')
+        passenger_id = self.request.query_params.get('passenger_id')
+        if passenger_id:
+            try:
+                p_obj = Passengers.objects.get(pk=passenger_id)
+                queryset = queryset.filter(user=p_obj.user)
+            except:
+                return queryset.none()
+        
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            queryset = queryset.filter(user_id=user_id)
+            
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        from rest_framework.response import Response
+        from rest_framework import status
+        user_id = request.data.get('user_id')
+        passenger_id = request.data.get('passenger_id')
+        companion_name = request.data.get('companion_name', '')
+        relationship = request.data.get('relationship', '')
+        phone = request.data.get('companion_phone_number', '')
+        
+        passenger = None
+        if passenger_id:
+            try:
+                passenger = Passengers.objects.get(pk=passenger_id)
+            except Passengers.DoesNotExist:
+                return Response({'error': '找不到指定乘客'}, status=status.HTTP_404_NOT_FOUND)
+        elif user_id:
+            passenger = Passengers.objects.filter(user_id=user_id).first()
+        
+        companion = Companions.objects.create(
+            user_id=user_id if user_id else (passenger.user_id if passenger else None),
+            name=companion_name,
+            companion_phone_number=phone,
+            relationship=relationship,
+        )
+        serializer = self.get_serializer(companion)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class CompanionDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Companions.objects.all()
+    serializer_class = CompanionSerializer
+    lookup_field = 'companion_id'
+    lookup_url_kwarg = 'pk'
+# ==========================================
+# 7. 購買記錄 (加值服務) API
+# ==========================================
+class BuyRecordListCreateView(generics.ListCreateAPIView):
+    serializer_class = BuyRecordSerializer
+
+    def get_queryset(self):
+        queryset = BuyRecord.objects.all().order_by('-created_at')
+        passenger_id = self.request.query_params.get('passenger_id')
+        if passenger_id:
+            queryset = queryset.filter(passenger_id=passenger_id)
+        
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            passenger_ids = Passengers.objects.filter(user_id=user_id).values_list('passenger_id', flat=True)
+            queryset = queryset.filter(passenger_id__in=passenger_ids)
+            
+        return queryset
+
+    def perform_create(self, serializer):
+        user_id = self.request.data.get('user_id')
+        passenger = None
+        if user_id:
+            try:
+                passenger = Passengers.objects.filter(user_id=user_id).first()
+            except:
+                pass
+        
+        if not passenger:
+            # Fallback or error
+            pass
+            
+        serializer.save(passenger=passenger, created_at=timezone.now())
+
+
+class BuyRecordDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = BuyRecord.objects.all()
+    serializer_class = BuyRecordSerializer
+    lookup_field = 'buy_record_id'
+    lookup_url_kwarg = 'pk'
+
+
+# ==========================================
+# 8. 許願清單 API
+# ==========================================
+class WishItemListCreateView(generics.ListCreateAPIView):
+    serializer_class = WishItemSerializer
+
+    def get_queryset(self):
+        queryset = WishItems.objects.all().order_by('-created_at')
+        passenger_id = self.request.query_params.get('passenger_id')
+        if passenger_id:
+            queryset = queryset.filter(passenger_id=passenger_id)
+        
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            passenger_ids = Passengers.objects.filter(user_id=user_id).values_list('passenger_id', flat=True)
+            queryset = queryset.filter(passenger_id__in=passenger_ids)
+            
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        wish_title = request.data.get('wish_title', '').strip()
+        user_id = request.data.get('user_id')
+        
+        if not wish_title:
+            return Response({"error": "商品名稱不能為空"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 💡 核心邏輯：檢查資料庫是否已有「同名」商品（不分大小寫）
+        existing_wish = WishItems.objects.filter(wish_title__iexact=wish_title).first()
+
+        if existing_wish:
+            # 如果已有相同商品，將許願次數 +1，並儲存
+            existing_wish.wish_count = (existing_wish.wish_count or 1) + 1
+            existing_wish.updated_at = timezone.now()
+            existing_wish.save()
+            
+            serializer = self.get_serializer(existing_wish)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        # 找出當前乘客 (用於記錄歸屬者)
+        passenger = None
+        if user_id:
+            passenger = Passengers.objects.filter(user_id=user_id).first()
+
+        # 如果是新商品，執行建立邏輯 (wish_count 預設為 1)
+        new_wish = WishItems.objects.create(
+            wish_title=wish_title,
+            passenger=passenger,
+            wish_count=1,
+            created_at=timezone.now(),
+            updated_at=timezone.now(),
+            wish_item_image_url=request.data.get('wish_item_image_url'),
+            wish_item_url=request.data.get('wish_item_url')
+        )
+        serializer = self.get_serializer(new_wish)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

@@ -1,0 +1,197 @@
+import React from "react";
+import { X, User, Calendar, Car, HeartPulse, Edit3 } from "lucide-react";
+import { getStatusConfig, getServiceLabel } from "../../utils/reservationUtils";
+
+export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
+  if (!isOpen || !booking) return null;
+
+  const statusCfg = getStatusConfig(booking.rawStatus);
+  const serviceCfg = getServiceLabel(booking.serviceType);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center px-6">
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose}></div>
+      <div className="bg-white rounded-[2rem] w-full max-w-lg overflow-hidden shadow-2xl relative z-10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+
+        {/* Header */}
+        <div className="p-6 border-b border-slate-50 flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-xl font-black text-slate-900">預約詳情</h3>
+              {booking.rawData?.ride_type === "return" && (
+                <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-600 text-[10px] font-black rounded border border-indigo-100 uppercase tracking-tighter">
+                  回程
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-bold text-slate-400 mt-0.5">{booking.id}</p>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100 transition text-slate-400">
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+          <div className="flex items-center justify-between bg-slate-50 p-4 rounded-2xl">
+            <div>
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">目前狀態</div>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${statusCfg.color}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`}></span>
+                {statusCfg.label}
+              </span>
+            </div>
+            <div className="text-right">
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">服務類型</div>
+              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${serviceCfg.color}`}>
+                {serviceCfg.label}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-4">
+              <div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">乘客姓名</div>
+                <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                  <User size={14} className="text-slate-400" />
+                  {booking.rawData.passenger_name || currentUser?.passenger_name || "未知"}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">聯繫電話</div>
+                <div className="text-sm font-bold text-slate-800">
+                  {booking.rawData.passenger_phone || currentUser?.phone_number || "未提供"}
+                </div>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">指派司機</div>
+                <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                  <Car size={14} className="text-slate-400" />
+                  {booking.driver}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">乘車時間</div>
+                <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                  <Calendar size={14} className="text-slate-400" />
+                  {booking.date} {booking.time}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-6 pt-2">
+            <div className="relative pl-6">
+              <div className="absolute left-1.5 top-2 bottom-2 w-0.5 bg-slate-100 rounded-full"></div>
+              <div className="relative mb-8">
+                <div className="absolute -left-[22px] top-1.5 w-4 h-4 rounded-full border-2 border-white bg-emerald-500 shadow-sm z-10"></div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">上車地點</div>
+                <div className="text-sm font-bold text-slate-800 mb-1">{booking.pickup}</div>
+                {booking.rawData.pickup_description && (
+                  <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                    備註：{booking.rawData.pickup_description}
+                  </div>
+                )}
+              </div>
+              <div className="relative">
+                <div className="absolute -left-[22px] top-1.5 w-4 h-4 rounded-full border-2 border-white bg-rose-500 shadow-sm z-10"></div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">下車地點</div>
+                <div className="text-sm font-bold text-slate-800 mb-1">{booking.dropoff}</div>
+                {booking.rawData.dropoff_description && (
+                  <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                    備註：{booking.rawData.dropoff_description}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-6 pt-2">
+            <div>
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">行程目的</div>
+              <div className="text-sm font-bold text-slate-800">
+                {booking.rawData.ride_purpose === 'medical' ? '醫療' : '非醫療'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">行程類型</div>
+              <div className="text-sm font-bold text-slate-800">
+                {booking.rawData.ride_type === 'go' ? '去程' : '返程'}
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-50">
+            <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">陪同者資訊</div>
+            {booking.rawData.companions && booking.rawData.companions.length > 0 ? (
+              <div className="space-y-3">
+                {booking.rawData.companions.map((comp, idx) => (
+                  <div key={idx} className="bg-blue-50/50 rounded-2xl p-4 border border-blue-100/50 grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-[9px] font-bold text-blue-400 uppercase mb-1">姓名 / 關係</div>
+                      <div className="text-sm font-bold text-slate-800">
+                        {comp.name} ({comp.relationship || '未註明'})
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] font-bold text-blue-400 uppercase mb-1">聯繫電話</div>
+                      <div className="text-sm font-bold text-slate-800">
+                        {comp.phone || comp.companion_phone_number || '無'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-sm font-medium text-slate-400 italic bg-slate-50 p-4 rounded-2xl text-center">
+                無陪同者
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-6 pt-2">
+            {/* 爬梯機需求 */}
+            <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">爬梯機需求</div>
+              <div className={`rounded-2xl p-4 border transition-all ${booking.rawData?.need_stair ? 'bg-amber-50/50 border-amber-200' : 'bg-slate-50/50 border-slate-100'}`}>
+                <div className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${booking.rawData?.need_stair ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-400'}`}>
+                    <HeartPulse size={16} />
+                  </div>
+                  <div>
+                    <p className={`text-sm font-black ${booking.rawData?.need_stair ? 'text-amber-700' : 'text-slate-600'}`}>
+                      {booking.rawData?.need_stair ? "需使用爬梯機" : "不需使用爬梯機"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 其他備註 */}
+            <div className="animate-in fade-in slide-in-from-top-4 duration-500">
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">特殊需求與其他備註</div>
+              <div className="bg-slate-50/30 rounded-2xl p-4 border border-slate-100">
+                <p className="text-sm font-medium text-slate-600 leading-relaxed italic">
+                  {booking.rawData.note || booking.rawData.notes || "無填寫額外備註"}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="p-6 border-t border-slate-50 mt-auto">
+          <button
+            onClick={onClose}
+            className="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-4 rounded-2xl transition-all active:scale-[0.98]"
+          >
+            關閉視窗
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

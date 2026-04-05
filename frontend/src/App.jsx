@@ -2,11 +2,11 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import Layout from "./Layout.jsx";
 
 // ========== 乘客組頁面 ==========
-import Reservation from "./page/passenger/Reservation.jsx";
-import Form from "./page/passenger/Form.jsx";
-import DriverSelection from "./page/passenger/DriverSelection.jsx";
 import ReservationHistory from "./page/passenger/ReservationHistory.jsx";
 import BookingHome from "./page/passenger/BookingHome.jsx";
+import BookingForm from "./page/passenger/BookingForm.jsx";
+import PendingRide from "./page/passenger/PendingRide.jsx";
+import BookingSuccess from "./page/passenger/BookingSuccess.jsx";
 import Register from "./page/Register";
 import Member from "./component/Member";
 
@@ -30,6 +30,8 @@ import AdminPanel from "./component/AdminPanel";
 
 // ========== 共用 ==========
 import PlatformHome from "./page/PlatformHome.jsx";
+// ========== 加值服務 ==========
+import ValueAddedService from "./page/passenger/ValueAdded/ValueAddedService.jsx";
 
 const router = createBrowserRouter([
   {
@@ -47,16 +49,24 @@ const router = createBrowserRouter([
         element: <BookingHome />,
       },
       {
-        path: "form",
-        element: <Form />,
+        path: "booking/form",
+        element: <BookingForm />,
       },
       {
-        path: "drivers",
-        element: <DriverSelection />,
+        path: "booking/pending",
+        element: <PendingRide />,
+      },
+      {
+        path: "booking/success",
+        element: <BookingSuccess />,
       },
       {
         path: "history",
         element: <ReservationHistory />,
+      },
+      {
+        path: "value-added",
+        element: <ValueAddedService />,
       },
 
       // ========== 司機組路由 ==========
