@@ -15,11 +15,19 @@ import {
   GitBranch,
   PieChart,
   Activity,
+  LogOut,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
 const AdminLayout = ({ children, title = "後台管理" }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
 
   const menuSections = [
     {
@@ -108,13 +116,20 @@ const AdminLayout = ({ children, title = "後台管理" }) => {
           ))}
         </div>
 
-        <div className="border-t border-slate-700 p-3">
+        <div className="border-t border-slate-700 p-3 space-y-2">
           <button
             onClick={() => navigate("/")}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-400 transition-all hover:bg-slate-800 hover:text-white"
           >
             <ArrowLeft size={18} />
             <span className="font-medium">返回前台</span>
+          </button>
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-red-400 transition-all hover:bg-slate-800 hover:text-red-300"
+          >
+            <LogOut size={18} />
+            <span className="font-medium">登出</span>
           </button>
         </div>
       </nav>

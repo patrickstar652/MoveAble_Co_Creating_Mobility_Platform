@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
@@ -378,7 +378,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                 {/* */}
                 {(() => {
                   const oLeft = getLeftPct(oTimeVal);
-                  const oWidth = getWidthPct(oTimeVal, oTimeVal + 45); // ??? 45 ???????
+                  const oWidth = getWidthPct(oTimeVal, oTimeVal + 45); // 假設時間 45 分鐘
                   if (
                     oTimeVal >= windowStartMins &&
                     oTimeVal <= windowEndMins
@@ -390,7 +390,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                         title={`待派單: ${oTimeStr}`}
                       >
                         <span className="bg-white/95 px-2 py-0.5 shadow-sm rounded backdrop-blur-sm">
-                          [ 此? ]
+                          [ 此單 ]
                         </span>
                       </div>
                     );
@@ -1691,7 +1691,7 @@ function OrderCard({
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 shadow-sm whitespace-nowrap">
-              ?芾祥
+              自費
             </span>
           )}
           <ChevronDown

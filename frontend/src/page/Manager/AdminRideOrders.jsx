@@ -6,6 +6,7 @@ import {
   AlertTriangle, Phone, User, Eye, Truck, Calendar,
   ArrowRight, ArrowLeft
 } from 'lucide-react';
+import axios from 'axios';
 
 const API_BASE = 'http://127.0.0.1:8000/api';
 
@@ -62,11 +63,18 @@ export default function AdminRideOrders() {
 
   // Create form
   const [createForm, setCreateForm] = useState({
-    passenger_id: '', ride_date: '', ride_purpose: 'non_medical',
-    pickup_address: '', dropoff_address: '', need_stair: false,
-    is_subsidized: false, note: '', driver_id: '',
+    passenger_id: '',
+    ride_date: '',
+    ride_purpose: 'non_medical',
+    pickup_address: '',
+    dropoff_address: '',
+    need_stair: false,
+    is_subsidized: false,
+    note: '',
+    companion_name: '',
+    companion_phone: '',
+    ride_type: 'go',
   });
-  const [passengerSearch, setPassengerSearch] = useState('');
 
   // Edit form
   const [editForm, setEditForm] = useState({
@@ -86,9 +94,8 @@ export default function AdminRideOrders() {
   async function fetchRides() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/admin/rides/`);
-      if (!res.ok) throw new Error();
-      setRides(await res.json());
+      const res = await axios.get(`${API_BASE}/admin/rides/`);
+      setRides(res.data);
     } catch { setRides(MOCK_RIDES); }
     setLoading(false);
   }
@@ -98,9 +105,8 @@ export default function AdminRideOrders() {
       const url = search
         ? `${API_BASE}/admin/passengers/?search=${encodeURIComponent(search)}`
         : `${API_BASE}/admin/passengers/`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error();
-      setPassengers(await res.json());
+      const res = await axios.get(url);
+      setPassengers(res.data);
     } catch { /* keep existing passengers */ }
   }
 
@@ -137,40 +143,38 @@ export default function AdminRideOrders() {
   const openDetail = async (ride) => {
     setSelectedRide(ride);
     try {
-      const res = await fetch(`${API_BASE}/admin/rides/${ride.ride_id}/`);
-      if (res.ok) { setDetailData(await res.json()); }
-      else { setDetailData(null); }
+      const res = await axios.get(`${API_BASE}/admin/rides/${ride.ride_id}/`);
+      setDetailData(res.data);
     } catch { setDetailData(null); }
     setShowDetailModal(true);
   };
 
   // Create
   const openCreate = () => {
-    setCreateForm({ passenger_id: '', ride_date: '', ride_purpose: 'non_medical', pickup_address: '', dropoff_address: '', need_stair: false, is_subsidized: false, note: '', driver_id: '' });
-    setPassengerSearch('');
-    fetchPassengers();
+    setCreateForm({
+      passenger_id: '', ride_date: '', ride_purpose: 'non_medical',
+      pickup_address: '', dropoff_address: '', need_stair: false,
+      is_subsidized: false, note: '', companion_name: '', companion_phone: '', ride_type: 'go',
+    });
     setShowCreateModal(true);
   };
 
-  const handleCreate = async () => {
+  const handleSaveCreate = async () => {
     if (!createForm.passenger_id) return alert('請選擇乘客');
-    if (!createForm.ride_date || !createForm.pickup_address || !createForm.dropoff_address) return alert('乘車時間、上下車地點為必填');
+    if (!createForm.ride_date) return alert('請填寫乘車時間');
+    if (!createForm.pickup_address || !createForm.dropoff_address) return alert('請填寫上下車地點');
+
     try {
-      const res = await fetch(`${API_BASE}/admin/rides/create/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(createForm),
+      await axios.post(`http://127.0.0.1:8000/api/rides/`, {
+        ...createForm,
+        status: 'pending',
       });
-      const result = await res.json();
-      if (result.ride_id) {
-        const p = passengers.find(x => x.passenger_id == createForm.passenger_id);
-        setRides(prev => [{ ride_id: result.ride_id, ...createForm, passenger_name: p?.passenger_name || '乘客', passenger_phone: p?.phone || '', status: 'scheduled', created_at: new Date().toISOString() }, ...prev]);
-      }
-    } catch {
-      const p = passengers.find(x => x.passenger_id == createForm.passenger_id);
-      setRides(prev => [{ ride_id: Date.now(), ...createForm, passenger_name: p?.passenger_name || '乘客', passenger_phone: p?.phone || '', status: 'scheduled', created_at: new Date().toISOString() }, ...prev]);
+      fetchRides();
+      setShowCreateModal(false);
+    } catch (error) {
+      alert('新增失敗');
+      console.error(error);
     }
-    setShowCreateModal(false);
   };
 
   // Edit
@@ -186,11 +190,7 @@ export default function AdminRideOrders() {
 
   const handleEdit = async () => {
     try {
-      await fetch(`${API_BASE}/admin/rides/${selectedRide.ride_id}/update/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editForm),
-      });
+      await axios.patch(`${API_BASE}/admin/rides/${selectedRide.ride_id}/update/`, editForm);
     } catch { /* mock */ }
     setRides(prev => prev.map(r => r.ride_id === selectedRide.ride_id ? { ...r, ...editForm } : r));
     setShowEditModal(false);
@@ -206,11 +206,7 @@ export default function AdminRideOrders() {
   const handleCancel = async () => {
     if (!cancelReason.trim()) return alert('請填寫取消原因');
     try {
-      await fetch(`${API_BASE}/admin/rides/${selectedRide.ride_id}/cancel/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cancel_reason: cancelReason }),
-      });
+      await axios.post(`${API_BASE}/admin/rides/${selectedRide.ride_id}/cancel/`, { cancel_reason: cancelReason });
     } catch { /* mock */ }
     setRides(prev => prev.map(r => r.ride_id === selectedRide.ride_id ? { ...r, status: 'cancelled' } : r));
     setShowCancelModal(false);
@@ -223,9 +219,8 @@ export default function AdminRideOrders() {
     setSelectedDriverId(null);
     setDriverSearch('');
     try {
-      const res = await fetch(`${API_BASE}/admin/available-drivers/?need_stair=${ride.need_stair}`);
-      if (res.ok) { setAvailableDrivers(await res.json()); }
-      else { setAvailableDrivers(MOCK_AVAILABLE_DRIVERS); }
+      const res = await axios.get(`${API_BASE}/admin/available-drivers/?need_stair=${ride.need_stair}`);
+      setAvailableDrivers(res.data);
     } catch { setAvailableDrivers(MOCK_AVAILABLE_DRIVERS); }
     setShowAssignModal(true);
   };
@@ -233,11 +228,7 @@ export default function AdminRideOrders() {
   const handleAssign = async () => {
     if (!selectedDriverId) return alert('請選擇司機');
     try {
-      await fetch(`${API_BASE}/admin/rides/${selectedRide.ride_id}/assign/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ driver_id: selectedDriverId }),
-      });
+      await axios.post(`${API_BASE}/admin/rides/${selectedRide.ride_id}/assign/`, { driver_id: selectedDriverId });
     } catch { /* mock */ }
     const driver = availableDrivers.find(d => d.driver_id === selectedDriverId);
     setRides(prev => prev.map(r =>
@@ -253,10 +244,7 @@ export default function AdminRideOrders() {
       !driverSearch || d.driver_name.includes(driverSearch) || d.phone?.includes(driverSearch)
     ), [availableDrivers, driverSearch]);
 
-  const filteredPassengers = useMemo(() =>
-    passengers.filter(p =>
-      !passengerSearch || p.passenger_name?.includes(passengerSearch) || p.phone?.includes(passengerSearch)
-    ), [passengers, passengerSearch]);
+  // filteredPassengers removed — BookingFlow handles passenger selection internally
 
   const formatDate = (dt) => {
     if (!dt) return '—';
@@ -541,42 +529,20 @@ export default function AdminRideOrders() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl bg-white shadow-2xl flex flex-col">
             <div className="flex items-center justify-between border-b p-6">
-              <h2 className="text-xl font-bold text-slate-900">新增乘車訂單</h2>
+              <h2 className="text-xl font-bold text-slate-900">新增訂單</h2>
               <button onClick={() => setShowCreateModal(false)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100"><X size={20} /></button>
             </div>
             <div className="p-6 overflow-y-auto space-y-5">
-              {/* Passenger selection */}
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700">選擇乘客 *</label>
-                {createForm.passenger_id && (() => {
-                  const selected = passengers.find(p => p.passenger_id == createForm.passenger_id);
-                  return selected ? (
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 border border-blue-200">
-                      <CheckCircle size={16} className="text-blue-600" />
-                      <span className="font-semibold text-blue-800">{selected.passenger_name}</span>
-                      <span className="text-sm text-blue-500">{selected.phone}</span>
-                      <button onClick={() => { setCreateForm({ ...createForm, passenger_id: '' }); setPassengerSearch(''); }} className="ml-auto text-blue-400 hover:text-blue-600">
-                        <X size={16} />
-                      </button>
-                    </div>
-                  ) : null;
-                })()}
-                {!createForm.passenger_id && (
-                  <>
-                    <input type="text" placeholder="搜尋乘客姓名或電話..." value={passengerSearch} onChange={e => setPassengerSearch(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
-                    <div className="max-h-32 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50">
-                      {filteredPassengers.map(p => (
-                        <div key={p.passenger_id} onClick={() => { setCreateForm({ ...createForm, passenger_id: p.passenger_id }); setPassengerSearch(p.passenger_name); }} className={`px-4 py-2.5 cursor-pointer flex items-center gap-3 transition-colors ${createForm.passenger_id == p.passenger_id ? 'bg-blue-50 border-l-4 border-blue-500' : 'hover:bg-white'}`}>
-                          <span className="font-medium text-slate-900">{p.passenger_name}</span>
-                          <span className="text-sm text-slate-500">{p.phone}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-
               <div className="grid gap-5 md:grid-cols-2">
+                <div className="space-y-1.5 md:col-span-2">
+                  <label className="text-sm font-semibold text-slate-700">選擇乘客 *</label>
+                  <select value={createForm.passenger_id} onChange={e => setCreateForm({ ...createForm, passenger_id: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
+                    <option value="">請選擇乘客</option>
+                    {passengers.map(p => (
+                      <option key={p.passenger_id} value={p.passenger_id}>{p.passenger_name} ({p.phone})</option>
+                    ))}
+                  </select>
+                </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-slate-700">乘車時間 *</label>
                   <input type="datetime-local" value={createForm.ride_date} onChange={e => setCreateForm({ ...createForm, ride_date: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
@@ -584,47 +550,48 @@ export default function AdminRideOrders() {
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-slate-700">乘車用途</label>
                   <select value={createForm.ride_purpose} onChange={e => setCreateForm({ ...createForm, ride_purpose: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
-                    <option value="non_medical">非就醫</option>
+                    <option value="non_medical">一般/非就醫</option>
                     <option value="medical">就醫</option>
                   </select>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 md:col-span-2">
                   <label className="text-sm font-semibold text-slate-700">上車地點 *</label>
-                  <input type="text" value={createForm.pickup_address} onChange={e => setCreateForm({ ...createForm, pickup_address: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                  <input type="text" value={createForm.pickup_address} onChange={e => setCreateForm({ ...createForm, pickup_address: e.target.value })} placeholder="請輸入上車完整地址" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                </div>
+                <div className="space-y-1.5 md:col-span-2">
+                  <label className="text-sm font-semibold text-slate-700">下車地點 *</label>
+                  <input type="text" value={createForm.dropoff_address} onChange={e => setCreateForm({ ...createForm, dropoff_address: e.target.value })} placeholder="請輸入下車完整地址" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                </div>
+                
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-slate-700">陪同者姓名</label>
+                  <input type="text" value={createForm.companion_name} onChange={e => setCreateForm({ ...createForm, companion_name: e.target.value })} placeholder="無則免填" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-slate-700">下車地點 *</label>
-                  <input type="text" value={createForm.dropoff_address} onChange={e => setCreateForm({ ...createForm, dropoff_address: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                  <label className="text-sm font-semibold text-slate-700">陪同者電話</label>
+                  <input type="tel" value={createForm.companion_phone} onChange={e => setCreateForm({ ...createForm, companion_phone: e.target.value })} placeholder="無則免填" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
                 </div>
-              </div>
 
-              <div className="flex flex-wrap gap-6">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={createForm.need_stair} onChange={e => setCreateForm({ ...createForm, need_stair: e.target.checked })} className="rounded border-slate-300" />
-                  <span className="text-sm font-medium text-slate-700">需要爬梯機</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={createForm.is_subsidized} onChange={e => setCreateForm({ ...createForm, is_subsidized: e.target.checked })} className="rounded border-slate-300" />
-                  <span className="text-sm font-medium text-slate-700">補助</span>
-                </label>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-slate-700">備註</label>
-                <textarea value={createForm.note} onChange={e => setCreateForm({ ...createForm, note: e.target.value })} rows={2} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 resize-none" />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-slate-700">指定司機（選填）</label>
-                <select value={createForm.driver_id} onChange={e => setCreateForm({ ...createForm, driver_id: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
-                  <option value="">不指定（走媒合流程）</option>
-                  {MOCK_AVAILABLE_DRIVERS.map(d => <option key={d.driver_id} value={d.driver_id}>{d.driver_name} ({d.plate_number})</option>)}
-                </select>
+                <div className="flex flex-wrap gap-6 md:col-span-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={createForm.need_stair} onChange={e => setCreateForm({ ...createForm, need_stair: e.target.checked })} className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                    <span className="text-sm font-medium text-slate-700">需要爬梯機</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={createForm.is_subsidized} onChange={e => setCreateForm({ ...createForm, is_subsidized: e.target.checked })} className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                    <span className="text-sm font-medium text-slate-700">使用長照補助</span>
+                  </label>
+                </div>
+                
+                <div className="space-y-1.5 md:col-span-2">
+                  <label className="text-sm font-semibold text-slate-700">備註留言</label>
+                  <textarea value={createForm.note} onChange={e => setCreateForm({ ...createForm, note: e.target.value })} rows={2} placeholder="若有其他需求請填寫..." className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 resize-none" />
+                </div>
               </div>
             </div>
             <div className="flex justify-end gap-3 border-t p-6 bg-slate-50 rounded-b-2xl">
               <button onClick={() => setShowCreateModal(false)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">取消</button>
-              <button onClick={handleCreate} className="rounded-lg bg-blue-600 px-6 py-2 text-sm font-medium text-white hover:bg-blue-700 shadow-sm">建立訂單</button>
+              <button onClick={handleSaveCreate} className="rounded-lg bg-blue-600 px-6 py-2 text-sm font-medium text-white hover:bg-blue-700 shadow-sm">建立訂單</button>
             </div>
           </div>
         </div>

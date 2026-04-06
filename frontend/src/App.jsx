@@ -17,13 +17,10 @@ import Order from "./page/driver/Order.jsx";
 import OrderDistribute from "./page/leader/OrderDistribute.jsx";
 import TeamStatus from "./page/leader/TeamStatus.jsx";
 import TeamSchedule from "./page/leader/TeamSchedule.jsx";
-import DriverRequest from "./page/leader/DriverRequest.jsx";
 
 // ========== 數據分析組 / 管理者頁面 ==========
-import DispatchCenter from "./page/Manager/DispatchCenter.jsx";
 import ServiceArea from "./page/Manager/ServiceArea.jsx";
 import FleetManagement from "./page/Manager/FleetManagement.jsx";
-import DriverRequestReview from "./page/Manager/DriverRequestReview.jsx";
 import AdminTeamManagement from "./page/Manager/AdminTeamManagement.jsx";
 import AdminTeamSplit from "./page/Manager/AdminTeamSplit.jsx";
 import AdminDistricts from "./page/Manager/AdminDistricts.jsx";
@@ -97,16 +94,8 @@ const router = createBrowserRouter([
         path: "leader/team-schedule",
         element: <TeamSchedule />,
       },
-      {
-        path: "leader/driver-request",
-        element: <DriverRequest />,
-      },
 
       // ========== 管理者路由（數據分析組） ==========
-      {
-        path: "manager/dispatch",
-        element: <DispatchCenter />,
-      },
       {
         path: "manager/service-area",
         element: <ServiceArea />,
@@ -114,10 +103,6 @@ const router = createBrowserRouter([
       {
         path: "manager/fleet",
         element: <FleetManagement />,
-      },
-      {
-        path: "manager/driver-requests",
-        element: <DriverRequestReview />,
       },
     ],
   },

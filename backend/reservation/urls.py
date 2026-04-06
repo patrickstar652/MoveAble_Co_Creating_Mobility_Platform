@@ -9,6 +9,7 @@ from .views import (
     CompanionListView,
     DistrictListView,
     DriverListView,
+    DriverLookupView,
     DriverOrdersView,
     DriverProfileView,
     DriverSelfRideCreateView,
@@ -125,6 +126,7 @@ urlpatterns = [
         name="driver-status-update",
     ),
     path("drivers/", DriverListView.as_view(), name="driver-list"),
+    path("drivers/lookup/", DriverLookupView.as_view(), name="driver-lookup"),
     path(
         "drivers/<int:driver_id>/profile/",
         DriverProfileView.as_view(),

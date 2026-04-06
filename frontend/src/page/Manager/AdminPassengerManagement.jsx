@@ -4,6 +4,7 @@ import {
   Search, Plus, X, Edit3, UserCog, RefreshCw,
   Ban, Check, Eye, Shield, ShieldOff
 } from 'lucide-react';
+import axios from 'axios';
 
 const API_BASE = 'http://127.0.0.1:8000/api';
 
@@ -23,10 +24,13 @@ export default function AdminPassengerManagement() {
   
   const [formData, setFormData] = useState({
     passenger_name: '', phone: '', id_number: '',
-    is_ltc_eligible: false, ltc_subsidy_type: 'none',
-    home_address: '', preferred_driver_id: '', notes: '',
-    companion_name: '', companion_phone: ''
+    is_ltc_eligible: false, ltc_subsidy_type: 'none', care_level: '',
+    home_address: '', preferred_driver_id: '', need_stair: false, notes: '',
+    companion_name: '', companion_phone: '',
+    driver_phone: '', preferred_driver_name: ''
   });
+
+  const [driverQuery, setDriverQuery] = useState({ status: 'idle', name: '', errorMsg: '' });
 
   useEffect(() => {
     fetchPassengers();
@@ -40,10 +44,8 @@ export default function AdminPassengerManagement() {
         url += `&is_ltc_eligible=${filterLtc === 'true'}`;
       }
       
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Failed to fetch passengers');
-      const data = await res.json();
-      setPassengers(data);
+      const res = await axios.get(url);
+      setPassengers(res.data);
     } catch (err) {
       console.error(err);
       alert('無法載入乘客資料');
@@ -54,9 +56,8 @@ export default function AdminPassengerManagement() {
 
   const fetchDetail = async (id) => {
     try {
-      const res = await fetch(`${API_BASE}/admin/passengers/${id}/`);
-      if (!res.ok) throw new Error('Failed to fetch detail');
-      setDetailData(await res.json());
+      const res = await axios.get(`${API_BASE}/admin/passengers/${id}/`);
+      setDetailData(res.data);
       setShowDetailModal(true);
     } catch (err) {
       alert('無法載入乘客詳情');
@@ -73,10 +74,12 @@ export default function AdminPassengerManagement() {
     setSelectedPassenger(null);
     setFormData({
       passenger_name: '', phone: '', id_number: '',
-      is_ltc_eligible: false, ltc_subsidy_type: 'none',
-      home_address: '', preferred_driver_id: '', notes: '',
-      companion_name: '', companion_phone: ''
+      is_ltc_eligible: false, ltc_subsidy_type: 'none', care_level: '',
+      home_address: '', preferred_driver_id: '', need_stair: false, notes: '',
+      companion_name: '', companion_phone: '',
+      driver_phone: '', preferred_driver_name: ''
     });
+    setDriverQuery({ status: 'idle', name: '', errorMsg: '' });
     setShowEditModal(true);
   };
 
@@ -88,12 +91,17 @@ export default function AdminPassengerManagement() {
       id_number: p.id_number || '',
       is_ltc_eligible: p.is_ltc_eligible || false,
       ltc_subsidy_type: p.ltc_subsidy_type || 'none',
+      care_level: p.care_level || '',
       home_address: p.home_address || '',
       preferred_driver_id: p.preferred_driver_id || '',
+      need_stair: p.need_stair || false,
       notes: p.notes || '',
       companion_name: p.companion_name || '',
       companion_phone: p.companion_phone || '',
+      driver_phone: p.preferred_driver_phone || '',
+      preferred_driver_name: p.preferred_driver_name || ''
     });
+    setDriverQuery({ status: 'idle', name: '', errorMsg: '' });
     setShowEditModal(true);
   };
 
@@ -111,15 +119,10 @@ export default function AdminPassengerManagement() {
       
       const method = isEdit ? 'PATCH' : 'POST';
 
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || '儲存失敗');
+      if (method === 'PATCH') {
+        await axios.patch(url, formData);
+      } else {
+        await axios.post(url, formData);
       }
 
       alert(isEdit ? '已成功更新乘客資料' : '已成功新增乘客');
@@ -127,6 +130,25 @@ export default function AdminPassengerManagement() {
       fetchPassengers();
     } catch (err) {
       alert(err.message);
+    }
+  };
+
+  const handleQueryDriver = async () => {
+    if (!formData.driver_phone) {
+        setDriverQuery({ status: 'error', errorMsg: '請輸入司機電話號碼', name: '' });
+        return;
+    }
+    setDriverQuery({ status: 'loading', errorMsg: '', name: '' });
+    try {
+        const res = await axios.get(`${API_BASE}/drivers/lookup/?phone_number=${formData.driver_phone}`);
+        if (res.data.status === 'success') {
+            setDriverQuery({ status: 'success', errorMsg: '', name: res.data.driver_name });
+            setFormData(prev => ({ ...prev, preferred_driver_id: res.data.driver_id }));
+        } else {
+            setDriverQuery({ status: 'error', errorMsg: '查無此司機', name: '' });
+        }
+    } catch (err) {
+        setDriverQuery({ status: 'error', errorMsg: '查無此司機', name: '' });
     }
   };
 
@@ -138,8 +160,7 @@ export default function AdminPassengerManagement() {
     const p = showConfirmModal.passenger;
     if (!p) return;
     try {
-      const res = await fetch(`${API_BASE}/admin/passengers/${p.passenger_id}/toggle-status/`, { method: 'POST' });
-      if (!res.ok) throw new Error('操作失敗');
+      await axios.post(`${API_BASE}/admin/passengers/${p.passenger_id}/toggle-status/`);
       fetchPassengers();
       setShowConfirmModal({ isOpen: false, passenger: null });
     } catch (err) {
@@ -389,8 +410,19 @@ export default function AdminPassengerManagement() {
                   <input type="text" value={formData.id_number} onChange={e => setFormData({...formData, id_number: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="A123456789" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-slate-700">指定司機 ID</label>
-                  <input type="number" value={formData.preferred_driver_id} onChange={e => setFormData({...formData, preferred_driver_id: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="司機 ID（選填）" />
+                  <label className="text-sm font-semibold text-slate-700">指定司機電話</label>
+                  <div className="flex gap-2">
+                    <input type="text" value={formData.driver_phone} onChange={e => {
+                      setFormData({...formData, driver_phone: e.target.value, preferred_driver_id: ''});
+                      setDriverQuery({ status: 'idle', name: '', errorMsg: '' });
+                    }} className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="司機手機號碼查詢" />
+                    <button type="button" onClick={handleQueryDriver} disabled={driverQuery.status === 'loading'} className="px-3 bg-blue-50 text-blue-600 rounded-lg text-sm font-bold hover:bg-blue-100 transition whitespace-nowrap">
+                      {driverQuery.status === 'loading' ? '...' : '查詢'}
+                    </button>
+                  </div>
+                  {driverQuery.status === 'success' && <p className="text-emerald-600 text-xs font-bold pt-1">已確認：{driverQuery.name}</p>}
+                  {driverQuery.status === 'error' && <p className="text-red-500 text-xs font-bold pt-1">{driverQuery.errorMsg}</p>}
+                  {driverQuery.status === 'idle' && formData.preferred_driver_name && <p className="text-blue-600 text-xs font-bold pt-1">目前指定：{formData.preferred_driver_name}</p>}
                 </div>
               </div>
 
@@ -401,14 +433,23 @@ export default function AdminPassengerManagement() {
                   <label htmlFor="ltc_check" className="text-sm font-medium text-slate-700">具備長照資格</label>
                 </div>
                 {formData.is_ltc_eligible && (
-                  <div className="space-y-1.5 sm:w-1/2">
-                    <label className="text-sm font-semibold text-slate-700">社會身份別</label>
-                    <select value={formData.ltc_subsidy_type} onChange={e => setFormData({...formData, ltc_subsidy_type: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
-                      <option value="none">請選擇補助類型</option>
-                      <option value="一般">一般</option>
-                      <option value="低收入戶">低收入戶</option>
-                      <option value="中低收入戶">中低收入戶</option>
-                    </select>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-semibold text-slate-700">長照等級</label>
+                      <select value={formData.care_level} onChange={e => setFormData({...formData, care_level: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
+                        <option value="">請選擇</option>
+                        {[2, 3, 4, 5, 6, 7, 8].map(l => <option key={l} value={l}>第 {l} 級</option>)}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-semibold text-slate-700">社會身份別</label>
+                      <select value={formData.ltc_subsidy_type} onChange={e => setFormData({...formData, ltc_subsidy_type: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
+                        <option value="none">請選擇補助類型</option>
+                        <option value="一般">一般戶</option>
+                        <option value="低收入戶">低收入戶</option>
+                        <option value="中低收入戶">中低收入戶</option>
+                      </select>
+                    </div>
                   </div>
                 )}
               </div>
@@ -430,6 +471,10 @@ export default function AdminPassengerManagement() {
                       <input type="text" value={formData.companion_phone} onChange={e => setFormData({...formData, companion_phone: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
                     </div>
                   </div>
+                </div>
+                <div className="mt-4 flex items-center gap-3">
+                  <input type="checkbox" id="need_stair_check" checked={formData.need_stair} onChange={e => setFormData({...formData, need_stair: e.target.checked})} className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                  <label htmlFor="need_stair_check" className="text-sm font-medium text-slate-700">此乘客需要安排爬梯機</label>
                 </div>
               </div>
 

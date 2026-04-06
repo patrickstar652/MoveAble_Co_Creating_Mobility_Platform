@@ -2120,3 +2120,25 @@ class TeamSplitReviewView(APIView):
             'message': f'拆組申請已{status_label}',
         })
 
+
+class DriverLookupView(APIView):
+    """GET /api/drivers/lookup/?phone_number=09xxxxxxxx"""
+    def get(self, request):
+        phone = request.query_params.get('phone_number')
+        if not phone:
+            return Response({'status': 'error', 'message': 'Missing phone_number'}, status=400)
+            
+        try:
+            from ..models import Drivers
+            driver = Drivers.objects.select_related('user').filter(user__phone_number=phone).first()
+            if driver:
+                return Response({
+                    'status': 'success',
+                    'driver_id': driver.driver_id,
+                    'driver_name': driver.driver_name
+                }, status=http_status.HTTP_200_OK)
+            else:
+                return Response({'status': 'error', 'message': '查無此司機'}, status=http_status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'status': 'error', 'message': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
+

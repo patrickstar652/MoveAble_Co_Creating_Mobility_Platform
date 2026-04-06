@@ -54,7 +54,7 @@ export const getHomePathFromRoleId = (roleId) => {
     case DRIVER_ROLE_ID:
       return "/driver/schedule";
     case MANAGER_ROLE_ID:
-      return "/manager/dispatch";
+      return "/admin";
     case LEADER_ROLE_ID:
       return "/driver/schedule";
     default:

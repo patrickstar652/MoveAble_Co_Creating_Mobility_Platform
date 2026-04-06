@@ -5,6 +5,7 @@ import {
   Crown, Shield, ShieldOff, ArrowRightLeft, Check,
   ChevronDown, ChevronUp, Phone, Truck, Users
 } from 'lucide-react';
+import axios from 'axios';
 
 const API_BASE = 'http://127.0.0.1:8000/api';
 
@@ -55,10 +56,8 @@ export default function AdminDriverManagement() {
   async function fetchDrivers() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/admin/drivers/`);
-      if (!res.ok) throw new Error('API error');
-      const data = await res.json();
-      setDrivers(data);
+      const res = await axios.get(`${API_BASE}/admin/drivers/`);
+      setDrivers(res.data);
     } catch {
       setDrivers(MOCK_DRIVERS);
     }
@@ -124,11 +123,7 @@ export default function AdminDriverManagement() {
     if (selectedDriver) {
       // update
       try {
-        await fetch(`${API_BASE}/admin/drivers/${selectedDriver.driver_id}/`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formData),
-        });
+        await axios.put(`${API_BASE}/admin/drivers/${selectedDriver.driver_id}/`, formData);
       } catch { /* mock fallback */ }
       setDrivers(prev => prev.map(d =>
         d.driver_id === selectedDriver.driver_id
@@ -139,12 +134,8 @@ export default function AdminDriverManagement() {
       // create
       if (!formData.team_id) return alert('組別 ID 為必填');
       try {
-        const res = await fetch(`${API_BASE}/admin/drivers/create/`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formData),
-        });
-        const result = await res.json();
+        const res = await axios.post(`${API_BASE}/admin/drivers/create/`, formData);
+        const result = res.data;
         if (result.driver_id) {
           setDrivers(prev => [...prev, {
             driver_id: result.driver_id,
@@ -178,12 +169,8 @@ export default function AdminDriverManagement() {
   const handleTransfer = async () => {
     if (!transferTeamId) return alert('請選擇目標組別');
     try {
-      const res = await fetch(`${API_BASE}/admin/drivers/${selectedDriver.driver_id}/transfer/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ new_team_id: transferTeamId }),
-      });
-      const result = await res.json();
+      const res = await axios.post(`${API_BASE}/admin/drivers/${selectedDriver.driver_id}/transfer/`, { new_team_id: transferTeamId });
+      const result = res.data;
       if (result.warnings?.length) {
         setTransferWarnings(result.warnings);
       }
@@ -206,11 +193,7 @@ export default function AdminDriverManagement() {
     if (!driver) return;
     const newActive = !driver.account_active;
     try {
-      await fetch(`${API_BASE}/admin/drivers/${driver.driver_id}/toggle-status/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ active: newActive }),
-      });
+      await axios.post(`${API_BASE}/admin/drivers/${driver.driver_id}/toggle-status/`, { active: newActive });
     } catch { /* mock */ }
     setDrivers(prev => prev.map(d =>
       d.driver_id === driver.driver_id ? { ...d, account_active: newActive } : d

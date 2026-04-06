@@ -172,8 +172,9 @@ REST_FRAMEWORK = {
 
 # 1. 授權 Python 讀取資料夾 (這段絕對不能刪！)
 if os.name == 'nt':
-    os.add_dll_directory(r'C:\Program Files\PostgreSQL\17\bin')
+    GDAL_LIBRARY_PATH = r'C:\OSGeo4W\bin\gdal312.dll' # 記得確認 308 這個數字對不對
+GEOS_LIBRARY_PATH = r'C:\OSGeo4W\bin\geos_c.dll'
+   
 
 # 2. 指定正確的 DLL 檔名 (請依資料夾實際看到的數字修改，很可能是 35)
-GDAL_LIBRARY_PATH = r'C:\Program Files\PostgreSQL\17\bin\libgdal-35.dll'
-GEOS_LIBRARY_PATH = r'C:\Program Files\PostgreSQL\17\bin\libgeos_c.dll'
+
