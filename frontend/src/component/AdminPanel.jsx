@@ -10,6 +10,8 @@ import {
   BarChart3,
   Settings,
   Bell,
+  PieChart,
+  Activity,
 } from "lucide-react";
 
 const moduleGroups = [
@@ -49,10 +51,10 @@ const moduleGroups = [
       },
       {
         title: "小組與區域管理",
-        desc: "整合小組設定、拆組審核與行政區管理。",
+        desc: "整合小組設定與行政區管理。",
         icon: MapPin,
         color: "from-emerald-500 to-emerald-600",
-        badges: ["小組設定", "拆組審核", "行政區管理"],
+        badges: ["小組設定", "行政區管理"],
         path: "/admin/teams",
       },
       {
@@ -66,42 +68,44 @@ const moduleGroups = [
     ],
   },
   {
-    title: "數據分析",
-    description: "營運洞察、系統設定與通知都集中在這裡",
+    title: "營運數據管理",
+    description: "多維度的營運數據洞察，協助決策與資源配置",
     modules: [
       {
-        title: "營運數據",
-        desc: "查看營運趨勢、KPI 與整體服務表現。",
-        icon: BarChart3,
+        title: "目的地分析",
+        desc: "分析乘客常去的地點與熱門乘車路線分佈。",
+        icon: MapPin,
         color: "from-rose-500 to-rose-600",
-        badges: ["KPI", "統計報表"],
-        path: "/admin/analytics",
+        badges: ["熱區地圖", "地點統計"],
+        path: "/admin/analytics/destinations",
       },
       {
-        title: "系統參數",
-        desc: "調整後台系統規則、服務參數與平台設定。",
-        icon: Settings,
+        title: "區域訂單分析",
+        desc: "查看各行政區的訂單數量變化與營收趨勢。",
+        icon: BarChart3,
         color: "from-slate-500 to-slate-600",
-        badges: ["系統設定", "參數維護"],
-        path: "/admin/settings",
+        badges: ["訂單報表", "時段分析"],
+        path: "/admin/analytics/regions",
       },
       {
-        title: "通知管理",
-        desc: "管理通知訊息、提醒機制與發送內容。",
-        icon: Bell,
+        title: "乘客客群分析",
+        desc: "以長照身份、年齡層與乘車活動度分析客群結構。",
+        icon: PieChart,
         color: "from-indigo-500 to-indigo-600",
-        badges: ["通知設定", "訊息管理"],
-        path: "/admin/notifications",
+        badges: ["客群結構", "留存率分析"],
+        path: "/admin/analytics/passengers",
+      },
+      {
+        title: "司機熱力分析",
+        desc: "透過圖卡查看司機營運熱區、趟次分佈與上線時段。",
+        icon: Activity,
+        color: "from-orange-500 to-orange-600",
+        badges: ["載客時效", "服務熱區"],
+        path: "/admin/analytics/drivers",
       },
     ],
   },
-];
 
-const stats = [
-  { label: "今日訂單", value: "--", sub: "等待串接 API", color: "text-blue-600" },
-  { label: "本月乘客", value: "--", sub: "等待串接 API", color: "text-emerald-600" },
-  { label: "可派司機", value: "--", sub: "等待串接 API", color: "text-amber-600" },
-  { label: "完成率", value: "--%", sub: "等待串接 API", color: "text-purple-600" },
 ];
 
 const AdminPanel = () => {
@@ -109,18 +113,6 @@ const AdminPanel = () => {
 
   return (
     <AdminLayout title="管理首頁">
-      <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-4">
-        {stats.map((stat) => (
-          <div key={stat.label} className="rounded-xl border bg-white p-5 shadow-sm">
-            <p className="text-xs font-bold uppercase text-gray-400">
-              {stat.label}
-            </p>
-            <p className={`mt-1 text-3xl font-black ${stat.color}`}>{stat.value}</p>
-            <p className="mt-1 text-xs text-gray-400">{stat.sub}</p>
-          </div>
-        ))}
-      </div>
-
       <div className="space-y-8">
         {moduleGroups.map((group) => (
           <section key={group.title}>
