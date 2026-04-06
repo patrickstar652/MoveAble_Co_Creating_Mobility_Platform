@@ -24,9 +24,14 @@ import DispatchCenter from "./page/Manager/DispatchCenter.jsx";
 import ServiceArea from "./page/Manager/ServiceArea.jsx";
 import FleetManagement from "./page/Manager/FleetManagement.jsx";
 import DriverRequestReview from "./page/Manager/DriverRequestReview.jsx";
+import AdminTeamManagement from "./page/Manager/AdminTeamManagement.jsx";
 import AdminTeamSplit from "./page/Manager/AdminTeamSplit.jsx";
 import AdminDistricts from "./page/Manager/AdminDistricts.jsx";
+import AdminDriverManagement from "./page/Manager/AdminDriverManagement.jsx";
+import AdminRideOrders from "./page/Manager/AdminRideOrders.jsx";
+import AdminPassengerManagement from "./page/Manager/AdminPassengerManagement.jsx";
 import AdminPanel from "./component/AdminPanel";
+import AdminServices from "./page/Manager/AdminServices.jsx";
 
 // ========== 共用 ==========
 import PlatformHome from "./page/PlatformHome.jsx";
@@ -135,6 +140,10 @@ const router = createBrowserRouter([
     element: <AdminPanel />,
   },
   {
+    path: "/admin/passengers",
+    element: <AdminPassengerManagement />,
+  },
+  {
     path: "/admin/teams",
     element: <TeamStatus />,
   },
@@ -146,6 +155,18 @@ const router = createBrowserRouter([
     path: "/admin/districts",
     element: <AdminDistricts />,
   },
+  {
+      path: "/admin/drivers",
+      element: <AdminDriverManagement />,
+    },
+    {
+      path: "/admin/orders",
+      element: <AdminRideOrders />,
+    },
+    {
+      path: "/admin/services",
+      element: <AdminServices />,
+    },
 ]);
 
 export default function App() {

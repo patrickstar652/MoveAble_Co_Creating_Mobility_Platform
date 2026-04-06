@@ -11,4 +11,30 @@ from .passenger_views import (
     BuyRecordListCreateView, BuyRecordDetailView, WishItemListCreateView
 )
 from .driver_views import DriverOrdersView, TeamDispatchView, TeamDispatchReleaseView, DriverStatusUpdateView, DriverListView, RideAcceptView, RideRejectView, RideAssignmentListCreateView, DriverSelfRideCreateView, DriverProfileView, TeamListCreateView, TeamDetailView, DistrictListView, TeamSplitListCreateView, TeamSplitReviewView
-from .admin_views import NotificationListView
+from .admin_views import (
+    NotificationListView,
+    NotificationViewSet,
+    ProductViewSet,
+    BuyRecordViewSet,
+    WishItemViewSet,
+    # 6.1 司機資料管理
+    AdminDriverListView,
+    AdminDriverDetailView,
+    AdminDriverCreateView,
+    AdminDriverTransferTeamView,
+    AdminDriverToggleStatusView,
+    # 6.3 乘車訂單管理
+    AdminRideListView,
+    AdminRideDetailView,
+    AdminRideCreateView,
+    AdminRideUpdateView,
+    AdminRideCancelView,
+    AdminRideAssignView,
+    AdminAvailableDriversView,
+    # 6.4 乘客資料管理
+    AdminPassengerListView,
+    AdminPassengerDetailView,
+    AdminPassengerCreateView,
+    AdminPassengerUpdateView,
+    AdminPassengerToggleStatusView,
+)

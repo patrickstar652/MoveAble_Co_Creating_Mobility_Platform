@@ -12,9 +12,12 @@ import {
   ArrowLeft,
   Bell,
   Shield,
+  GitBranch,
+  PieChart,
+  Activity,
 } from "lucide-react";
 
-const AdminLayout = ({ children, title = "管理後台" }) => {
+const AdminLayout = ({ children, title = "後台管理" }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -26,7 +29,7 @@ const AdminLayout = ({ children, title = "管理後台" }) => {
     {
       label: "乘客管理",
       items: [
-        { label: "會員管理", path: "/admin/members", icon: Users },
+        { label: "乘客資料管理", path: "/admin/passengers", icon: Users },
         { label: "加值服務", path: "/admin/services", icon: Package },
       ],
     },
@@ -34,16 +37,17 @@ const AdminLayout = ({ children, title = "管理後台" }) => {
       label: "司機管理",
       items: [
         { label: "司機資料管理", path: "/admin/drivers", icon: Truck },
-        { label: "小組與區域管理", path: "/admin/teams", icon: MapPin },
+        { label: "小組與區域管理", path: "/admin/teams", icon: Users },
         { label: "乘車訂單管理", path: "/admin/orders", icon: ClipboardList },
       ],
     },
     {
-      label: "數據分析",
+      label: "營運數據管理",
       items: [
-        { label: "營運數據", path: "/admin/analytics", icon: BarChart3 },
-        { label: "系統參數", path: "/admin/settings", icon: Settings },
-        { label: "通知管理", path: "/admin/notifications", icon: Bell },
+        { label: "目的地分析", path: "/admin/analytics/destinations", icon: MapPin },
+        { label: "區域訂單分析", path: "/admin/analytics/regions", icon: BarChart3 },
+        { label: "乘客客群分析", path: "/admin/analytics/passengers", icon: PieChart },
+        { label: "司機趟次分析", path: "/admin/analytics/drivers", icon: Activity },
       ],
     },
   ];
@@ -61,22 +65,22 @@ const AdminLayout = ({ children, title = "管理後台" }) => {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-100 font-sans">
-      <nav className="sticky top-0 flex h-screen w-60 flex-col overflow-y-auto border-r border-blue-100/25 bg-gradient-to-b from-[#07152f] via-[#091833] to-[#081633] text-white shadow-[0_18px_40px_rgba(2,6,23,0.45)]">
-        <div className="border-b border-blue-100/15 px-5 py-6">
-          <div className="flex items-center gap-2.5">
+    <div className="flex min-h-screen bg-gray-100 font-sans">
+      <nav className="sticky top-0 flex h-screen w-64 flex-col overflow-y-auto bg-slate-900 text-white shadow-xl">
+        <div className="border-b border-slate-700 p-5">
+          <div className="flex items-center gap-2">
             <Shield size={24} className="text-blue-400" />
-            <div>
-              <h2 className="text-2xl font-black tracking-wide text-blue-300">安心搭車行</h2>
-              <p className="mt-0.5 text-xs text-slate-400">後台管理系統</p>
-            </div>
+            <h2 className="text-lg font-black tracking-wide text-blue-400">
+              安心搭車行
+            </h2>
           </div>
+          <p className="mt-1 text-xs text-slate-500">後台管理系統</p>
         </div>
 
-        <div className="flex-1 space-y-5 px-3 py-4">
+        <div className="flex-1 space-y-4 p-3">
           {menuSections.map((section) => (
             <div key={section.label}>
-              <p className="mb-2 px-3 text-xs font-bold tracking-wide text-slate-500">
+              <p className="mb-2 px-3 text-xs font-bold uppercase tracking-widest text-slate-500">
                 {section.label}
               </p>
               <div className="space-y-1">
@@ -88,14 +92,14 @@ const AdminLayout = ({ children, title = "管理後台" }) => {
                     <button
                       key={item.path}
                       onClick={() => navigate(item.path)}
-                      className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-base transition-all ${
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-all ${
                         active
-                          ? "bg-blue-600 text-white shadow-[0_10px_35px_rgba(37,99,235,0.45)]"
-                          : "text-slate-400 hover:bg-white/5 hover:text-slate-100"
+                          ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20"
+                          : "text-slate-400 hover:bg-slate-800 hover:text-white"
                       }`}
                     >
                       <Icon size={18} />
-                      <span className="font-semibold">{item.label}</span>
+                      <span className="font-medium">{item.label}</span>
                     </button>
                   );
                 })}
@@ -104,10 +108,10 @@ const AdminLayout = ({ children, title = "管理後台" }) => {
           ))}
         </div>
 
-        <div className="border-t border-blue-100/15 p-3">
+        <div className="border-t border-slate-700 p-3">
           <button
             onClick={() => navigate("/")}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-base text-slate-400 transition-all hover:bg-white/5 hover:text-slate-100"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-400 transition-all hover:bg-slate-800 hover:text-white"
           >
             <ArrowLeft size={18} />
             <span className="font-medium">返回前台</span>

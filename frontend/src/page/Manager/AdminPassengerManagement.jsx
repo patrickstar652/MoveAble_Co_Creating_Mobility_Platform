@@ -1,0 +1,576 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import AdminLayout from '../../component/AdminLayout';
+import {
+  Search, Plus, X, Edit3, UserCog, RefreshCw,
+  Ban, Check, Eye, Shield, ShieldOff
+} from 'lucide-react';
+
+const API_BASE = 'http://127.0.0.1:8000/api';
+
+export default function AdminPassengerManagement() {
+  const [passengers, setPassengers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterLtc, setFilterLtc] = useState('全部');
+
+  // Modal states
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState({ isOpen: false, passenger: null });
+  const [selectedPassenger, setSelectedPassenger] = useState(null);
+  const [detailData, setDetailData] = useState(null);
+  const [expandedId, setExpandedId] = useState(null);
+  
+  const [formData, setFormData] = useState({
+    passenger_name: '', phone: '', id_number: '',
+    is_ltc_eligible: false, ltc_subsidy_type: 'none',
+    home_address: '', preferred_driver_id: '', notes: '',
+    companion_name: '', companion_phone: ''
+  });
+
+  useEffect(() => {
+    fetchPassengers();
+  }, [filterLtc]);
+
+  const fetchPassengers = async () => {
+    setLoading(true);
+    try {
+      let url = `${API_BASE}/admin/passengers/?search=${searchQuery}`;
+      if (filterLtc !== '全部') {
+        url += `&is_ltc_eligible=${filterLtc === 'true'}`;
+      }
+      
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed to fetch passengers');
+      const data = await res.json();
+      setPassengers(data);
+    } catch (err) {
+      console.error(err);
+      alert('無法載入乘客資料');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchDetail = async (id) => {
+    try {
+      const res = await fetch(`${API_BASE}/admin/passengers/${id}/`);
+      if (!res.ok) throw new Error('Failed to fetch detail');
+      setDetailData(await res.json());
+      setShowDetailModal(true);
+    } catch (err) {
+      alert('無法載入乘客詳情');
+    }
+  };
+
+  const handleSearch = (e) => {
+    if (e.key === 'Enter') {
+      fetchPassengers();
+    }
+  };
+
+  const openCreate = () => {
+    setSelectedPassenger(null);
+    setFormData({
+      passenger_name: '', phone: '', id_number: '',
+      is_ltc_eligible: false, ltc_subsidy_type: 'none',
+      home_address: '', preferred_driver_id: '', notes: '',
+      companion_name: '', companion_phone: ''
+    });
+    setShowEditModal(true);
+  };
+
+  const openEdit = (p) => {
+    setSelectedPassenger(p);
+    setFormData({
+      passenger_name: p.passenger_name || '',
+      phone: p.phone || '',
+      id_number: p.id_number || '',
+      is_ltc_eligible: p.is_ltc_eligible || false,
+      ltc_subsidy_type: p.ltc_subsidy_type || 'none',
+      home_address: p.home_address || '',
+      preferred_driver_id: p.preferred_driver_id || '',
+      notes: p.notes || '',
+      companion_name: p.companion_name || '',
+      companion_phone: p.companion_phone || '',
+    });
+    setShowEditModal(true);
+  };
+
+  const savePassenger = async () => {
+    if (!formData.passenger_name || !formData.phone) {
+      alert('請填寫必填欄位 (姓名、電話)');
+      return;
+    }
+
+    try {
+      const isEdit = !!selectedPassenger;
+      const url = isEdit 
+        ? `${API_BASE}/admin/passengers/${selectedPassenger.passenger_id}/update/`
+        : `${API_BASE}/admin/passengers/create/`;
+      
+      const method = isEdit ? 'PATCH' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.error || '儲存失敗');
+      }
+
+      alert(isEdit ? '已成功更新乘客資料' : '已成功新增乘客');
+      setShowEditModal(false);
+      fetchPassengers();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleToggleStatusClick = (p) => {
+    setShowConfirmModal({ isOpen: true, passenger: p });
+  };
+
+  const executeToggleStatus = async () => {
+    const p = showConfirmModal.passenger;
+    if (!p) return;
+    try {
+      const res = await fetch(`${API_BASE}/admin/passengers/${p.passenger_id}/toggle-status/`, { method: 'POST' });
+      if (!res.ok) throw new Error('操作失敗');
+      fetchPassengers();
+      setShowConfirmModal({ isOpen: false, passenger: null });
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const stats = useMemo(() => {
+    return {
+      total: passengers.length,
+      ltc: passengers.filter(p => p.is_ltc_eligible).length,
+      selfPay: passengers.filter(p => !p.is_ltc_eligible).length,
+      disabled: passengers.filter(p => !p.account_active).length,
+    };
+  }, [passengers]);
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '—';
+    const d = new Date(dateStr);
+    return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  };
+
+  return (
+    <AdminLayout title="乘客資料管理">
+      {/* 頂部操作與統計 */}
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex gap-2 p-1 bg-slate-200/50 rounded-xl">
+          <button className="px-6 py-2.5 rounded-lg text-sm font-bold bg-white text-slate-900 shadow-sm">
+            查詢乘客
+          </button>
+        </div>
+        <button
+          onClick={openCreate}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-white text-sm font-bold shadow hover:bg-blue-700 transition-colors"
+        >
+          <Plus size={18} />
+          新增乘客
+        </button>
+      </div>
+
+      {/* Stats */}
+      <div className="mb-6 grid gap-4 grid-cols-2 lg:grid-cols-4">
+        {[
+          { label: '總乘客數', value: stats.total, color: 'text-slate-800' },
+          { label: '長照資格', value: stats.ltc, color: 'text-blue-600' },
+          { label: '一般自費', value: stats.selfPay, color: 'text-emerald-600' },
+          { label: '停用帳號', value: stats.disabled, color: 'text-gray-400' },
+        ].map(s => (
+          <div key={s.label} className="rounded-xl border bg-white p-4 shadow-sm">
+            <p className="text-xs font-bold uppercase text-gray-400">{s.label}</p>
+            <p className={`mt-1 text-2xl font-black ${s.color}`}>{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Search & Filters */}
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative lg:col-span-2">
+          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input 
+            type="text" 
+            placeholder="搜尋乘客姓名或電話..." 
+            value={searchQuery} 
+            onChange={e => setSearchQuery(e.target.value)}
+            onKeyDown={handleSearch}
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" 
+          />
+        </div>
+        <select 
+          value={filterLtc} 
+          onChange={e => setFilterLtc(e.target.value)} 
+          className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 shadow-sm outline-none focus:border-blue-500"
+        >
+          <option value="全部">身分資格 (全部)</option>
+          <option value="true">長照資格</option>
+          <option value="false">一般自費</option>
+        </select>
+        <button 
+          onClick={fetchPassengers} 
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-white shadow hover:bg-slate-800 transition-colors"
+        >
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />重新搜尋
+        </button>
+      </div>
+
+      {/* ==================== Table List ==================== */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-6">
+        {loading ? (
+          <div className="p-12 text-center text-slate-500">載入中...</div>
+        ) : passengers.length === 0 ? (
+          <div className="p-12 text-center text-slate-500">找不到符合條件的乘客</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm whitespace-nowrap">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                <tr>
+                  <th className="px-6 py-4">乘客姓名 / 狀態</th>
+                  <th className="px-6 py-4">聯絡資訊</th>
+                  <th className="px-6 py-4">身分資格</th>
+                  <th className="px-6 py-4">住家地址</th>
+                  <th className="px-6 py-4">指定司機</th>
+                  <th className="px-6 py-4 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {passengers.map(p => {
+                  const isExpanded = expandedId === p.passenger_id;
+                  return (
+                    <React.Fragment key={p.passenger_id}>
+                      <tr className="hover:bg-slate-50 transition-colors group cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : p.passenger_id)}>
+                        {/* 姓名與狀態 */}
+                        <td className="px-6 py-4 align-top">
+                          <div className="flex items-start gap-3">
+                            <div className="h-10 w-10 shrink-0 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 border border-slate-200">
+                              <UserCog size={20} />
+                            </div>
+                            <div>
+                              <p className="font-bold text-slate-900 text-base">{p.passenger_name}</p>
+                              <div className="mt-1">
+                                {p.account_active ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                    <Check size={10} /> 啟用中
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
+                                    <Ban size={10} /> 已停用
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* 聯絡資訊 */}
+                        <td className="px-6 py-4 align-top">
+                          <p className="font-medium text-slate-700">{p.phone}</p>
+                          {p.companion_name && (
+                            <p className="text-xs text-slate-500 mt-1">陪同：{p.companion_name}</p>
+                          )}
+                        </td>
+
+                        {/* 身分資格 */}
+                        <td className="px-6 py-4 align-top">
+                          <div className="flex flex-col items-start gap-1">
+                            {p.is_ltc_eligible ? (
+                              <>
+                                <span className="inline-block px-2 py-0.5 rounded text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">長照資格</span>
+                                {p.ltc_subsidy_type !== 'none' && (
+                                  <span className="text-xs text-slate-500 mt-0.5">{p.ltc_subsidy_type}</span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="inline-block px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">自費乘客</span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 住家地址 */}
+                        <td className="px-6 py-4 align-top whitespace-normal min-w-[200px]">
+                          <p className="text-sm text-slate-700 line-clamp-2">{p.home_address || '—'}</p>
+                        </td>
+
+                        {/* 指定司機 */}
+                        <td className="px-6 py-4 align-top">
+                          <p className={`text-sm ${p.preferred_driver_name ? 'font-medium text-slate-900' : 'text-slate-400'}`}>
+                            {p.preferred_driver_name || '無'}
+                          </p>
+                        </td>
+
+                        {/* 操作按鈕 */}
+                        <td className="px-6 py-4 align-top text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <button onClick={(e) => { e.stopPropagation(); fetchDetail(p.passenger_id); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100 text-xs font-bold transition-colors shadow-sm">
+                              <Eye size={14} /> 詳情
+                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); openEdit(p); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 bg-slate-50 hover:bg-slate-100 text-xs font-bold transition-colors shadow-sm">
+                              <Edit3 size={14} /> 編輯資料
+                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); handleToggleStatusClick(p); }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors shadow-sm ${p.account_active ? 'border-red-200 text-red-700 bg-red-50 hover:bg-red-100' : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'}`}>
+                              {p.account_active ? <><ShieldOff size={14} /> 停用帳號</> : <><Shield size={14} /> 啟用帳號</>}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* 展開之詳細資訊列 */}
+                      {isExpanded && (
+                        <tr className="bg-slate-50/50 border-b border-slate-100">
+                          <td colSpan={6} className="px-6 py-4 p-0">
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 p-4 rounded-xl bg-white border border-slate-200 m-2 shadow-sm">
+                              <div>
+                                <p className="text-xs font-bold text-slate-400 uppercase mb-1">身分證字號</p>
+                                <p className="text-sm font-medium text-slate-800">{p.id_number || '—'}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-slate-400 uppercase mb-1">主要陪同者 / 電話</p>
+                                <p className="text-sm font-medium text-slate-800">{p.companion_name || '—'} {p.companion_phone ? `(${p.companion_phone})` : ''}</p>
+                              </div>
+                              <div className="lg:col-span-2">
+                                <p className="text-xs font-bold text-slate-400 uppercase mb-1">備註 / 身體狀況</p>
+                                <p className="text-sm text-slate-700">{p.notes || '—'}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-slate-400 uppercase mb-1">建立時間</p>
+                                <p className="text-sm text-slate-600">{formatDate(p.created_at)}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-slate-400 uppercase mb-1">建置人</p>
+                                <p className="text-sm text-slate-600">{p.created_by_name || '—'}</p>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* ==================== Modal: Edit/Create ==================== */}
+      {showEditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl bg-white shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between border-b p-6">
+              <h2 className="text-xl font-bold text-slate-900">{selectedPassenger ? '編輯乘客資料' : '新增乘客'}</h2>
+              <button onClick={() => setShowEditModal(false)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100">
+                <X size={20} />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto space-y-6">
+              <div className="grid gap-6 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-slate-700">姓名 *</label>
+                  <input type="text" value={formData.passenger_name} onChange={e => setFormData({...formData, passenger_name: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="王大明" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-slate-700">手機號碼 *</label>
+                  <input type="text" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="0912-345-678" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-slate-700">身分證字號</label>
+                  <input type="text" value={formData.id_number} onChange={e => setFormData({...formData, id_number: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="A123456789" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-slate-700">指定司機 ID</label>
+                  <input type="number" value={formData.preferred_driver_id} onChange={e => setFormData({...formData, preferred_driver_id: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="司機 ID（選填）" />
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 pt-6">
+                <h3 className="font-bold text-slate-800 mb-4">身分與長照資格</h3>
+                <div className="flex items-center gap-3 mb-4">
+                  <input type="checkbox" id="ltc_check" checked={formData.is_ltc_eligible} onChange={e => setFormData({...formData, is_ltc_eligible: e.target.checked})} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                  <label htmlFor="ltc_check" className="text-sm font-medium text-slate-700">具備長照資格</label>
+                </div>
+                {formData.is_ltc_eligible && (
+                  <div className="space-y-1.5 sm:w-1/2">
+                    <label className="text-sm font-semibold text-slate-700">社會身份別</label>
+                    <select value={formData.ltc_subsidy_type} onChange={e => setFormData({...formData, ltc_subsidy_type: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
+                      <option value="none">請選擇補助類型</option>
+                      <option value="一般">一般</option>
+                      <option value="低收入戶">低收入戶</option>
+                      <option value="中低收入戶">中低收入戶</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-slate-100 pt-6">
+                <h3 className="font-bold text-slate-800 mb-4">聯絡資訊與陪同者</h3>
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-semibold text-slate-700">住家地址 (必填)</label>
+                    <input type="text" value={formData.home_address} onChange={e => setFormData({...formData, home_address: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="台北市信義區..." />
+                  </div>
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-semibold text-slate-700">主要陪同者姓名</label>
+                      <input type="text" value={formData.companion_name} onChange={e => setFormData({...formData, companion_name: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-semibold text-slate-700">陪同者電話</label>
+                      <input type="text" value={formData.companion_phone} onChange={e => setFormData({...formData, companion_phone: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 pt-6 space-y-1.5">
+                <label className="text-sm font-semibold text-slate-700">備註 / 身體狀況</label>
+                <textarea rows={3} value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 resize-none" placeholder="需使用輪椅，或其他特殊需求..." />
+              </div>
+
+            </div>
+
+            <div className="flex justify-end gap-3 border-t p-6 bg-slate-50 rounded-b-2xl">
+              <button onClick={() => setShowEditModal(false)} className="rounded-lg px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 transition-colors">取消</button>
+              <button onClick={savePassenger} className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-blue-700 transition-colors">儲存設定</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== Modal: Detail ==================== */}
+      {showDetailModal && detailData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl bg-white shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between border-b p-6">
+              <h2 className="text-xl font-bold text-slate-900">乘客 {detailData.passenger_name} 詳細資訊</h2>
+              <button onClick={() => setShowDetailModal(false)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100">
+                <X size={20} />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto space-y-6">
+              {/* Account Status */}
+              <div className="flex items-center gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                  <UserCog size={24} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-800">{detailData.passenger_name}</h3>
+                  <div className="flex items-center gap-2 mt-1">
+                    {detailData.account_active ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        <Check size={10} /> 帳號啟用中
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
+                        <Ban size={10} /> 帳號已停用
+                      </span>
+                    )}
+                    <span className="text-xs text-slate-500">建立時間：{formatDate(detailData.created_at)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Data grid */}
+              <div className="grid gap-6 sm:grid-cols-2">
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase">聯絡電話</p>
+                    <p className="font-medium text-slate-900">{detailData.phone || '—'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase">身分證字號</p>
+                    <p className="font-medium text-slate-900">{detailData.id_number || '—'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase">指定司機</p>
+                    <p className="font-medium text-slate-900">{detailData.preferred_driver_name || '無'}</p>
+                  </div>
+                </div>
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase">長照資格</p>
+                    <p className="font-medium text-slate-900">
+                      {detailData.is_ltc_eligible ? `✅ 是 (${detailData.ltc_subsidy_type})` : '❌ 否 (一般自費)'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase">主要陪同者</p>
+                    <p className="font-medium text-slate-900">{detailData.companion_name || '無'}</p>
+                    {detailData.companion_phone && <p className="text-xs text-slate-500 mt-0.5">{detailData.companion_phone}</p>}
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase">歷史搭乘次數</p>
+                    <p className="font-medium text-slate-900">{detailData.rides_count} 趟 <span className="text-xs text-slate-400">(含補助 {detailData.subsidized_rides_count} 趟)</span></p>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase mb-1">住家地址</p>
+                <p className="font-medium text-slate-900 p-3 bg-slate-50 rounded-lg">{detailData.home_address || '—'}</p>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase mb-1">備註 / 身體狀況</p>
+                <p className="text-sm text-slate-700 p-3 bg-slate-50 rounded-lg whitespace-pre-wrap">{detailData.notes || '—'}</p>
+              </div>
+
+            </div>
+
+            <div className="border-t p-6 bg-slate-50 rounded-b-2xl">
+              <button onClick={() => setShowDetailModal(false)} className="w-full rounded-lg bg-slate-200 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-300 transition-colors">關閉</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ==================== Confirm Modal ==================== */}
+      {showConfirmModal.isOpen && showConfirmModal.passenger && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden text-center">
+            <div className="p-6">
+              <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full mb-4 ${
+                showConfirmModal.passenger.account_active ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'
+              }`}>
+                {showConfirmModal.passenger.account_active ? <ShieldOff size={32} /> : <Shield size={32} />}
+              </div>
+              <h3 className="text-xl font-bold text-slate-900 mb-2">
+                確定要{showConfirmModal.passenger.account_active ? '停用' : '啟用'}帳號？
+              </h3>
+              <p className="text-slate-500 text-sm">
+                即將{showConfirmModal.passenger.account_active ? '停用' : '啟用'}乘客 <span className="font-bold text-slate-800">{showConfirmModal.passenger.passenger_name}</span> 的帳號權限。
+              </p>
+            </div>
+            <div className="flex border-t border-slate-100 bg-slate-50/50">
+              <button 
+                onClick={() => setShowConfirmModal({ isOpen: false, passenger: null })}
+                className="flex-1 py-3.5 text-sm font-bold text-slate-500 hover:bg-slate-100 transition-colors border-r border-slate-100"
+              >
+                取消
+              </button>
+              <button 
+                onClick={executeToggleStatus}
+                className={`flex-1 py-3.5 text-sm font-bold transition-colors ${
+                  showConfirmModal.passenger.account_active ? 'text-red-600 hover:bg-red-50' : 'text-emerald-600 hover:bg-emerald-50'
+                }`}
+              >
+                確認{showConfirmModal.passenger.account_active ? '停用' : '啟用'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AdminLayout>
+  );
+}

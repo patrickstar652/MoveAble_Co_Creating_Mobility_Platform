@@ -1,15 +1,21 @@
 # ==========================================
-# 數據分析組 — 後台管理 API
+# 管理者後台 — 司機資料管理 (6.1) & 乘車訂單管理 (6.3)
 # ==========================================
-from rest_framework import generics
+from rest_framework import generics, status as http_status
+from rest_framework.views import APIView
 from rest_framework.response import Response
+from django.utils import timezone
+from django.db.models import Q, Count
 
-from ..models import Notifications, Drivers
+from ..models import (
+    Drivers, Users, Teams, Districts, Passengers,
+    Rides, RideAssignments, Notifications, DriverStatus, Companions,
+)
 from ..serializers import NotificationSerializer
 
 
 # ==========================================
-# 6. 通知列表
+# 6. 通知列表 (原有)
 # ==========================================
 class NotificationListView(generics.ListAPIView):
     serializer_class = NotificationSerializer
@@ -42,9 +48,1009 @@ class NotificationListView(generics.ListAPIView):
 
 
 # ==========================================
-# 數據組未來新增的 API 放在這裡
-# 例如：
-# - 訂單看板 API
-# - 營運數據 API
-# - 系統參數 API
+# 6.1 司機資料管理
 # ==========================================
+
+# ---------- 6.1.1 查詢司機 ----------
+class AdminDriverListView(APIView):
+    """GET /api/admin/drivers/ — 查詢司機清單
+    篩選：driver_name, phone, team_id, district_id, is_leader
+    """
+
+    def get(self, request):
+        qs = Drivers.objects.select_related('user', 'team', 'team__district').all()
+
+        # 篩選條件
+        name = request.query_params.get('driver_name')
+        phone = request.query_params.get('phone')
+        team_id = request.query_params.get('team_id')
+        district_id = request.query_params.get('district_id')
+        is_leader = request.query_params.get('is_leader')
+
+        if name:
+            qs = qs.filter(driver_name__icontains=name)
+        if phone:
+            qs = qs.filter(user__phone_number__icontains=phone)
+        if team_id:
+            qs = qs.filter(team_id=team_id)
+        if district_id:
+            qs = qs.filter(team__district_id=district_id)
+        if is_leader is not None and is_leader != '':
+            qs = qs.filter(is_team_leader=(is_leader.lower() in ('true', '1')))
+
+        qs = qs.order_by('driver_id')
+
+        # KPI: 本月完成趟數
+        now = timezone.now()
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+        data = []
+        for d in qs:
+            completed = Rides.objects.filter(
+                driver_id=d.driver_id,
+                status='completed',
+                ride_date__gte=month_start,
+            ).count()
+            kpi_pct = round(completed / 13 * 100, 1) if 13 > 0 else 0
+
+            # 帳號狀態 — 以 user 存在且有密碼為「啟用」
+            account_active = True
+            if d.user:
+                account_active = bool(d.user.password_hash) and d.user.password_hash != 'DISABLED'
+            else:
+                account_active = False
+
+            data.append({
+                'driver_id': d.driver_id,
+                'driver_name': d.driver_name,
+                'phone': d.user.phone_number if d.user else None,
+                'team_id': d.team_id,
+                'team_code': d.team.team_code if d.team else None,
+                'district_name': d.team.district.district_name if d.team and d.team.district else None,
+                'is_team_leader': d.is_team_leader,
+                'plate_number': d.plate_number,
+                'has_stair_climber': d.has_stair_climber,
+                'gender': d.gender,
+                'notes': d.notes,
+                'kpi_completed': completed,
+                'kpi_pct': kpi_pct,
+                'account_active': account_active,
+                'created_at': d.created_at,
+            })
+
+        return Response(data)
+
+
+# ---------- 6.1.2 新增/編輯司機 ----------
+class AdminDriverDetailView(APIView):
+    """
+    GET  /api/admin/drivers/<id>/  — 載入既有資料
+    POST /api/admin/drivers/create/ — 新增司機
+    PUT  /api/admin/drivers/<id>/  — 編輯司機
+    """
+
+    def get(self, request, driver_id):
+        try:
+            d = Drivers.objects.select_related('user', 'team', 'team__district').get(driver_id=driver_id)
+        except Drivers.DoesNotExist:
+            return Response({'error': '司機不存在'}, status=404)
+
+        data = {
+            'driver_id': d.driver_id,
+            'driver_name': d.driver_name,
+            'id_number': d.id_number,
+            'gender': d.gender,
+            'phone': d.user.phone_number if d.user else None,
+            'plate_number': d.plate_number,
+            'is_team_leader': d.is_team_leader,
+            'team_id': d.team_id,
+            'team_code': d.team.team_code if d.team else None,
+            'has_stair_climber': d.has_stair_climber,
+            'notes': d.notes,
+            'license_photo_url': d.license_photo_url,
+            'vehicle_registration_url': d.vehicle_registration_url,
+            'id_card_photo_url': d.id_card_photo_url,
+            'created_by': d.created_by_id,
+            'created_at': d.created_at,
+            'updated_at': d.updated_at,
+        }
+        return Response(data)
+
+    def put(self, request, driver_id):
+        try:
+            d = Drivers.objects.get(driver_id=driver_id)
+        except Drivers.DoesNotExist:
+            return Response({'error': '司機不存在'}, status=404)
+
+        d.driver_name = request.data.get('driver_name', d.driver_name)
+        d.id_number = request.data.get('id_number', d.id_number)
+        d.gender = request.data.get('gender', d.gender)
+        d.plate_number = request.data.get('plate_number', d.plate_number)
+        d.is_team_leader = request.data.get('is_team_leader', d.is_team_leader)
+        d.has_stair_climber = request.data.get('has_stair_climber', d.has_stair_climber)
+        d.notes = request.data.get('notes', d.notes)
+
+        team_id = request.data.get('team_id')
+        if team_id is not None:
+            d.team_id = team_id if team_id else None
+
+        d.updated_at = timezone.now()
+        d.save()
+
+        return Response({'status': 'success', 'message': '司機資料已更新'})
+
+
+class AdminDriverCreateView(APIView):
+    """POST /api/admin/drivers/create/ — 新增司機"""
+
+    def post(self, request):
+        driver_name = request.data.get('driver_name', '').strip()
+        phone = request.data.get('phone', '').strip()
+        team_id = request.data.get('team_id')
+
+        if not driver_name:
+            return Response({'error': '司機姓名為必填'}, status=400)
+        if not team_id:
+            return Response({'error': '組別 ID 為必填'}, status=400)
+
+        # 建立或找到 user
+        user = None
+        if phone:
+            user = Users.objects.filter(phone_number=phone).first()
+            if not user:
+                user = Users.objects.create(
+                    phone_number=phone,
+                    password_hash='temp_password',
+                    user_role='driver',
+                    created_at=timezone.now(),
+                    updated_at=timezone.now(),
+                )
+
+        driver = Drivers.objects.create(
+            user=user,
+            driver_name=driver_name,
+            id_number=request.data.get('id_number', ''),
+            gender=request.data.get('gender', ''),
+            plate_number=request.data.get('plate_number', ''),
+            is_team_leader=request.data.get('is_team_leader', False),
+            team_id=team_id,
+            has_stair_climber=request.data.get('has_stair_climber', False),
+            notes=request.data.get('notes', ''),
+            created_by=user,
+            created_at=timezone.now(),
+            updated_at=timezone.now(),
+        )
+
+        return Response({
+            'status': 'success',
+            'driver_id': driver.driver_id,
+            'message': '司機已新增',
+        }, status=http_status.HTTP_201_CREATED)
+
+
+# ---------- 6.1.3 司機換組 ----------
+class AdminDriverTransferTeamView(APIView):
+    """POST /api/admin/drivers/<id>/transfer/
+    Body: { new_team_id: int }
+    """
+
+    def post(self, request, driver_id):
+        new_team_id = request.data.get('new_team_id')
+        if not new_team_id:
+            return Response({'error': '請提供 new_team_id'}, status=400)
+
+        try:
+            driver = Drivers.objects.get(driver_id=driver_id)
+        except Drivers.DoesNotExist:
+            return Response({'error': '司機不存在'}, status=404)
+
+        try:
+            new_team = Teams.objects.get(team_id=new_team_id)
+        except Teams.DoesNotExist:
+            return Response({'error': '目標組別不存在'}, status=404)
+
+        old_team_id = driver.team_id
+        warnings = []
+
+        # 檢查原組人數
+        if old_team_id:
+            old_team_count = Drivers.objects.filter(team_id=old_team_id).count()
+            if old_team_count <= 3:
+                warnings.append(f'原小組人數將不足 3 人（目前 {old_team_count} 人）')
+
+        driver.team_id = new_team_id
+        driver.is_team_leader = False  # 換組後重設組長
+        driver.updated_at = timezone.now()
+        driver.save()
+
+        return Response({
+            'status': 'success',
+            'message': '換組成功',
+            'warnings': warnings,
+            'old_team_id': old_team_id,
+            'new_team_id': new_team_id,
+        })
+
+
+# ---------- 6.1.4 帳號狀態管理 ----------
+class AdminDriverToggleStatusView(APIView):
+    """POST /api/admin/drivers/<id>/toggle-status/
+    Body: { active: true/false }
+    """
+
+    def post(self, request, driver_id):
+        active = request.data.get('active')
+        if active is None:
+            return Response({'error': '請提供 active 參數'}, status=400)
+
+        try:
+            driver = Drivers.objects.select_related('user').get(driver_id=driver_id)
+        except Drivers.DoesNotExist:
+            return Response({'error': '司機不存在'}, status=404)
+
+        if not driver.user:
+            return Response({'error': '此司機無關聯帳號'}, status=400)
+
+        if active:
+            # 啟用 — 恢復密碼（此處簡化處理）
+            if driver.user.password_hash == 'DISABLED':
+                driver.user.password_hash = 'temp_password'
+            driver.user.updated_at = timezone.now()
+            driver.user.save()
+            return Response({'status': 'success', 'message': '帳號已啟用', 'active': True})
+        else:
+            # 停用
+            driver.user.password_hash = 'DISABLED'
+            driver.user.updated_at = timezone.now()
+            driver.user.save()
+            return Response({'status': 'success', 'message': '帳號已停用', 'active': False})
+
+
+# ==========================================
+# 6.3 乘車訂單管理
+# ==========================================
+
+# ---------- 6.3.1 查詢乘車訂單 ----------
+class AdminRideListView(APIView):
+    """GET /api/admin/rides/ — 查詢所有訂單
+    篩選: status, district, date_from, date_to, is_subsidized, driver_id, passenger_name
+    """
+
+    def get(self, request):
+        qs = Rides.objects.select_related(
+            'passenger', 'passenger__user', 'driver', 'driver__user', 'driver__team', 'team',
+        ).defer('pickup_location', 'dropoff_location').all()
+
+        # 篩選
+        status = request.query_params.get('status')
+        district = request.query_params.get('district')
+        date_from = request.query_params.get('date_from')
+        date_to = request.query_params.get('date_to')
+        is_subsidized = request.query_params.get('is_subsidized')
+        driver_id = request.query_params.get('driver_id')
+        passenger_name = request.query_params.get('passenger_name')
+
+        if status:
+            qs = qs.filter(status=status)
+        if district:
+            qs = qs.filter(
+                Q(pickup_address__icontains=district) |
+                Q(dropoff_address__icontains=district)
+            )
+        if date_from:
+            qs = qs.filter(ride_date__gte=date_from)
+        if date_to:
+            qs = qs.filter(ride_date__lte=date_to)
+        if is_subsidized is not None and is_subsidized != '':
+            qs = qs.filter(is_subsidized=(is_subsidized.lower() in ('true', '1')))
+        if driver_id:
+            qs = qs.filter(driver_id=driver_id)
+        if passenger_name:
+            qs = qs.filter(passenger__passenger_name__icontains=passenger_name)
+
+        qs = qs.order_by('-ride_date')
+
+        data = []
+        for r in qs:
+            data.append({
+                'ride_id': r.ride_id,
+                'passenger_name': r.passenger.passenger_name if r.passenger else None,
+                'passenger_phone': r.passenger.user.phone_number if r.passenger and r.passenger.user else None,
+                'pickup_address': r.pickup_address,
+                'dropoff_address': r.dropoff_address,
+                'ride_date': r.ride_date,
+                'ride_purpose': r.ride_purpose,
+                'is_subsidized': r.is_subsidized,
+                'driver_name': r.driver.driver_name if r.driver else None,
+                'driver_id': r.driver_id,
+                'status': r.status,
+                'ride_type': r.ride_type,
+                'need_stair': r.need_stair,
+                'note': r.note,
+                'created_at': r.created_at,
+            })
+
+        return Response(data)
+
+
+# ---------- 6.3.1 訂單詳情 ----------
+class AdminRideDetailView(APIView):
+    """GET /api/admin/rides/<id>/ — 訂單完整詳情"""
+
+    def get(self, request, ride_id):
+        try:
+            r = Rides.objects.select_related(
+                'passenger', 'passenger__user', 'passenger__preferred_driver',
+                'driver', 'driver__user', 'driver__team',
+                'team',
+            ).get(ride_id=ride_id)
+        except Rides.DoesNotExist:
+            return Response({'error': '訂單不存在'}, status=404)
+
+        # 乘客區塊
+        passenger_data = None
+        if r.passenger:
+            p = r.passenger
+            passenger_data = {
+                'passenger_id': p.passenger_id,
+                'passenger_name': p.passenger_name,
+                'id_number': p.id_number,
+                'phone': p.user.phone_number if p.user else None,
+                'is_ltc_eligible': p.is_ltc_eligible,
+                'ltc_subsidy_type': p.ltc_subsidy_type,
+                'home_address': p.home_address,
+                'notes': p.notes,
+                'preferred_driver_name': p.preferred_driver.driver_name if p.preferred_driver else None,
+            }
+
+        # 司機區塊
+        driver_data = None
+        if r.driver:
+            d = r.driver
+            driver_data = {
+                'driver_id': d.driver_id,
+                'driver_name': d.driver_name,
+                'phone': d.user.phone_number if d.user else None,
+                'plate_number': d.plate_number,
+                'team_code': d.team.team_code if d.team else None,
+            }
+
+        # 行程區塊
+        trip_data = {
+            'pickup_address': r.pickup_address,
+            'dropoff_address': r.dropoff_address,
+            'pickup_description': r.pickup_description,
+            'dropoff_description': r.dropoff_description,
+            'ride_date': r.ride_date,
+            'ride_purpose': r.ride_purpose,
+            'ride_type': r.ride_type,
+            'need_stair': r.need_stair,
+            'note': r.note,
+        }
+
+        # 狀態區塊 + 變更紀錄
+        assignments = RideAssignments.objects.filter(ride_id=ride_id).order_by('created_at')
+        status_log = [
+            {
+                'assignment_id': a.assignment_id,
+                'driver_name': a.driver.driver_name if a.driver else None,
+                'status': a.status,
+                'assignment_type': a.assignment_type,
+                'created_at': a.created_at,
+                'responded_at': a.responded_at,
+                'rejection_reason': a.rejection_reason,
+            }
+            for a in assignments.select_related('driver')
+        ]
+
+        status_data = {
+            'status': r.status,
+            'created_at': r.created_at,
+            'updated_at': r.updated_at,
+            'assigned_driver_at': r.assigned_driver_at,
+            'completed_at': r.completed_at,
+            'status_log': status_log,
+        }
+
+        # 補助區塊
+        subsidy_data = None
+        if r.is_subsidized and r.passenger:
+            now = timezone.now()
+            month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            used = Rides.objects.filter(
+                passenger=r.passenger,
+                is_subsidized=True,
+                status='completed',
+                ride_date__gte=month_start,
+            ).count()
+
+            monthly_limit = 8  # 預設額度
+            subsidy_data = {
+                'is_subsidized': True,
+                'monthly_used': used,
+                'monthly_remaining': max(0, monthly_limit - used),
+                'is_ltc_eligible': r.passenger.is_ltc_eligible,
+                'ride_purpose': r.ride_purpose,
+            }
+
+        return Response({
+            'ride_id': r.ride_id,
+            'is_subsidized': r.is_subsidized,
+            'passenger': passenger_data,
+            'driver': driver_data,
+            'trip': trip_data,
+            'status': status_data,
+            'subsidy': subsidy_data,
+        })
+
+
+# ---------- 6.3.2 新增乘車訂單 ----------
+class AdminRideCreateView(APIView):
+    """POST /api/admin/rides/create/"""
+
+    def post(self, request):
+        passenger_id = request.data.get('passenger_id')
+        if not passenger_id:
+            return Response({'error': '請選擇乘客'}, status=400)
+
+        try:
+            passenger = Passengers.objects.get(passenger_id=passenger_id)
+        except Passengers.DoesNotExist:
+            return Response({'error': '乘客不存在'}, status=404)
+
+        ride_date = request.data.get('ride_date')
+        pickup_address = request.data.get('pickup_address', '')
+        dropoff_address = request.data.get('dropoff_address', '')
+
+        if not ride_date or not pickup_address or not dropoff_address:
+            return Response({'error': '乘車時間、上下車地點為必填'}, status=400)
+
+        ride = Rides.objects.create(
+            passenger=passenger,
+            ride_date=ride_date,
+            ride_purpose=request.data.get('ride_purpose', 'non_medical'),
+            pickup_address=pickup_address,
+            dropoff_address=dropoff_address,
+            pickup_description=request.data.get('pickup_description', ''),
+            dropoff_description=request.data.get('dropoff_description', ''),
+            need_stair=request.data.get('need_stair', False),
+            is_subsidized=request.data.get('is_subsidized', False),
+            note=request.data.get('note', ''),
+            status='scheduled',
+            created_at=timezone.now(),
+            updated_at=timezone.now(),
+        )
+
+        # 指定司機
+        driver_id = request.data.get('driver_id')
+        if driver_id:
+            try:
+                driver = Drivers.objects.get(driver_id=driver_id)
+                ride.driver = driver
+                ride.team = driver.team
+                ride.assigned_driver_at = timezone.now()
+                ride.save()
+
+                RideAssignments.objects.create(
+                    ride=ride,
+                    driver=driver,
+                    team=driver.team,
+                    assignment_type='team_assist',
+                    status='pending',
+                    created_at=timezone.now(),
+                )
+            except Drivers.DoesNotExist:
+                pass
+
+        return Response({
+            'status': 'success',
+            'ride_id': ride.ride_id,
+            'message': '訂單已建立',
+        }, status=http_status.HTTP_201_CREATED)
+
+
+# ---------- 6.3.3 修改乘車訂單 ----------
+class AdminRideUpdateView(APIView):
+    """PATCH /api/admin/rides/<id>/update/"""
+
+    def patch(self, request, ride_id):
+        try:
+            ride = Rides.objects.get(ride_id=ride_id)
+        except Rides.DoesNotExist:
+            return Response({'error': '訂單不存在'}, status=404)
+
+        # 僅 pending / scheduled 可修改
+        if ride.status not in ('pending', 'scheduled'):
+            return Response({
+                'error': f'訂單狀態為 {ride.status}，不可修改',
+            }, status=400)
+
+        changed_fields = []
+
+        for field in ['ride_date', 'pickup_address', 'dropoff_address', 'need_stair', 'note']:
+            new_val = request.data.get(field)
+            if new_val is not None:
+                old_val = getattr(ride, field)
+                if str(new_val) != str(old_val):
+                    changed_fields.append({
+                        'field': field,
+                        'old': str(old_val),
+                        'new': str(new_val),
+                    })
+                    setattr(ride, field, new_val)
+
+        ride.updated_at = timezone.now()
+        ride.save()
+
+        # 若已有司機（scheduled），通知司機
+        if ride.status == 'scheduled' and ride.driver and ride.driver.user:
+            try:
+                Notifications.objects.create(
+                    user=ride.driver.user,
+                    type='ride_modified',
+                    title='您接的訂單資訊已變更',
+                    message=f'行程 #{ride.ride_id} 的資訊已由管理者修改，請確認。',
+                    metadata={'ride_id': ride.ride_id, 'changed_fields': changed_fields},
+                    is_read=False,
+                    created_at=timezone.now(),
+                )
+            except Exception:
+                pass
+
+        return Response({
+            'status': 'success',
+            'message': '訂單已更新',
+            'changed_fields': changed_fields,
+        })
+
+
+# ---------- 6.3.3 取消訂單 ----------
+class AdminRideCancelView(APIView):
+    """POST /api/admin/rides/<id>/cancel/
+    Body: { cancel_reason: str }
+    """
+
+    def post(self, request, ride_id):
+        cancel_reason = request.data.get('cancel_reason', '').strip()
+        if not cancel_reason:
+            return Response({'error': '請填寫取消原因'}, status=400)
+
+        try:
+            ride = Rides.objects.select_related('passenger', 'passenger__user', 'driver', 'driver__user').get(ride_id=ride_id)
+        except Rides.DoesNotExist:
+            return Response({'error': '訂單不存在'}, status=404)
+
+        ride.status = 'cancelled'
+        ride.note = f'{ride.note or ""}\n[取消原因] {cancel_reason}'.strip()
+        ride.updated_at = timezone.now()
+        ride.save()
+
+        # 通知乘客
+        if ride.passenger and ride.passenger.user:
+            try:
+                Notifications.objects.create(
+                    user=ride.passenger.user,
+                    type='ride_cancelled',
+                    title='您的行程已被取消',
+                    message=f'行程 #{ride.ride_id} 已取消。原因：{cancel_reason}',
+                    is_read=False,
+                    created_at=timezone.now(),
+                )
+            except Exception:
+                pass
+
+        # 通知司機
+        if ride.driver and ride.driver.user:
+            try:
+                Notifications.objects.create(
+                    user=ride.driver.user,
+                    type='ride_cancelled',
+                    title='您的行程已被管理者取消',
+                    message=f'行程 #{ride.ride_id} 已取消。原因：{cancel_reason}',
+                    is_read=False,
+                    created_at=timezone.now(),
+                )
+            except Exception:
+                pass
+
+        return Response({'status': 'success', 'message': '訂單已取消'})
+
+
+# ---------- 6.3.4 指派乘車訂單 ----------
+class AdminRideAssignView(APIView):
+    """POST /api/admin/rides/<id>/assign/
+    Body: { driver_id: int, cross_district: bool }
+    """
+
+    def post(self, request, ride_id):
+        driver_id = request.data.get('driver_id')
+        if not driver_id:
+            return Response({'error': '請選擇司機'}, status=400)
+
+        try:
+            ride = Rides.objects.get(ride_id=ride_id)
+        except Rides.DoesNotExist:
+            return Response({'error': '訂單不存在'}, status=404)
+
+        if ride.status not in ('pending', 'scheduled', 'abandoned'):
+            return Response({'error': f'訂單狀態為 {ride.status}，無法指派'}, status=400)
+
+        try:
+            driver = Drivers.objects.select_related('user').get(driver_id=driver_id)
+        except Drivers.DoesNotExist:
+            return Response({'error': '司機不存在'}, status=404)
+
+        # 建立派遣記錄
+        assignment = RideAssignments.objects.create(
+            ride=ride,
+            driver=driver,
+            team=driver.team,
+            assignment_type='new_match',
+            status='pending',
+            created_at=timezone.now(),
+        )
+
+        ride.driver = driver
+        ride.team = driver.team
+        ride.status = 'scheduled'
+        ride.assigned_driver_at = timezone.now()
+        ride.updated_at = timezone.now()
+        ride.save()
+
+        # 通知司機接單
+        if driver.user:
+            try:
+                Notifications.objects.create(
+                    user=driver.user,
+                    type='dr_assigned',
+                    title='管理者指派了一筆新行程',
+                    message=f'行程 #{ride.ride_id}，請確認是否接單。',
+                    metadata={'ride_id': ride.ride_id},
+                    is_read=False,
+                    created_at=timezone.now(),
+                )
+            except Exception:
+                pass
+
+        return Response({
+            'status': 'success',
+            'message': '訂單已指派',
+            'assignment_id': assignment.assignment_id,
+        })
+
+
+# ---------- 6.3.4 可用司機清單 ----------
+class AdminAvailableDriversView(APIView):
+    """GET /api/admin/available-drivers/?ride_id=&cross_district=false"""
+
+    def get(self, request):
+        qs = Drivers.objects.select_related('user', 'team', 'team__district').all()
+
+        need_stair = request.query_params.get('need_stair')
+        if need_stair and need_stair.lower() in ('true', '1'):
+            qs = qs.filter(has_stair_climber=True)
+
+        # 排除帳號停用的
+        qs = qs.exclude(user__password_hash='DISABLED')
+
+        data = []
+        for d in qs:
+            # 判斷是否在線
+            try:
+                ds = DriverStatus.objects.get(driver_id=d.driver_id)
+                is_online = ds.is_online
+            except DriverStatus.DoesNotExist:
+                is_online = False
+
+            data.append({
+                'driver_id': d.driver_id,
+                'driver_name': d.driver_name,
+                'phone': d.user.phone_number if d.user else None,
+                'plate_number': d.plate_number,
+                'team_code': d.team.team_code if d.team else None,
+                'district_name': d.team.district.district_name if d.team and d.team.district else None,
+                'has_stair_climber': d.has_stair_climber,
+                'is_online': is_online,
+                'is_team_leader': d.is_team_leader,
+            })
+
+        return Response(data)
+
+
+# ---------- 6.1.1 查詢乘客 ----------
+class AdminPassengerListView(APIView):
+    """GET /api/admin/passengers/ — 乘客清單
+    篩選: search (姓名或電話), is_ltc_eligible
+    """
+
+    def get(self, request):
+        qs = Passengers.objects.select_related('user', 'preferred_driver', 'created_by').all()
+
+        search = request.query_params.get('search', '').strip()
+        is_ltc_eligible = request.query_params.get('is_ltc_eligible')
+
+        if search:
+            qs = qs.filter(
+                Q(passenger_name__icontains=search) |
+                Q(user__phone_number__icontains=search)
+            )
+
+        if is_ltc_eligible is not None and is_ltc_eligible != '':
+            qs = qs.filter(is_ltc_eligible=(is_ltc_eligible.lower() in ('true', '1')))
+
+        qs = qs.order_by('-passenger_id')
+
+        data = []
+        for p in qs:
+            # Companion info — companions now link to user, not passenger
+            primary_companion = None
+            if p.user:
+                primary_companion = Companions.objects.filter(user=p.user).first()
+
+            # Account status
+            account_active = True
+            if p.user:
+                account_active = bool(p.user.password_hash) and p.user.password_hash != 'DISABLED'
+            else:
+                account_active = False
+
+            data.append({
+                'passenger_id': p.passenger_id,
+                'passenger_name': p.passenger_name,
+                'phone': p.user.phone_number if p.user else None,
+                'id_number': p.id_number,
+                'is_ltc_eligible': p.is_ltc_eligible,
+                'ltc_subsidy_type': p.ltc_subsidy_type,
+                'home_address': p.home_address,
+                'preferred_driver_id': p.preferred_driver_id,
+                'preferred_driver_name': p.preferred_driver.driver_name if p.preferred_driver else None,
+                'notes': p.notes,
+                'created_at': p.created_at,
+                'created_by_name': '管理員' if p.created_by else None,
+                'account_active': account_active,
+                'companion_name': primary_companion.name if primary_companion else None,
+                'companion_phone': primary_companion.companion_phone_number if primary_companion else None,
+            })
+
+        return Response(data)
+
+# ---------- 6.1.3 乘客詳情 ----------
+class AdminPassengerDetailView(APIView):
+    def get(self, request, passenger_id):
+        try:
+            p = Passengers.objects.select_related('user', 'preferred_driver', 'created_by').get(passenger_id=passenger_id)
+            
+            primary_companion = None
+            if p.user:
+                primary_companion = Companions.objects.filter(user=p.user).first()
+
+            account_active = True
+            if p.user:
+                account_active = bool(p.user.password_hash) and p.user.password_hash != 'DISABLED'
+            else:
+                account_active = False
+
+            # Rides stat
+            rides_count = Rides.objects.filter(passenger_id=passenger_id).count()
+            
+            # Subsidized rides stat
+            subsidized_rides_count = Rides.objects.filter(passenger_id=passenger_id, is_subsidized=True).count()
+
+            data = {
+                'passenger_id': p.passenger_id,
+                'passenger_name': p.passenger_name,
+                'phone': p.user.phone_number if p.user else None,
+                'id_number': p.id_number,
+                'is_ltc_eligible': p.is_ltc_eligible,
+                'ltc_subsidy_type': p.ltc_subsidy_type,
+                'home_address': p.home_address,
+                'preferred_driver_id': p.preferred_driver_id,
+                'preferred_driver_name': p.preferred_driver.driver_name if p.preferred_driver else None,
+                'notes': p.notes,
+                'created_at': p.created_at,
+                'created_by_id': p.created_by_id,
+                'account_active': account_active,
+                'companion_name': primary_companion.name if primary_companion else None,
+                'companion_phone': primary_companion.companion_phone_number if primary_companion else None,
+                'rides_count': rides_count,
+                'subsidized_rides_count': subsidized_rides_count,
+            }
+            return Response(data)
+        except Passengers.DoesNotExist:
+            return Response({'error': 'Passenger not found'}, status=http_status.HTTP_404_NOT_FOUND)
+
+# ---------- 6.1.2 新增乘客 ----------
+class AdminPassengerCreateView(APIView):
+    def post(self, request):
+        data = request.data
+        phone_number = data.get('phone')
+
+        if not data.get('passenger_name') or not phone_number:
+            return Response({'error': 'Name and phone are required'}, status=http_status.HTTP_400_BAD_REQUEST)
+
+        # Check if phone exists
+        if Users.objects.filter(phone_number=phone_number).exists():
+            return Response({'error': 'Phone number already registered'}, status=http_status.HTTP_400_BAD_REQUEST)
+
+        now = timezone.now()
+        creator = Users.objects.filter(user_role='admin').first()
+
+        # Create user
+        user = Users.objects.create(
+            phone_number=phone_number,
+            password_hash='123456', # Default password for new users inserted from admin
+            user_role='passenger',
+            created_at=now,
+            updated_at=now
+        )
+
+        p = Passengers.objects.create(
+            user=user,
+            passenger_name=data.get('passenger_name'),
+            id_number=data.get('id_number', ''),
+            is_ltc_eligible=bool(data.get('is_ltc_eligible')),
+            ltc_subsidy_type=data.get('ltc_subsidy_type', 'none'),
+            home_address=data.get('home_address', ''),
+            preferred_driver_id=data.get('preferred_driver_id') or None,
+            notes=data.get('notes', ''),
+            created_by=creator,
+            created_at=now,
+            updated_at=now
+        )
+
+        if data.get('companion_name') or data.get('companion_phone'):
+            Companions.objects.create(
+                user=user,
+                name=data.get('companion_name', ''),
+                companion_phone_number=data.get('companion_phone', ''),
+            )
+
+        return Response({'status': 'success', 'passenger_id': p.passenger_id})
+
+# ---------- 6.1.3 修改乘客 ----------
+class AdminPassengerUpdateView(APIView):
+    def patch(self, request, passenger_id):
+        try:
+            p = Passengers.objects.select_related('user').get(passenger_id=passenger_id)
+            data = request.data
+
+            if 'passenger_name' in data:
+                p.passenger_name = data['passenger_name']
+            if 'phone' in data and p.user:
+                # Check duplication
+                new_phone = data['phone']
+                if new_phone != p.user.phone_number and Users.objects.filter(phone_number=new_phone).exists():
+                    return Response({'error': 'Phone number already in use'}, status=http_status.HTTP_400_BAD_REQUEST)
+                p.user.phone_number = new_phone
+                p.user.save()
+                
+            if 'id_number' in data:
+                p.id_number = data['id_number']
+            if 'is_ltc_eligible' in data:
+                p.is_ltc_eligible = bool(data['is_ltc_eligible'])
+            if 'ltc_subsidy_type' in data:
+                p.ltc_subsidy_type = data['ltc_subsidy_type']
+            if 'home_address' in data:
+                p.home_address = data['home_address']
+            if 'preferred_driver_id' in data:
+                p.preferred_driver_id = data['preferred_driver_id'] or None
+            if 'notes' in data:
+                p.notes = data['notes']
+
+            p.updated_at = timezone.now()
+            p.save()
+
+            # Companion
+            if 'companion_name' in data or 'companion_phone' in data:
+                comp = None
+                if p.user:
+                    comp = Companions.objects.filter(user=p.user).first()
+                
+                if comp:
+                    if 'companion_name' in data:
+                        comp.name = data['companion_name']
+                    if 'companion_phone' in data:
+                        comp.companion_phone_number = data['companion_phone']
+                    comp.save()
+                else:
+                    if (data.get('companion_name') or data.get('companion_phone')) and p.user:
+                        Companions.objects.create(
+                            user=p.user,
+                            name=data.get('companion_name', ''),
+                            companion_phone_number=data.get('companion_phone', ''),
+                        )
+
+            return Response({'status': 'success'})
+        except Passengers.DoesNotExist:
+            return Response({'error': 'Passenger not found'}, status=http_status.HTTP_404_NOT_FOUND)
+
+# ---------- 6.1.3 停用/啟用帳號 ----------
+class AdminPassengerToggleStatusView(APIView):
+    def post(self, request, passenger_id):
+        try:
+            p = Passengers.objects.select_related('user').get(passenger_id=passenger_id)
+            if not p.user:
+                return Response({'error': 'Passenger has no base user account'}, status=http_status.HTTP_400_BAD_REQUEST)
+
+            if p.user.password_hash == 'DISABLED':
+                p.user.password_hash = '123456'
+                status_msg = 'activated'
+            else:
+                p.user.password_hash = 'DISABLED'
+                status_msg = 'disabled'
+
+            p.user.save()
+            return Response({'status': 'success', 'account_status': status_msg})
+        except Passengers.DoesNotExist:
+            return Response({'error': 'Passenger not found'}, status=http_status.HTTP_404_NOT_FOUND)
+
+
+# ==========================================
+# 數據組未來新增的 API 放在這裡
+# ==========================================
+
+from rest_framework import viewsets, status
+from rest_framework.response import Response
+from ..models import Products, BuyRecord, WishItems, Notifications
+from ..serializers import ProductSerializer, BuyRecordSerializer, WishItemSerializer, NotificationSerializer
+
+class ProductViewSet(viewsets.ModelViewSet):
+    queryset = Products.objects.all()
+    serializer_class = ProductSerializer
+
+class NotificationViewSet(viewsets.ModelViewSet):
+    queryset = Notifications.objects.all().order_by('-created_at')
+    serializer_class = NotificationSerializer
+
+class BuyRecordViewSet(viewsets.ModelViewSet):
+    queryset = BuyRecord.objects.all()
+    serializer_class = BuyRecordSerializer
+    
+    # 💡 1. 處理「下單後」增加商品的累計數量
+    def perform_create(self, serializer):
+        instance = serializer.save()
+        product = instance.product
+        if product:
+            product.current_quantity += instance.amount
+            product.save()
+
+    # 💡 2. 處理「取消訂單(刪除)後」扣除商品的累計數量
+    def perform_destroy(self, instance):
+        product = instance.product
+        amount = instance.amount
+        instance.delete()  # 先執行刪除
+        if product:
+            product.current_quantity -= amount
+            product.save()
+
+    # 💡 3. 解決你之前 PATCH 報 400 的問題 (允許局部更新狀態)
+    def partial_update(self, request, *args, **kwargs):
+        kwargs['partial'] = True
+        return super().partial_update(request, *args, **kwargs)
+
+class WishItemViewSet(viewsets.ModelViewSet):
+    queryset = WishItems.objects.all()
+    serializer_class = WishItemSerializer
+
+    def create(self, request, *args, **kwargs):
+        # 取得前端傳來的商品名稱
+        wish_title = request.data.get('wish_title', '').strip()
+        
+        if not wish_title:
+            return Response({"error": "商品名稱不能為空"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 💡 核心邏輯：檢查資料庫是否已有「同名」商品（不分大小寫）
+        existing_wish = WishItems.objects.filter(wish_title__iexact=wish_title).first()
+
+        if existing_wish:
+            # 如果已有相同商品，將許願次數 +1，並儲存
+            existing_wish.wish_count = (existing_wish.wish_count or 1) + 1
+            existing_wish.save()
+            
+            # 回傳 200 OK 而不是 201 Created，代表這是一次更新
+            serializer = self.get_serializer(existing_wish)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        # 如果是新商品，執行原本的建立邏輯 (wish_count 預設為 1)
+        return super().create(request, *args, **kwargs)
+

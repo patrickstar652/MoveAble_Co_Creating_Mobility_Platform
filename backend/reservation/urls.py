@@ -36,6 +36,25 @@ from .views import (
     UserUpdateView,
     WishItemListCreateView,
 )
+from .views.admin_views import (
+    AdminAvailableDriversView,
+    AdminDriverCreateView,
+    AdminDriverDetailView,
+    AdminDriverListView,
+    AdminDriverToggleStatusView,
+    AdminDriverTransferTeamView,
+    AdminPassengerCreateView,
+    AdminPassengerDetailView,
+    AdminPassengerListView,
+    AdminPassengerToggleStatusView,
+    AdminPassengerUpdateView,
+    AdminRideAssignView,
+    AdminRideCancelView,
+    AdminRideCreateView,
+    AdminRideDetailView,
+    AdminRideListView,
+    AdminRideUpdateView,
+)
 
 
 urlpatterns = [
@@ -135,6 +154,89 @@ urlpatterns = [
         "team-split/<int:request_id>/review/",
         TeamSplitReviewView.as_view(),
         name="team-split-review",
+    ),
+
+    # Manager - Admin driver management
+    path("admin/drivers/", AdminDriverListView.as_view(), name="admin-driver-list"),
+    path(
+        "admin/drivers/create/",
+        AdminDriverCreateView.as_view(),
+        name="admin-driver-create",
+    ),
+    path(
+        "admin/drivers/<int:driver_id>/",
+        AdminDriverDetailView.as_view(),
+        name="admin-driver-detail",
+    ),
+    path(
+        "admin/drivers/<int:driver_id>/transfer/",
+        AdminDriverTransferTeamView.as_view(),
+        name="admin-driver-transfer",
+    ),
+    path(
+        "admin/drivers/<int:driver_id>/toggle-status/",
+        AdminDriverToggleStatusView.as_view(),
+        name="admin-driver-toggle-status",
+    ),
+
+    # Manager - Admin ride management
+    path("admin/rides/", AdminRideListView.as_view(), name="admin-ride-list"),
+    path(
+        "admin/rides/create/",
+        AdminRideCreateView.as_view(),
+        name="admin-ride-create",
+    ),
+    path(
+        "admin/rides/<int:ride_id>/",
+        AdminRideDetailView.as_view(),
+        name="admin-ride-detail",
+    ),
+    path(
+        "admin/rides/<int:ride_id>/update/",
+        AdminRideUpdateView.as_view(),
+        name="admin-ride-update",
+    ),
+    path(
+        "admin/rides/<int:ride_id>/cancel/",
+        AdminRideCancelView.as_view(),
+        name="admin-ride-cancel",
+    ),
+    path(
+        "admin/rides/<int:ride_id>/assign/",
+        AdminRideAssignView.as_view(),
+        name="admin-ride-assign",
+    ),
+    path(
+        "admin/available-drivers/",
+        AdminAvailableDriversView.as_view(),
+        name="admin-available-drivers",
+    ),
+
+    # Manager - Admin passenger management
+    path(
+        "admin/passengers/",
+        AdminPassengerListView.as_view(),
+        name="admin-passenger-list",
+    ),
+    path(
+        "admin/passengers/create/",
+        AdminPassengerCreateView.as_view(),
+        name="admin-passenger-create",
+    ),
+    path(
+        "admin/passengers/<int:passenger_id>/",
+        AdminPassengerDetailView.as_view(),
+        name="admin-passenger-detail",
+    ),
+    path(
+        "admin/passengers/<int:passenger_id>/update/",
+        AdminPassengerUpdateView.as_view(),
+        name="admin-passenger-update",
+    ),
+    path(
+        "admin/passengers/<int:passenger_id>/toggle-status/",
+        AdminPassengerToggleStatusView.as_view(),
+        name="admin-passenger-toggle-status",
     ),
 
     # Notifications

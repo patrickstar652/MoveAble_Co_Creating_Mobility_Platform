@@ -15,23 +15,15 @@ import {
 const moduleGroups = [
   {
     title: "乘客管理",
-    description: "會員資料、訂單流轉與加值服務集中管理",
+    description: "會員資料與加值服務集中管理",
     modules: [
       {
-        title: "會員管理",
+        title: "乘客資料管理",
         desc: "管理乘客帳號、基本資料與身分狀態。",
         icon: Users,
         color: "from-blue-500 to-blue-600",
         badges: ["會員資料", "權限管理"],
-        path: "/admin/members",
-      },
-      {
-        title: "訂單看板",
-        desc: "檢視訂單狀態、服務安排與派車進度。",
-        icon: ClipboardList,
-        color: "from-amber-500 to-amber-600",
-        badges: ["訂單管理", "服務追蹤"],
-        path: "/admin/orders",
+        path: "/admin/passengers",
       },
       {
         title: "加值服務",
@@ -45,23 +37,31 @@ const moduleGroups = [
   },
   {
     title: "司機管理",
-    description: "司機資料與區域編組設定統一整理",
+    description: "司機資料、區域編組與乘車訂單統一管理",
     modules: [
       {
-        title: "司機管理",
-        desc: "維護司機資料、可服務狀態與派車資訊。",
+        title: "司機資料管理",
+        desc: "查詢、新增、編輯司機資料，換組與帳號狀態管理。",
         icon: Truck,
         color: "from-cyan-500 to-cyan-600",
-        badges: ["司機名單", "出勤狀態"],
+        badges: ["查詢司機", "新增/編輯", "換組", "帳號狀態"],
         path: "/admin/drivers",
       },
       {
-        title: "小組與區域",
+        title: "小組與區域管理",
         desc: "整合小組設定、拆組審核與行政區管理。",
         icon: MapPin,
         color: "from-emerald-500 to-emerald-600",
         badges: ["小組設定", "拆組審核", "行政區管理"],
         path: "/admin/teams",
+      },
+      {
+        title: "乘車訂單管理",
+        desc: "查詢、新增、修改與指派乘車訂單，管理棄單與回程派遣。",
+        icon: ClipboardList,
+        color: "from-amber-500 to-amber-600",
+        badges: ["查詢訂單", "新增訂單", "修改訂單", "指派訂單"],
+        path: "/admin/orders",
       },
     ],
   },
