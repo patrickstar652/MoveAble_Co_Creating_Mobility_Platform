@@ -159,6 +159,7 @@ REST_FRAMEWORK = {
     # 1. 使用我們客製化的 JWT 驗證類別
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'reservation.authentication.CustomJWTAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
     ],
     
     # 2. 預設所有 API 都需要登入才能訪問 (個別視圖可用 AllowAny 覆寫)

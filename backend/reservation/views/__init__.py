@@ -37,4 +37,6 @@ from .admin_views import (
     AdminPassengerCreateView,
     AdminPassengerUpdateView,
     AdminPassengerToggleStatusView,
+    AdminPassengerRidesView,
+    AdminPassengerAuditLogsView,
 )

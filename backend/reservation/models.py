@@ -193,6 +193,22 @@ class Passengers(models.Model):
         return self.passenger_name
 
 
+class PassengerAuditLogs(models.Model):
+    log_id = models.BigAutoField(primary_key=True)
+    passenger = models.ForeignKey(Passengers, on_delete=models.CASCADE, related_name='audit_logs')
+    action_type = models.CharField(max_length=50)
+    changed_fields = models.JSONField(blank=True, null=True)
+    action_by = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = True
+        db_table = 'passenger_audit_logs'
+
+    def __str__(self):
+        return f"{self.action_type} for passenger {self.passenger_id}"
+
+
 class Companions(models.Model):
     companion_id = models.BigAutoField(primary_key=True)
     user = models.ForeignKey(Users, models.DO_NOTHING, blank=True, null=True)

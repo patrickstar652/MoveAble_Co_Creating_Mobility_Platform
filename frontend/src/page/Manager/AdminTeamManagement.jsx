@@ -11,7 +11,6 @@ export default function AdminTeamManagement() {
 
   const tabs = [
     { key: "teams", label: "小組設定", icon: Users },
-    { key: "split", label: "拆組審核", icon: GitBranch },
     { key: "districts", label: "行政區管理", icon: MapPin },
   ];
 
@@ -43,7 +42,6 @@ export default function AdminTeamManagement() {
       {/* Tab Content */}
       <div className="mt-4">
         {activeTab === "teams" && <TeamSettings isEmbedded={true} />}
-        {activeTab === "split" && <AdminTeamSplit isEmbedded={true} />}
         {activeTab === "districts" && <AdminDistricts isEmbedded={true} />}
       </div>
     </AdminLayout>

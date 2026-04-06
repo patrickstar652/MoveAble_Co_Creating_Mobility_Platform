@@ -926,14 +926,26 @@ class AdminPassengerUpdateView(APIView):
                 
             if 'id_number' in data:
                 p.id_number = data['id_number']
+
+            # --- Scenario 6: 追蹤長照資格異動 ---
+            ltc_changed = False
+            old_ltc = p.is_ltc_eligible
             if 'is_ltc_eligible' in data:
-                p.is_ltc_eligible = bool(data['is_ltc_eligible'])
+                new_ltc = bool(data['is_ltc_eligible'])
+                if old_ltc != new_ltc:
+                    ltc_changed = True
+                p.is_ltc_eligible = new_ltc
+
             if 'ltc_subsidy_type' in data:
                 p.ltc_subsidy_type = data['ltc_subsidy_type']
+            if 'care_level' in data:
+                p.care_level = str(data['care_level'])
             if 'home_address' in data:
                 p.home_address = data['home_address']
             if 'preferred_driver_id' in data:
                 p.preferred_driver_id = data['preferred_driver_id'] or None
+            if 'need_stair' in data:
+                p.need_stair = bool(data['need_stair'])
             if 'notes' in data:
                 p.notes = data['notes']
 
@@ -960,9 +972,71 @@ class AdminPassengerUpdateView(APIView):
                             companion_phone_number=data.get('companion_phone', ''),
                         )
 
+            # Scenario 6: 寫入長照異動紀錄
+            if ltc_changed:
+                from ..models import PassengerAuditLogs
+                PassengerAuditLogs.objects.create(
+                    passenger=p,
+                    action_type='ltc_eligibility_change',
+                    changed_fields={
+                        'is_ltc_eligible': {
+                            'old': old_ltc,
+                            'new': bool(data['is_ltc_eligible'])
+                        }
+                    },
+                    action_by=getattr(request, 'user', None) if request.user.is_authenticated else None
+                )
+
             return Response({'status': 'success'})
         except Passengers.DoesNotExist:
             return Response({'error': 'Passenger not found'}, status=http_status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+# ---------- 6.1.3 搭乘紀錄查詢 (Scenario 5) ----------
+class AdminPassengerRidesView(APIView):
+    def get(self, request, passenger_id):
+        try:
+            rides = Rides.objects.select_related('driver').filter(
+                passenger_id=passenger_id
+            ).order_by('-ride_date')
+            data = []
+            for r in rides:
+                # 由於模型只有 ride_date (DateTimeField)，我們從中提取時間
+                ride_time_str = r.ride_date.strftime('%H:%M') if r.ride_date else None
+                data.append({
+                    'ride_id': r.ride_id,
+                    'ride_date': r.ride_date.strftime('%Y-%m-%d') if r.ride_date else None,
+                    'ride_time': ride_time_str,
+                    'pickup_address': r.pickup_address,
+                    'dropoff_address': r.dropoff_address,
+                    'is_subsidized': r.is_subsidized,
+                    'status': r.status,
+                    'driver_name': r.driver.driver_name if r.driver else None,
+                    'ride_purpose': r.ride_purpose,
+                })
+            return Response(data)
+        except Exception as e:
+            return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+# ---------- 6.1.3 異動紀錄查詢 (Scenario 6) ----------
+class AdminPassengerAuditLogsView(APIView):
+    def get(self, request, passenger_id):
+        try:
+            from ..models import PassengerAuditLogs
+            logs = PassengerAuditLogs.objects.filter(
+                passenger_id=passenger_id
+            ).order_by('-created_at')
+            data = [{
+                'log_id': log.log_id,
+                'action_type': log.action_type,
+                'changed_fields': log.changed_fields,
+                'created_at': log.created_at,
+                'action_by': log.action_by.user_name if log.action_by else '管理員'
+            } for log in logs]
+            return Response(data)
+        except Exception as e:
+            return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 # ---------- 6.1.3 停用/啟用帳號 ----------
 class AdminPassengerToggleStatusView(APIView):
@@ -983,6 +1057,8 @@ class AdminPassengerToggleStatusView(APIView):
             return Response({'status': 'success', 'account_status': status_msg})
         except Passengers.DoesNotExist:
             return Response({'error': 'Passenger not found'}, status=http_status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 # ==========================================

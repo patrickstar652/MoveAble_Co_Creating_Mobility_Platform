@@ -21,6 +21,9 @@ export default function AdminPassengerManagement() {
   const [selectedPassenger, setSelectedPassenger] = useState(null);
   const [detailData, setDetailData] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
+  const [detailTab, setDetailTab] = useState('info');
+  const [detailRides, setDetailRides] = useState(null);
+  const [detailAuditLogs, setDetailAuditLogs] = useState(null);
   
   const [formData, setFormData] = useState({
     passenger_name: '', phone: '', id_number: '',
@@ -58,9 +61,32 @@ export default function AdminPassengerManagement() {
     try {
       const res = await axios.get(`${API_BASE}/admin/passengers/${id}/`);
       setDetailData(res.data);
+      setDetailTab('info');
+      setDetailRides(null);
+      setDetailAuditLogs(null);
       setShowDetailModal(true);
     } catch (err) {
       alert('無法載入乘客詳情');
+    }
+  };
+
+  const fetchDetailRides = async (id) => {
+    try {
+      const res = await axios.get(`${API_BASE}/admin/passengers/${id}/rides/`);
+      setDetailRides(res.data);
+    } catch (err) {
+      console.error(err);
+      setDetailRides([]);
+    }
+  };
+
+  const fetchDetailAuditLogs = async (id) => {
+    try {
+      const res = await axios.get(`${API_BASE}/admin/passengers/${id}/audit-logs/`);
+      setDetailAuditLogs(res.data);
+    } catch (err) {
+      console.error(err);
+      setDetailAuditLogs([]);
     }
   };
 
@@ -493,89 +519,229 @@ export default function AdminPassengerManagement() {
         </div>
       )}
 
-      {/* ==================== Modal: Detail ==================== */}
+      {/* ==================== Modal: Detail (Tabbed) ==================== */}
       {showDetailModal && detailData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl bg-white shadow-2xl flex flex-col">
+          <div className="w-full max-w-3xl max-h-[90vh] rounded-2xl bg-white shadow-2xl flex flex-col">
             <div className="flex items-center justify-between border-b p-6">
               <h2 className="text-xl font-bold text-slate-900">乘客 {detailData.passenger_name} 詳細資訊</h2>
-              <button onClick={() => setShowDetailModal(false)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100">
+              <button onClick={() => { setShowDetailModal(false); setDetailTab('info'); }} className="rounded-full p-1 text-slate-400 hover:bg-slate-100">
                 <X size={20} />
               </button>
             </div>
+
+            {/* Tabs */}
+            <div className="flex border-b border-slate-200 bg-slate-50/50 px-6">
+              {[
+                { key: 'info', label: '基本資料' },
+                { key: 'rides', label: '搭乘紀錄' },
+                { key: 'audit', label: '異動紀錄' },
+              ].map(tab => (
+                <button
+                  key={tab.key}
+                  onClick={() => {
+                    setDetailTab(tab.key);
+                    if (tab.key === 'rides' && detailRides === null) fetchDetailRides(detailData.passenger_id);
+                    if (tab.key === 'audit' && detailAuditLogs === null) fetchDetailAuditLogs(detailData.passenger_id);
+                  }}
+                  className={`px-5 py-3 text-sm font-bold transition-colors relative ${
+                    detailTab === tab.key
+                      ? 'text-blue-600'
+                      : 'text-slate-400 hover:text-slate-600'
+                  }`}
+                >
+                  {tab.label}
+                  {detailTab === tab.key && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-t" />
+                  )}
+                </button>
+              ))}
+            </div>
             
-            <div className="p-6 overflow-y-auto space-y-6">
-              {/* Account Status */}
-              <div className="flex items-center gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
-                <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
-                  <UserCog size={24} />
+            <div className="p-6 overflow-y-auto flex-1">
+              {/* ===== Tab 1: 基本資料 ===== */}
+              {detailTab === 'info' && (
+                <div className="space-y-6">
+                  {/* Account Status */}
+                  <div className="flex items-center gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                    <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                      <UserCog size={24} />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-800">{detailData.passenger_name}</h3>
+                      <div className="flex items-center gap-2 mt-1">
+                        {detailData.account_active ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                            <Check size={10} /> 帳號啟用中
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
+                            <Ban size={10} /> 帳號已停用
+                          </span>
+                        )}
+                        <span className="text-xs text-slate-500">建立時間：{formatDate(detailData.created_at)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Data grid */}
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-xs font-bold text-slate-500 uppercase">聯絡電話</p>
+                        <p className="font-medium text-slate-900">{detailData.phone || '—'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-500 uppercase">身分證字號</p>
+                        <p className="font-medium text-slate-900">{detailData.id_number || '—'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-500 uppercase">指定司機</p>
+                        <p className="font-medium text-slate-900">{detailData.preferred_driver_name || '無'}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-xs font-bold text-slate-500 uppercase">長照資格</p>
+                        <p className="font-medium text-slate-900">
+                          {detailData.is_ltc_eligible ? `✅ 是 (${detailData.ltc_subsidy_type})` : '❌ 否 (一般自費)'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-500 uppercase">主要陪同者</p>
+                        <p className="font-medium text-slate-900">{detailData.companion_name || '無'}</p>
+                        {detailData.companion_phone && <p className="text-xs text-slate-500 mt-0.5">{detailData.companion_phone}</p>}
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-500 uppercase">歷史搭乘次數</p>
+                        <p className="font-medium text-slate-900">{detailData.rides_count} 趟 <span className="text-xs text-slate-400">(含補助 {detailData.subsidized_rides_count} 趟)</span></p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase mb-1">住家地址</p>
+                    <p className="font-medium text-slate-900 p-3 bg-slate-50 rounded-lg">{detailData.home_address || '—'}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase mb-1">備註 / 身體狀況</p>
+                    <p className="text-sm text-slate-700 p-3 bg-slate-50 rounded-lg whitespace-pre-wrap">{detailData.notes || '—'}</p>
+                  </div>
                 </div>
+              )}
+
+              {/* ===== Tab 2: 搭乘紀錄 (Scenario 5) ===== */}
+              {detailTab === 'rides' && (
                 <div>
-                  <h3 className="text-lg font-bold text-slate-800">{detailData.passenger_name}</h3>
-                  <div className="flex items-center gap-2 mt-1">
-                    {detailData.account_active ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        <Check size={10} /> 帳號啟用中
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
-                        <Ban size={10} /> 帳號已停用
-                      </span>
-                    )}
-                    <span className="text-xs text-slate-500">建立時間：{formatDate(detailData.created_at)}</span>
-                  </div>
+                  {/* Scenario 5: 不具長照資格時隱藏補助資訊 */}
+                  {!detailData.is_ltc_eligible && (
+                    <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800 font-medium">
+                      此乘客為一般自費乘客，以下僅顯示自費搭乘紀錄。
+                    </div>
+                  )}
+
+                  {detailRides === null ? (
+                    <div className="p-8 text-center text-slate-400">載入中...</div>
+                  ) : detailRides.length === 0 ? (
+                    <div className="p-8 text-center text-slate-400">此乘客目前無搭乘紀錄</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm whitespace-nowrap">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                          <tr>
+                            <th className="px-4 py-3">搭乘日期</th>
+                            <th className="px-4 py-3">時間</th>
+                            <th className="px-4 py-3">上車地點</th>
+                            <th className="px-4 py-3">下車地點</th>
+                            {/* Scenario 5: 有長照才顯示補助欄 */}
+                            {detailData.is_ltc_eligible && <th className="px-4 py-3">補助</th>}
+                            <th className="px-4 py-3">司機</th>
+                            <th className="px-4 py-3">狀態</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {detailRides.map(ride => (
+                            <tr key={ride.ride_id} className="hover:bg-slate-50">
+                              <td className="px-4 py-3 font-medium text-slate-800">{ride.ride_date}</td>
+                              <td className="px-4 py-3 text-slate-600">{ride.ride_time || '—'}</td>
+                              <td className="px-4 py-3 text-slate-600 max-w-[200px] truncate">{ride.pickup_address || '—'}</td>
+                              <td className="px-4 py-3 text-slate-600 max-w-[200px] truncate">{ride.dropoff_address || '—'}</td>
+                              {detailData.is_ltc_eligible && (
+                                <td className="px-4 py-3">
+                                  {ride.is_subsidized ? (
+                                    <span className="inline-block px-2 py-0.5 rounded text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">長照補助</span>
+                                  ) : (
+                                    <span className="inline-block px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">自費</span>
+                                  )}
+                                </td>
+                              )}
+                              <td className="px-4 py-3 text-slate-600">{ride.driver_name || '—'}</td>
+                              <td className="px-4 py-3">
+                                <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold ${
+                                  ride.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                                  ride.status === 'cancelled' ? 'bg-red-50 text-red-700 border border-red-200' :
+                                  'bg-slate-100 text-slate-600 border border-slate-200'
+                                }`}>
+                                  {ride.status === 'completed' ? '已完成' :
+                                   ride.status === 'cancelled' ? '已取消' :
+                                   ride.status === 'pending' ? '待處理' :
+                                   ride.status === 'assigned' ? '已指派' :
+                                   ride.status || '—'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
 
-              {/* Data grid */}
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div className="space-y-4">
-                  <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase">聯絡電話</p>
-                    <p className="font-medium text-slate-900">{detailData.phone || '—'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase">身分證字號</p>
-                    <p className="font-medium text-slate-900">{detailData.id_number || '—'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase">指定司機</p>
-                    <p className="font-medium text-slate-900">{detailData.preferred_driver_name || '無'}</p>
-                  </div>
+              {/* ===== Tab 3: 異動紀錄 (Scenario 6) ===== */}
+              {detailTab === 'audit' && (
+                <div>
+                  {detailAuditLogs === null ? (
+                    <div className="p-8 text-center text-slate-400">載入中...</div>
+                  ) : detailAuditLogs.length === 0 ? (
+                    <div className="p-8 text-center text-slate-400">此乘客目前無異動紀錄</div>
+                  ) : (
+                    <div className="space-y-4">
+                      {detailAuditLogs.map(log => (
+                        <div key={log.log_id} className="flex gap-4 items-start p-4 bg-slate-50 rounded-xl border border-slate-200">
+                          <div className="mt-1 h-3 w-3 shrink-0 rounded-full bg-blue-500" />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-slate-800">
+                                {log.action_type === 'ltc_eligibility_change' ? '長照資格異動' : log.action_type}
+                              </span>
+                              <span className="text-xs text-slate-400">{formatDate(log.created_at)}</span>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-1">操作人：{log.action_by}</p>
+                            {log.changed_fields && (
+                              <div className="mt-2 p-3 bg-white rounded-lg border border-slate-100 text-xs">
+                                {Object.entries(log.changed_fields).map(([field, values]) => (
+                                  <div key={field} className="flex items-center gap-2 py-1">
+                                    <span className="font-bold text-slate-600">{field === 'is_ltc_eligible' ? '長照資格' : field}：</span>
+                                    <span className="text-red-500 line-through">{String(values.old === true ? '是' : values.old === false ? '否' : values.old)}</span>
+                                    <span className="text-slate-400">→</span>
+                                    <span className="text-emerald-600 font-bold">{String(values.new === true ? '是' : values.new === false ? '否' : values.new)}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="space-y-4">
-                  <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase">長照資格</p>
-                    <p className="font-medium text-slate-900">
-                      {detailData.is_ltc_eligible ? `✅ 是 (${detailData.ltc_subsidy_type})` : '❌ 否 (一般自費)'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase">主要陪同者</p>
-                    <p className="font-medium text-slate-900">{detailData.companion_name || '無'}</p>
-                    {detailData.companion_phone && <p className="text-xs text-slate-500 mt-0.5">{detailData.companion_phone}</p>}
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase">歷史搭乘次數</p>
-                    <p className="font-medium text-slate-900">{detailData.rides_count} 趟 <span className="text-xs text-slate-400">(含補助 {detailData.subsidized_rides_count} 趟)</span></p>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold text-slate-500 uppercase mb-1">住家地址</p>
-                <p className="font-medium text-slate-900 p-3 bg-slate-50 rounded-lg">{detailData.home_address || '—'}</p>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold text-slate-500 uppercase mb-1">備註 / 身體狀況</p>
-                <p className="text-sm text-slate-700 p-3 bg-slate-50 rounded-lg whitespace-pre-wrap">{detailData.notes || '—'}</p>
-              </div>
-
+              )}
             </div>
 
             <div className="border-t p-6 bg-slate-50 rounded-b-2xl">
-              <button onClick={() => setShowDetailModal(false)} className="w-full rounded-lg bg-slate-200 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-300 transition-colors">關閉</button>
+              <button onClick={() => { setShowDetailModal(false); setDetailTab('info'); }} className="w-full rounded-lg bg-slate-200 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-300 transition-colors">關閉</button>
             </div>
           </div>
         </div>

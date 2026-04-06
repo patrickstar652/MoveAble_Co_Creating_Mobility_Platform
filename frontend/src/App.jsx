@@ -133,10 +133,6 @@ const router = createBrowserRouter([
     element: <TeamStatus />,
   },
   {
-    path: "/admin/team-split",
-    element: <AdminTeamSplit />,
-  },
-  {
     path: "/admin/districts",
     element: <AdminDistricts />,
   },

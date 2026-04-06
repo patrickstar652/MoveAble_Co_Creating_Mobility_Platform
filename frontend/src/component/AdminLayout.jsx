@@ -65,7 +65,6 @@ const AdminLayout = ({ children, title = "後台管理" }) => {
     if (path === "/admin/teams") {
       return (
         location.pathname === "/admin/teams" ||
-        location.pathname === "/admin/team-split" ||
         location.pathname === "/admin/districts"
       );
     }

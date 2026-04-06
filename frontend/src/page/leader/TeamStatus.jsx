@@ -502,8 +502,7 @@ export default function TeamSettings() {
                                 <span>
                                   小組乘客總數（
                                   {teamDetail.total_passenger_count}
-                                  ）已超過上限 150 人，建議走【6.2
-                                  拆組審核】流程
+                                  ）已超過上限 150 人，建議重新調整小組合併與區域分配
                                 </span>
                               </div>
                             )}

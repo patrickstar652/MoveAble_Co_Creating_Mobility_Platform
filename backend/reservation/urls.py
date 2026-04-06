@@ -49,6 +49,8 @@ from .views.admin_views import (
     AdminPassengerListView,
     AdminPassengerToggleStatusView,
     AdminPassengerUpdateView,
+    AdminPassengerRidesView,
+    AdminPassengerAuditLogsView,
     AdminRideAssignView,
     AdminRideCancelView,
     AdminRideCreateView,
@@ -239,6 +241,16 @@ urlpatterns = [
         "admin/passengers/<int:passenger_id>/toggle-status/",
         AdminPassengerToggleStatusView.as_view(),
         name="admin-passenger-toggle-status",
+    ),
+    path(
+        "admin/passengers/<int:passenger_id>/rides/",
+        AdminPassengerRidesView.as_view(),
+        name="admin-passenger-rides",
+    ),
+    path(
+        "admin/passengers/<int:passenger_id>/audit-logs/",
+        AdminPassengerAuditLogsView.as_view(),
+        name="admin-passenger-audit-logs",
     ),
 
     # Notifications
