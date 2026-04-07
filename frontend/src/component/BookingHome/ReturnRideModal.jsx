@@ -13,7 +13,7 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
     const [returnPickupCoords, setReturnPickupCoords] = useState(null);
     const [returnDropoffCoords, setReturnDropoffCoords] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
+
     // Map Picker State
     const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
     const [mapPickerTarget, setMapPickerTarget] = useState('pickup');
@@ -27,7 +27,7 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
         if (isOpen && returnTripTarget) {
             setReturnPickup(returnTripTarget.dropoff_address || "");
             setReturnDropoff(returnTripTarget.pickup_address || "");
-            
+
             if (returnTripTarget.dropoff_lat != null && returnTripTarget.dropoff_lng != null) {
                 setReturnPickupCoords({ lat: returnTripTarget.dropoff_lat, lng: returnTripTarget.dropoff_lng });
             }
@@ -54,7 +54,7 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
                 pickup_lng: returnPickupCoords?.lng || null,
                 dropoff_lat: returnDropoffCoords?.lat || null,
                 dropoff_lng: returnDropoffCoords?.lng || null,
-                ride_date: dayjs().toISOString(),
+                ride_date: dayjs().format('YYYY-MM-DDTHH:mm:ss'),
                 ride_purpose: (returnTripTarget.ride_purpose === 'medical' || returnTripTarget.ride_purpose === '醫療') ? 'medical' : 'non_medical',
                 is_subsidized: returnTripTarget.is_subsidized || false,
                 companion: returnTripTarget.companion,
@@ -66,13 +66,13 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
 
             const res = await axios.post(`${API_BASE_URL}/reservations/`, payload);
             const newRideId = res.data.ride_id;
-            
+
             onClose();
-            navigate('/booking/pending', { 
-                state: { 
-                    rideId: newRideId, 
-                    form: { 
-                        ...payload, 
+            navigate('/booking/pending', {
+                state: {
+                    rideId: newRideId,
+                    form: {
+                        ...payload,
                         passenger_name: returnTripTarget.passenger_name || returnTripTarget.passenger?.passenger_name || user?.passenger_name || user?.name || user?.user_name || "我的行程",
                         pickup_location: returnPickup,
                         dropoff_location: returnDropoff,
@@ -81,8 +81,8 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
                         special_needs: (returnTripTarget.need_stair || returnTripTarget.rawData?.need_stair) ? ["需要爬梯機"] : [],
                         need_stair: returnTripTarget.need_stair || returnTripTarget.rawData?.need_stair || false,
                         purpose: payload.ride_purpose
-                    } 
-                } 
+                    }
+                }
             });
         } catch (error) {
             console.error("Failed to call return ride:", error);
@@ -159,7 +159,6 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
                         />
                         {returnPickupCoords && (
                             <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
-                                <MapPin size={10} /> 已選取座標：{returnPickupCoords.lat.toFixed(4)}, {returnPickupCoords.lng.toFixed(4)}
                             </p>
                         )}
                     </div>
@@ -184,7 +183,6 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
                         />
                         {returnDropoffCoords && (
                             <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
-                                <MapPin size={10} /> 已選取座標：{returnDropoffCoords.lat.toFixed(4)}, {returnDropoffCoords.lng.toFixed(4)}
                             </p>
                         )}
                     </div>
