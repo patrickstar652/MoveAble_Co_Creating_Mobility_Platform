@@ -171,10 +171,10 @@ REST_FRAMEWORK = {
     'UNAUTHENTICATED_USER': None,
 }
 
-# 1. 授權 Python 讀取資料夾 (這段絕對不能刪！)
+# 1. 授權 Python 讀取資料夾 (這段絕對不能刪！)Windows版
 if os.name == 'nt':
     GDAL_LIBRARY_PATH = r'C:\OSGeo4W\bin\gdal312.dll' # 記得確認 308 這個數字對不對
-GEOS_LIBRARY_PATH = r'C:\OSGeo4W\bin\geos_c.dll'
+    GEOS_LIBRARY_PATH = r'C:\OSGeo4W\bin\geos_c.dll'
    
 
 # 2. 指定正確的 DLL 檔名 (請依資料夾實際看到的數字修改，很可能是 35)

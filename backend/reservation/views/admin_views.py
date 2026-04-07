@@ -93,12 +93,8 @@ class AdminDriverListView(APIView):
             ).count()
             kpi_pct = round(completed / 13 * 100, 1) if 13 > 0 else 0
 
-            # 帳號狀態 — 以 user 存在且有密碼為「啟用」
-            account_active = True
-            if d.user:
-                account_active = bool(d.user.password_hash) and d.user.password_hash != 'DISABLED'
-            else:
-                account_active = False
+            # 帳號狀態
+            account_active = d.user.is_active if d.user else False
 
             data.append({
                 'driver_id': d.driver_id,
@@ -292,15 +288,12 @@ class AdminDriverToggleStatusView(APIView):
             return Response({'error': '此司機無關聯帳號'}, status=400)
 
         if active:
-            # 啟用 — 恢復密碼（此處簡化處理）
-            if driver.user.password_hash == 'DISABLED':
-                driver.user.password_hash = 'temp_password'
+            driver.user.is_active = True
             driver.user.updated_at = timezone.now()
             driver.user.save()
             return Response({'status': 'success', 'message': '帳號已啟用', 'active': True})
         else:
-            # 停用
-            driver.user.password_hash = 'DISABLED'
+            driver.user.is_active = False
             driver.user.updated_at = timezone.now()
             driver.user.save()
             return Response({'status': 'success', 'message': '帳號已停用', 'active': False})
@@ -731,7 +724,7 @@ class AdminAvailableDriversView(APIView):
             qs = qs.filter(has_stair_climber=True)
 
         # 排除帳號停用的
-        qs = qs.exclude(user__password_hash='DISABLED')
+        qs = qs.filter(user__is_active=True)
 
         data = []
         for d in qs:
@@ -788,11 +781,7 @@ class AdminPassengerListView(APIView):
                 primary_companion = Companions.objects.filter(user=p.user).first()
 
             # Account status
-            account_active = True
-            if p.user:
-                account_active = bool(p.user.password_hash) and p.user.password_hash != 'DISABLED'
-            else:
-                account_active = False
+            account_active = p.user.is_active if p.user else False
 
             data.append({
                 'passenger_id': p.passenger_id,
@@ -824,11 +813,7 @@ class AdminPassengerDetailView(APIView):
             if p.user:
                 primary_companion = Companions.objects.filter(user=p.user).first()
 
-            account_active = True
-            if p.user:
-                account_active = bool(p.user.password_hash) and p.user.password_hash != 'DISABLED'
-            else:
-                account_active = False
+            account_active = p.user.is_active if p.user else False
 
             # Rides stat
             rides_count = Rides.objects.filter(passenger_id=passenger_id).count()
@@ -1046,11 +1031,11 @@ class AdminPassengerToggleStatusView(APIView):
             if not p.user:
                 return Response({'error': 'Passenger has no base user account'}, status=http_status.HTTP_400_BAD_REQUEST)
 
-            if p.user.password_hash == 'DISABLED':
-                p.user.password_hash = '123456'
+            if not p.user.is_active:
+                p.user.is_active = True
                 status_msg = 'activated'
             else:
-                p.user.password_hash = 'DISABLED'
+                p.user.is_active = False
                 status_msg = 'disabled'
 
             p.user.save()

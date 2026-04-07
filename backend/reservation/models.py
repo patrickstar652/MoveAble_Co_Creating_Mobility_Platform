@@ -103,6 +103,7 @@ class Users(models.Model):
         choices=UserRoleEnum.choices,
         default=UserRoleEnum.PASSENGER,
     )
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
 

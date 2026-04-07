@@ -100,6 +100,13 @@ class LoginView(APIView):
                 'message': '查無此用戶'
             }, status=404)
 
+        # 檢查帳號是否已被停權
+        if not user.is_active:
+            return Response({
+                'status': 'error',
+                'message': '您的帳號已被停權，請洽管理員'
+            }, status=403)
+
         # 簡易密碼驗證
         if user.password_hash != password:
             return Response({
