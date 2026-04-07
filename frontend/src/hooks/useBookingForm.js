@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 
 const STAIR_NEED_LABEL = "需要爬梯機";
 const DEFAULT_PICKUP_CATEGORY = "住家";
-const DEFAULT_DROPOFF_CATEGORY = "醫療院所";
+const DEFAULT_DROPOFF_CATEGORY = "醫院診所";
 
 const buildRidePayload = ({ form, selectedPassengerId, initialPassengerData }) => {
     const dateStr = dayjs(form.pickup_date).format("YYYY-MM-DD");
