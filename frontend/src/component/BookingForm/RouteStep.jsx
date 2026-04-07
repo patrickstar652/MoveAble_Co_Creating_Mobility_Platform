@@ -3,7 +3,7 @@ import { History, MapPin, Clock, Navigation, Star, ArrowUpDown, Shield, Home, Bu
 import { DatePicker, TimePicker } from '@mui/x-date-pickers';
 import { renderTimeViewClock } from '@mui/x-date-pickers/timeViewRenderers';
 import LocationPicker from "../../component/LocationPicker";
-import CommonLocationModal from "../BookingHome/CommonLocationModal"; 
+import CommonLocationModal from "../BookingHome/CommonLocationModal";
 
 const RouteStep = ({
     form,
@@ -20,8 +20,8 @@ const RouteStep = ({
     const [locationTarget, setLocationTarget] = useState('pickup');
 
     const { updateField, swapLocations } = actions;
-    const { 
-        savePickupAsFrequent, setSavePickupAsFrequent, 
+    const {
+        savePickupAsFrequent, setSavePickupAsFrequent,
         saveDropoffAsFrequent, setSaveDropoffAsFrequent,
         selectedPickupLoc, setSelectedPickupLoc,
         selectedDropoffLoc, setSelectedDropoffLoc
@@ -144,7 +144,9 @@ const RouteStep = ({
                                 <div className="flex items-center justify-between"><label className="text-xs font-black text-slate-400 uppercase tracking-widest">起點 (上車)</label><button type="button" onClick={() => { setLocationTarget('pickup'); setShowLocationModal(true); }} className="text-[11px] font-black text-blue-600 flex items-center gap-1 hover:underline"><Star size={12} fill="currentColor" /> 常用地點</button></div>
                                 <div className="flex gap-2">
                                     <select value={form.pickup_category} onChange={e => updateField('pickup_category', e.target.value)} className="w-32 bg-slate-50 border-none rounded-xl py-2.5 px-3 text-xs font-black text-slate-700 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition-all cursor-pointer">
-                                        <option value="住家">🏠 住家</option><option value="醫院診所">🏥 醫院</option><option value="其他">📍 其他</option>
+                                        <option value="住家">🏠 住家</option>
+                                        <option value="醫院診所">🏥 醫院診所</option>
+                                        <option value="其他">📍 其他</option>
                                     </select>
                                     <input type="text" readOnly value={form.pickup_location} onClick={() => setShowMapPickup(true)} placeholder="請選擇上車地點..." className="flex-1 bg-slate-50 rounded-xl py-3 px-4 font-bold text-sm text-slate-800 transition-all cursor-pointer hover:bg-slate-100" />
                                 </div>
@@ -166,7 +168,9 @@ const RouteStep = ({
                                 <div className="flex items-center justify-between"><label className="text-xs font-black text-slate-400 uppercase tracking-widest">終點 (下車)</label><button type="button" onClick={() => { setLocationTarget('dropoff'); setShowLocationModal(true); }} className="text-[11px] font-black text-rose-600 flex items-center gap-1 hover:underline"><Star size={12} fill="currentColor" /> 常用地點</button></div>
                                 <div className="flex gap-2">
                                     <select value={form.dropoff_category} onChange={e => updateField('dropoff_category', e.target.value)} className="w-32 bg-slate-50 border-none rounded-xl py-2.5 px-3 text-xs font-black text-slate-700 focus:bg-white focus:ring-2 focus:ring-rose-100 transition-all cursor-pointer">
-                                        <option value="住家">🏠 住家</option><option value="醫院診所">🏥 醫院</option><option value="其他">📍 其他</option>
+                                        <option value="住家">🏠 住家</option>
+                                        <option value="醫院診所">🏥 醫院診所</option>
+                                        <option value="其他">📍 其他</option>
                                     </select>
                                     <input type="text" readOnly value={form.dropoff_location} onClick={() => setShowMapDropoff(true)} placeholder="要去哪裡？" className="flex-1 bg-slate-50 rounded-xl py-3 px-4 font-bold text-sm text-slate-800 transition-all cursor-pointer hover:bg-slate-100" />
                                 </div>
@@ -191,14 +195,14 @@ const RouteStep = ({
 
             {/* Modals */}
             {showMapPickup && (
-                <LocationPicker 
-                    onSelect={loc => { updateField('pickup_location', loc.address); updateField('pickup_lat', loc.lat); updateField('pickup_lng', loc.lng); setSelectedPickupLoc(null); setShowMapPickup(false); }} 
+                <LocationPicker
+                    onSelect={loc => { updateField('pickup_location', loc.address); updateField('pickup_lat', loc.lat); updateField('pickup_lng', loc.lng); setSelectedPickupLoc(null); setShowMapPickup(false); }}
                     onClose={() => setShowMapPickup(false)} initialLocation={form.pickup_lat ? { lat: form.pickup_lat, lng: form.pickup_lng } : null} initialAddress={form.pickup_location}
                 />
             )}
             {showMapDropoff && (
-                <LocationPicker 
-                    onSelect={loc => { updateField('dropoff_location', loc.address); updateField('dropoff_lat', loc.lat); updateField('dropoff_lng', loc.lng); setSelectedDropoffLoc(null); setShowMapDropoff(false); }} 
+                <LocationPicker
+                    onSelect={loc => { updateField('dropoff_location', loc.address); updateField('dropoff_lat', loc.lat); updateField('dropoff_lng', loc.lng); setSelectedDropoffLoc(null); setShowMapDropoff(false); }}
                     onClose={() => setShowMapDropoff(false)} initialLocation={form.dropoff_lat ? { lat: form.dropoff_lat, lng: form.dropoff_lng } : null} initialAddress={form.dropoff_location}
                 />
             )}
