@@ -536,7 +536,21 @@ export default function AdminRideOrders() {
               <div className="grid gap-5 md:grid-cols-2">
                 <div className="space-y-1.5 md:col-span-2">
                   <label className="text-sm font-semibold text-slate-700">選擇乘客 *</label>
-                  <select value={createForm.passenger_id} onChange={e => setCreateForm({ ...createForm, passenger_id: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
+                  <select
+                    value={createForm.passenger_id}
+                    onChange={e => {
+                      const pid = e.target.value;
+                      const p = passengers.find(x => String(x.passenger_id) === String(pid));
+                      const ltc = p ? p.is_ltc_eligible : false;
+                      setCreateForm({
+                        ...createForm,
+                        passenger_id: pid,
+                        ride_purpose: ltc ? 'medical' : 'non_medical',
+                        is_subsidized: ltc
+                      });
+                    }}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  >
                     <option value="">請選擇乘客</option>
                     {passengers.map(p => (
                       <option key={p.passenger_id} value={p.passenger_id}>{p.passenger_name} ({p.phone})</option>
@@ -549,7 +563,19 @@ export default function AdminRideOrders() {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-slate-700">乘車用途</label>
-                  <select value={createForm.ride_purpose} onChange={e => setCreateForm({ ...createForm, ride_purpose: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
+                  <select
+                    value={createForm.ride_purpose}
+                    disabled={!passengers.find(x => String(x.passenger_id) === String(createForm.passenger_id))?.is_ltc_eligible}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setCreateForm({
+                        ...createForm,
+                        ride_purpose: val,
+                        is_subsidized: val === 'medical'
+                      });
+                    }}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
+                  >
                     <option value="non_medical">一般/非就醫</option>
                     <option value="medical">就醫</option>
                   </select>
@@ -577,9 +603,14 @@ export default function AdminRideOrders() {
                     <input type="checkbox" checked={createForm.need_stair} onChange={e => setCreateForm({ ...createForm, need_stair: e.target.checked })} className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
                     <span className="text-sm font-medium text-slate-700">需要爬梯機</span>
                   </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={createForm.is_subsidized} onChange={e => setCreateForm({ ...createForm, is_subsidized: e.target.checked })} className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-                    <span className="text-sm font-medium text-slate-700">使用長照補助</span>
+                  <label className="flex items-center gap-2 cursor-not-allowed opacity-70">
+                    <input
+                      type="checkbox"
+                      checked={createForm.is_subsidized}
+                      readOnly
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-not-allowed"
+                    />
+                    <span className="text-sm font-medium text-slate-700">使用長照補助 (由用途自動判定)</span>
                   </label>
                 </div>
                 

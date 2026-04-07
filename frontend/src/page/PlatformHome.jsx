@@ -3,10 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { Car, Briefcase, RefreshCcw, ArrowRight, Star, Shield, Clock, MapPin, User, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
+import { getHomePathFromUser } from '../utils/auth';
 
 export default function PlatformHome() {
     const { isLoggedIn, user } = useAuth();
     const navigate = useNavigate();
+
+    // 如果使用者已登入，自動跳轉到對應角色的首頁
+    useEffect(() => {
+        if (isLoggedIn && user) {
+            navigate(getHomePathFromUser(user), { replace: true });
+        }
+    }, [isLoggedIn, user, navigate]);
 
     // 判斷角色
     // 回程狀態

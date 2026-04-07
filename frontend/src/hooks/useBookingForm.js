@@ -146,7 +146,7 @@ export function useBookingForm(registry, options = {}) {
                     purpose: data.is_ltc_eligible ? "medical" : "non_medical",
                     special_needs: data.need_stair ? [STAIR_NEED_LABEL] : [],
                     special_notes: data.note || data.notes || "",
-                    is_subsidized: false,
+                    is_subsidized: data.is_ltc_eligible, // 醫療目的則補助為真
                     companions: [],
                 }));
             } catch (err) {
@@ -159,6 +159,12 @@ export function useBookingForm(registry, options = {}) {
     const updateField = useCallback((field, value) => {
         setForm((prev) => {
             const next = { ...prev, [field]: value };
+            
+            // 強制業務邏輯：醫療目的 = 必定補助；非醫療 = 必定自費
+            if (field === "purpose") {
+                next.is_subsidized = (value === "medical");
+            }
+
             if (field === "pickup_date") {
                 if (value.isSame(min24h, "day") && next.pickup_time.isBefore(min24h)) {
                     next.pickup_time = min24h;
