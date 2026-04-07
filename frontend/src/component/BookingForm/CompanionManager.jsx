@@ -82,7 +82,7 @@ const CompanionManager = ({
     };
 
     const addNew = async () => {
-        if (!newCompanion.name.trim() || !newCompanion.phone.trim()) return;
+        if (!newCompanion.name.trim()) return;
         try {
             setIsAddingCompanion(true);
             const res = await axios.post("/companions/", {
