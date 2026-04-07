@@ -41,6 +41,8 @@ export default function PassengerModal({
     });
 
     const [showMap, setShowMap] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isSaved, setIsSaved] = useState(false);
     const [driverQuery, setDriverQuery] = useState({
         status: 'idle', // 'idle', 'loading', 'success', 'error'
         name: '',
@@ -56,20 +58,20 @@ export default function PassengerModal({
     useEffect(() => {
         if (isOpen && initialData) {
             setPassengerForm({
-                passenger_id: initialData.passenger_id, // include ID for updates
-                name: initialData.passenger_name || '',
+                passenger_id: initialData.passenger_id || initialData.id,
+                name: initialData.passenger_name || initialData.name || '',
                 phone: initialData.phone || initialData.passenger_phone || '',
-                address: initialData.home_address || '',
-                lat: initialData.home_lat || null,
-                lng: initialData.home_lng || null,
-                preferred_driver_id: initialData.preferred_driver || '',
+                address: initialData.home_address || initialData.address || '',
+                lat: initialData.home_lat || initialData.lat || null,
+                lng: initialData.home_lng || initialData.lng || null,
+                preferred_driver_id: initialData.preferred_driver || initialData.preferred_driver_id || '',
                 need_stair: initialData.need_stair || false,
                 notes: initialData.notes || initialData.note || '',
-                is_longterm: !!initialData.is_ltc_eligible,
-                id_card: initialData.id_number || '',
+                is_longterm: !!(initialData.is_ltc_eligible || initialData.is_longterm),
+                id_card: initialData.id_number || initialData.id_card || '',
                 care_level: initialData.care_level || '',
-                social_status: initialData.ltc_subsidy_type || '',
-                driver_phone: initialData.preferred_driver_phone || '',
+                social_status: initialData.ltc_subsidy_type || initialData.social_status || '',
+                driver_phone: initialData.preferred_driver_phone || initialData.driver_phone || '',
                 preferred_driver_name: initialData.preferred_driver_name || '',
                 sameAsContact: false
             });
@@ -129,7 +131,7 @@ export default function PassengerModal({
         }
     };
 
-    const handleConfirm = () => {
+    const handleConfirm = async () => {
         if (!passengerForm.name.trim()) return alert("請填個案姓名！");
         if (!passengerForm.phone.trim() || !isPhoneValid(passengerForm.phone)) return alert("請填寫正確格式的聯絡電話！");
         if (!passengerForm.address.trim()) return alert("請填寫起始地/預設地址！");
@@ -144,7 +146,24 @@ export default function PassengerModal({
             return alert("指定司機查無此人或尚未查詢");
         }
 
-        onSave(passengerForm);
+        setIsSubmitting(true);
+        try {
+            const result = await onSave(passengerForm);
+            if (result?.success) {
+                setIsSaved(true);
+                // 1.5 秒後自動關閉
+                setTimeout(() => {
+                    setIsSaved(false);
+                    onClose();
+                }, 1500);
+            } else {
+                alert("儲存失敗，請稍後再試");
+            }
+        } catch (err) {
+            alert("儲存發生錯誤");
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     if (!isOpen) return null;
@@ -383,13 +402,41 @@ export default function PassengerModal({
                     </div>
                 </div>
 
-                <div className="p-5 border-t border-slate-100 bg-slate-50/50 grid grid-cols-2 gap-3 mt-auto">
-                    <button onClick={onClose} className="w-full py-3 rounded-xl font-bold text-sm text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 transition-colors">取消</button>
-                    {!isViewOnly ? (
-                        <button onClick={handleConfirm} className="w-full py-3 rounded-xl font-bold text-sm text-white bg-slate-900 hover:bg-slate-800 transition-colors shadow-md">{isEditMode ? "更新資料" : "確認儲存"}</button>
-                    ) : (
-                        <button onClick={() => setIsViewOnly(false)} className="w-full py-3 rounded-xl font-bold text-sm text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-md">進入編輯</button>
+                <div className="p-5 border-t border-slate-100 bg-slate-50/50 flex flex-col gap-3 mt-auto">
+                    {isSaved && (
+                        <div className="flex items-center justify-center gap-2 text-emerald-600 font-black text-sm py-1 animate-bounce">
+                            <CheckCircle2 size={16} /> 資料已更新完成！
+                        </div>
                     )}
+                    <div className="grid grid-cols-2 gap-3">
+                        <button 
+                            onClick={onClose} 
+                            disabled={isSubmitting}
+                            className="w-full py-3 rounded-xl font-bold text-sm text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                        >
+                            取消
+                        </button>
+                        {!isViewOnly ? (
+                            <button 
+                                onClick={handleConfirm} 
+                                disabled={isSubmitting || isSaved}
+                                className={`w-full py-3 rounded-xl font-bold text-sm text-white transition-all shadow-md flex items-center justify-center gap-2 ${
+                                    isSaved ? 'bg-emerald-500' : 'bg-slate-900 hover:bg-slate-800'
+                                } disabled:opacity-70`}
+                            >
+                                {isSubmitting ? (
+                                    <>
+                                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                        處理中...
+                                    </>
+                                ) : (
+                                    isSaved ? "更新成功" : (isEditMode ? "更新資料" : "確認儲存")
+                                )}
+                            </button>
+                        ) : (
+                            <button onClick={() => setIsViewOnly(false)} className="w-full py-3 rounded-xl font-bold text-sm text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-md">進入編輯</button>
+                        )}
+                    </div>
                 </div>
 
                 {showMap && (
