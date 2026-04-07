@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import {
-    User, Phone, Lock, CheckCircle2, Plus, Trash2,
+    User, Phone, Lock, CheckCircle2, Plus, Trash2, Edit2,
     MapPin, UserPlus, AlertCircle, ChevronRight, UserCircle
 } from 'lucide-react';
 import PassengerModal from '../component/PassengerModal';
@@ -38,6 +38,7 @@ export default function Register() {
     // State: 乘客資料 (Passenger Data)
     // ==========================================
     const [passengers, setPassengers] = useState([]);
+    const [editingPassenger, setEditingPassenger] = useState(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
 
 
@@ -93,8 +94,21 @@ export default function Register() {
     };
 
     const handleAddPassenger = (formData) => {
-        setPassengers(prev => [...prev, { ...formData, id: Date.now() }]);
+        if (editingPassenger) {
+            // Update existing
+            setPassengers(prev => prev.map(p => p.id === editingPassenger.id ? { ...formData, id: p.id } : p));
+            setEditingPassenger(null);
+        } else {
+            // Add new
+            setPassengers(prev => [...prev, { ...formData, id: Date.now() }]);
+        }
         setIsModalOpen(false);
+        return { success: true }; // Essential to prevent false "Storage Failed" alerts
+    };
+
+    const handleEditPassenger = (p) => {
+        setEditingPassenger(p);
+        setIsModalOpen(true);
     };
 
     const removePassenger = (idToRemove) => {
@@ -353,12 +367,22 @@ export default function Register() {
                                             </div>
                                         </div>
                                     </div>
-                                    <button
-                                        onClick={() => removePassenger(p.id)}
-                                        className="w-8 h-8 rounded-full flex items-center justify-center text-red-300 hover:text-red-500 hover:bg-red-50 transition-colors"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            onClick={() => handleEditPassenger(p)}
+                                            className="w-8 h-8 rounded-full flex items-center justify-center text-blue-300 hover:text-blue-500 hover:bg-blue-50 transition-colors"
+                                            title="編輯個案"
+                                        >
+                                            <Edit2 size={16} />
+                                        </button>
+                                        <button
+                                            onClick={() => removePassenger(p.id)}
+                                            className="w-8 h-8 rounded-full flex items-center justify-center text-red-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                                            title="刪除個案"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -386,8 +410,12 @@ export default function Register() {
             {/* Modal: Add Passenger */}
             <PassengerModal
                 isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
+                onClose={() => {
+                    setIsModalOpen(false);
+                    setEditingPassenger(null);
+                }}
                 onSave={handleAddPassenger}
+                initialData={editingPassenger}
                 contactInfo={{ name: contact.name, phone: contact.phone }}
             />
         </div>
