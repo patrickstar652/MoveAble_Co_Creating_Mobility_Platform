@@ -21,6 +21,7 @@ import InclusiveIcon from "./Home/icons/InclusiveIcon";
 import { useAuth } from "../context/AuthContext";
 import DriverProfileModal from "./DriverProfileModal";
 import { useRidesRealtime } from "../hooks/useRidesRealtime";
+import { useResponsiveView } from "../hooks/useResponsiveView";
 import {
   DRIVER_ROLE_ID,
   getRoleIdFromUser,
@@ -57,7 +58,7 @@ const getContactText = (user) =>
 
 const passengerNavItems = [
   { label: "首頁", path: "/booking", icon: Home },
-  { label: "立即叫車", path: "/booking/form", icon: Car },
+  { label: "預約搭車", path: "/booking/form", icon: Car },
   { label: "行程紀錄", path: "/history", icon: FileText },
   { label: "加值服務", path: "/value-added", icon: ShoppingBag },
 ];
@@ -73,6 +74,7 @@ const navItemsByRole = {
   [LEADER_ROLE_ID]: [
     { label: "行程管理", path: "/driver/schedule", icon: Calendar },
     { label: "司機接單", path: "/driver/orders", icon: ClipboardList },
+    { label: "拆組申請", path: "/leader/driver-request", icon: UserPlus },
     { label: "訂單分配", path: "/leader/dispatch", icon: ClipboardList },
     { label: "司機小組", path: "/leader/team-schedule", icon: Users },
   ],
@@ -129,6 +131,7 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isLoggedIn, logout } = useAuth();
+  const { isMobile } = useResponsiveView();
 
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -258,8 +261,8 @@ const Navbar = () => {
           <div className="rounded-lg bg-blue-600 p-1.5 text-white shadow-sm">
             <MapPin size={20} fill="currentColor" />
           </div>
-          <h1 className="truncate text-lg font-bold tracking-tight text-blue-900">
-            安心搭車行
+          <h1 className="truncate text-lg font-black tracking-tight text-blue-900">
+            {isMobile ? "安心搭車行" : "無障礙行動服務共創平台"}
           </h1>
         </div>
 
@@ -272,11 +275,10 @@ const Navbar = () => {
               <button
                 key={item.path}
                 onClick={() => navigate(item.path)}
-                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 transition-colors ${
-                  active
-                    ? "bg-blue-50 font-bold text-blue-600"
-                    : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
-                }`}
+                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 transition-colors ${active
+                  ? "bg-blue-50 font-bold text-blue-600"
+                  : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                  }`}
               >
                 <Icon size={18} />
                 <span>{item.label}</span>
@@ -322,25 +324,22 @@ const Navbar = () => {
                           <div
                             key={notification.notification_id}
                             onClick={() => handleNotificationClick(notification)}
-                            className={`cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 ${
-                              !notification.is_read ? "bg-blue-50/50" : ""
-                            }`}
+                            className={`cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 ${!notification.is_read ? "bg-blue-50/50" : ""
+                              }`}
                           >
                             <div className="flex items-start gap-3">
                               <div
-                                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                                  !notification.is_read
-                                    ? "bg-blue-500"
-                                    : "bg-slate-300"
-                                }`}
+                                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${!notification.is_read
+                                  ? "bg-blue-500"
+                                  : "bg-slate-300"
+                                  }`}
                               />
                               <div>
                                 <p
-                                  className={`text-sm ${
-                                    !notification.is_read
-                                      ? "font-semibold text-slate-900"
-                                      : "text-slate-600"
-                                  }`}
+                                  className={`text-sm ${!notification.is_read
+                                    ? "font-semibold text-slate-900"
+                                    : "text-slate-600"
+                                    }`}
                                 >
                                   {notification.title}
                                 </p>
@@ -451,6 +450,40 @@ const Navbar = () => {
         onClose={() => setShowProfileModal(false)}
         driverId={currentDriverId}
       />
+
+      {/* Mobile Bottom Navigation */}
+      {isMobile && isLoggedIn && (
+        <nav className="fixed bottom-0 left-0 right-0 z-[9999] h-[72px] border-t border-slate-100 bg-white shadow-[0_-4px_25px_-5px_rgba(0,0,0,0.1)] flex flex-col justify-center pb-safe animate-in slide-in-from-bottom-5 duration-300">
+          <div className="flex w-full items-center justify-around px-2">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = isItemActive(location.pathname, item.path);
+
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => navigate(item.path)}
+                  className={`flex flex-col items-center justify-center gap-1 min-w-[64px] transition-all active:scale-90 ${
+                    active ? "text-blue-600" : "text-slate-400"
+                  }`}
+                >
+                  <div className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition-all ${
+                    active ? "bg-blue-50" : "bg-transparent"
+                  }`}>
+                    <Icon size={22} strokeWidth={active ? 2.5 : 2} />
+                  </div>
+                  <span className={`text-[10px] font-black tracking-tighter ${
+                    active ? "opacity-100" : "opacity-80"
+                  }`}>
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </>
   );
 };
