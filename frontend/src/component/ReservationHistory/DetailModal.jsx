@@ -113,7 +113,7 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
             <div>
               <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">行程目的</div>
               <div className="text-sm font-bold text-slate-800">
-                {booking.rawData.ride_purpose === 'medical' ? '醫療' : '非醫療'}
+                {booking.rawData.ride_purpose === 'medical' ? '長照' : '自費'}
               </div>
             </div>
             <div>

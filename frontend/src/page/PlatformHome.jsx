@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Car, Briefcase, RefreshCcw, ArrowRight, Star, Shield, Clock, MapPin, User, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useBookingData } from '../hooks/useBookingData';
 import axios from 'axios';
 import { getHomePathFromUser } from '../utils/auth';
 
@@ -16,56 +17,15 @@ export default function PlatformHome() {
         }
     }, [isLoggedIn, user, navigate]);
 
-    // 判斷角色
-    // 回程狀態
-    const [needsReturn, setNeedsReturn] = useState(false);
-    const [outboundTrip, setOutboundTrip] = useState(null);
-
-    useEffect(() => {
-        const checkReturnTrip = async () => {
-            if (!isLoggedIn || !user) return;
-            try {
-                const userId = user?.user_id || user?.id;
-                const response = await axios.get(`/reservations/?user_id=${userId}`);
-                const data = response.data;
-
-                // 找最後一筆「已完成」且為「去程」的紀錄
-                const completedOutbounds = data.filter(item =>
-                    ['completed', '已完成', '去程完成'].includes(item.status) &&
-                    (!item.ride_type || item.ride_type === 'go')
-                ).sort((a, b) => new Date(b.ride_date || b.datetime) - new Date(a.ride_date || a.datetime));
-
-                if (completedOutbounds.length > 0) {
-                    const lastTrip = completedOutbounds[0];
-                    const tripDate = new Date(lastTrip.ride_date || lastTrip.datetime);
-                    const today = new Date();
-
-                    // 判斷是否為「當天」且 12 小時內
-                    const isSameDay =
-                        tripDate.getFullYear() === today.getFullYear() &&
-                        tripDate.getMonth() === today.getMonth() &&
-                        tripDate.getDate() === today.getDate();
-
-                    const diffHours = (today - tripDate) / (1000 * 60 * 60);
-
-                    // 檢查是否已經有回程預約了
-                    const hasReturn = data.some(item =>
-                        item.ride_type === 'return' &&
-                        !['cancelled', 'abandoned'].includes(item.status)
-                    );
-
-                    if (isSameDay && diffHours < 12 && !hasReturn) {
-                        setNeedsReturn(true);
-                        setOutboundTrip(lastTrip);
-                    }
-                }
-            } catch (error) {
-                console.error("無法取得行程資料", error);
-            }
-        };
-
-        checkReturnTrip();
-    }, [isLoggedIn, user]);
+    const { 
+        returnTripTarget, 
+        returnStatus, 
+        dismissReturnTrip,
+        dismissedReturnTripIds 
+    } = useBookingData();
+    
+    const needsReturn = returnStatus === 'return_needed' && !dismissedReturnTripIds.includes(returnTripTarget?.ride_id);
+    const outboundTrip = returnTripTarget;
 
     const handleCallReturn = () => {
         if (!outboundTrip) return;

@@ -31,9 +31,21 @@ def update_product_quantity(sender, instance, **kwargs):
     
     # 自動更新產品狀態 (選用邏輯：若達到目標，標記為已成團)
     if product.target_quantity > 0 and product.current_quantity >= product.target_quantity:
-        product.product_status = ProductStatus.REACHED
+        if product.product_status != ProductStatus.REACHED:
+            product.product_status = ProductStatus.REACHED
+            # --- 新增：自動對所有參與者發送成團通知 ---
+            from .models import Notifications
+            participants = BuyRecord.objects.filter(product=product).values_list('user', flat=True).distinct()
+            for user_id in participants:
+                if user_id:
+                    Notifications.objects.create(
+                        user_id=user_id,
+                        type='group_buy_success',
+                        title='團購成團成功！',
+                        message=f'您參與的「{product.product_name}」已達到目標數量，即將安排取貨！',
+                        is_read=False
+                    )
     elif product.product_status == ProductStatus.REACHED and product.current_quantity < product.target_quantity:
-        # 如果原本已成團但數量掉下去了，改回進行中
         product.product_status = ProductStatus.ACTIVE
         
     product.save()

@@ -50,7 +50,7 @@ export default function BookingHome() {
                                 {/* 左側佈局：動作卡片 */}
                                 <div className="space-y-6">
                                     {/* 1. 紫色回程卡片 (僅在需要回程時顯示) */}
-                                    {returnStatus === 'return_needed' && returnTripTarget && !dismissedReturnTripIds.includes(returnTripTarget.ride_id) && (
+                                    {returnStatus === 'return_needed' && returnTripTarget && (
                                         <ReturnTripCard
                                             returnTripTarget={returnTripTarget}
                                             onCallReturn={() => setIsReturnModalOpen(true)}

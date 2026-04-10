@@ -61,7 +61,10 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
                 companions: returnTripTarget.rawData?.companions || returnTripTarget.companions || [],
                 status: 'pending',
                 ride_type: 'return',
-                driver: null
+                parent_ride: returnTripTarget.ride_id || returnTripTarget.id,
+                driver: null,
+                note: returnTripTarget.note || returnTripTarget.rawData?.note || "",
+                need_stair: returnTripTarget.need_stair || returnTripTarget.rawData?.need_stair || false
             };
 
             const res = await axios.post(`${API_BASE_URL}/reservations/`, payload);
@@ -78,8 +81,8 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
                         dropoff_location: returnDropoff,
                         pickup_date: payload.ride_date,
                         pickup_time: payload.ride_date,
-                        special_needs: (returnTripTarget.need_stair || returnTripTarget.rawData?.need_stair) ? ["需要爬梯機"] : [],
-                        need_stair: returnTripTarget.need_stair || returnTripTarget.rawData?.need_stair || false,
+                        special_needs: payload.need_stair ? ["需要爬梯機"] : [],
+                        special_notes: payload.note,
                         purpose: payload.ride_purpose
                     }
                 }

@@ -78,7 +78,7 @@ export function useReservationHistory(user, initialTab = 'all') {
                 return {
                     id: `RES-${String(itemId).padStart(6, "0")}`,
                     originalId: itemId,
-                    serviceType: item.ride_type || item.reserve_type || "longterm",
+                    serviceType: item.ride_purpose || "non_medical",
                     date: dateStr,
                     time: timeStr,
                     pickup: item.pickup_address || item.pickup_location || "未知",

@@ -251,6 +251,8 @@ class Rides(models.Model):
         default=RideStatusEnum.PENDING,
     )
     ride_type = models.CharField(max_length=10, blank=True, null=True)  # 'go' / 'return'
+    parent_ride = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='return_rides', verbose_name="關聯去程行程")
+
     team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
     assigned_driver_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)

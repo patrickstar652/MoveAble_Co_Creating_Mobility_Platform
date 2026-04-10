@@ -140,7 +140,7 @@ export default function PendingRide() {
                                         <span className="text-xs font-bold">預約用途</span>
                                     </div>
                                     <p className="text-base font-black text-slate-700">
-                                        {form.purpose === 'medical' ? '醫療' : '非醫療'}
+                                        {form.purpose === 'medical' ? '長照' : '自費'}
                                     </p>
                                 </div>
                             </div>

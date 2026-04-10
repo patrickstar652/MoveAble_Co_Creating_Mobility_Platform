@@ -77,9 +77,11 @@ export const getStatusConfig = (status) => {
 
 export const getServiceLabel = (type) => {
   const t = String(type || "").toLowerCase();
-  if (t === "longterm" || t === "長照") return { label: "長照", color: "bg-blue-50 text-blue-600 border border-blue-100" };
-  if (t === "selfpay" || t === "自費") return { label: "自費", color: "bg-amber-50 text-amber-600 border border-amber-100" };
-  return { label: "一般", color: "bg-slate-50 text-slate-500 border border-slate-100" };
+  if (t === "medical" || t === "longterm" || t === "長照") {
+    return { label: "長照", color: "bg-blue-50 text-blue-600 border border-blue-100" };
+  }
+  // 預設皆為自費，改為灰色
+  return { label: "自費", color: "bg-slate-50 text-slate-500 border border-slate-100" };
 };
 
 export const formatRideDate = (dateField) => {

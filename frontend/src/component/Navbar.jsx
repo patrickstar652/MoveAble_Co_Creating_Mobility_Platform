@@ -262,7 +262,7 @@ const Navbar = () => {
             <MapPin size={20} fill="currentColor" />
           </div>
           <h1 className="truncate text-lg font-black tracking-tight text-blue-900">
-            {isMobile ? "安心搭車行" : "無障礙行動服務共創平台"}
+            {isMobile ? "無障礙行動服務共創平台" : "無障礙行動服務共創平台"}
           </h1>
         </div>
 
@@ -464,18 +464,15 @@ const Navbar = () => {
                   key={item.path}
                   type="button"
                   onClick={() => navigate(item.path)}
-                  className={`flex flex-col items-center justify-center gap-1 min-w-[64px] transition-all active:scale-90 ${
-                    active ? "text-blue-600" : "text-slate-400"
-                  }`}
+                  className={`flex flex-col items-center justify-center gap-1 min-w-[64px] transition-all active:scale-90 ${active ? "text-blue-600" : "text-slate-400"
+                    }`}
                 >
-                  <div className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition-all ${
-                    active ? "bg-blue-50" : "bg-transparent"
-                  }`}>
+                  <div className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition-all ${active ? "bg-blue-50" : "bg-transparent"
+                    }`}>
                     <Icon size={22} strokeWidth={active ? 2.5 : 2} />
                   </div>
-                  <span className={`text-[10px] font-black tracking-tighter ${
-                    active ? "opacity-100" : "opacity-80"
-                  }`}>
+                  <span className={`text-[10px] font-black tracking-tighter ${active ? "opacity-100" : "opacity-80"
+                    }`}>
                     {item.label}
                   </span>
                 </button>

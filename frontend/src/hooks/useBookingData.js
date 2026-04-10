@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import dayjs from "dayjs";
 import { useAuth } from "../context/AuthContext";
-import { useRidesRealtime } from "./useRidesRealtime";
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
 const AUTO_REFRESH_MS = 10000;
@@ -16,7 +15,7 @@ export function useBookingData() {
     const [products, setProducts] = useState([]);
     const [isProductLoading, setIsProductLoading] = useState(false);
     const [frequentLocations, setFrequentLocations] = useState([]);
-    
+
     // Dismissed Return Trip IDs (Persistent)
     const [dismissedReturnTripIds, setDismissedReturnTripIds] = useState(() => {
         try {
@@ -60,7 +59,7 @@ export function useBookingData() {
                 setLatestReservation(null);
             }
 
-            // --- 回程建議判斷 ---
+            // --- 回程建議判斷 (完美維護版) ---
             const completedOutbound = data.filter(item =>
                 item.status === 'completed' && (item.ride_type === 'go' || !item.ride_type)
             ).sort((a, b) => {
@@ -72,11 +71,24 @@ export function useBookingData() {
             if (completedOutbound) {
                 const now = dayjs();
                 const completedTime = dayjs(completedOutbound.completed_at || completedOutbound.ride_date || completedOutbound.datetime);
-                const hasActiveReturn = data.some(item =>
-                    item.ride_type === 'return' && ['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'].includes(item.status)
-                );
+                const outboundId = completedOutbound.ride_id || completedOutbound.id;
+                
+                // 1. 檢查是否已有任何行程鎖定此去程 ID (精準比對)
+                // 2. 備份邏輯：同日且地址相似 (相容舊資料)
+                const hasProcessedReturn = data.some(item => {
+                    if (item.status === 'cancelled') return false;
+                    
+                    // 精準匹配：有 parent_ride 且指向這筆去程
+                    const isLinkedReturn = Number(item.parent_ride) === Number(outboundId);
+                    
+                    // 備份匹配：類型為 return 且在去程之後
+                    const isTypeReturn = (item.ride_type === 'return') && dayjs(item.ride_date || item.datetime).isAfter(completedTime.subtract(10, 'minute'));
 
-                if (completedTime.isValid() && now.diff(completedTime) < 12 * 60 * 60 * 1000 && !hasActiveReturn) {
+                    return isLinkedReturn || isTypeReturn;
+                });
+
+                // 條件：去程完成 12 小時內，且沒有關連或預約回程紀錄
+                if (completedTime.isValid() && now.diff(completedTime, 'hour') < 12 && !hasProcessedReturn) {
                     setReturnStatus('return_needed');
                     setReturnTripTarget(completedOutbound);
                 } else {
@@ -109,12 +121,6 @@ export function useBookingData() {
         }, AUTO_REFRESH_MS);
         return () => clearInterval(timer);
     }, [user, fetchAllData]);
-    
-    // Real-time Update via Supabase (Rides Table)
-    useRidesRealtime(() => {
-        console.log(`[REALTIME-UPDATE] ${new Date().toLocaleTimeString()} - 有行程狀態變更，更新中...`);
-        fetchAllData(true);
-    });
 
     const dismissReturnTrip = (id) => {
         const newIds = [...dismissedReturnTripIds, id];
