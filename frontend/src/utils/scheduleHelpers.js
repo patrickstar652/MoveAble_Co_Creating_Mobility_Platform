@@ -87,3 +87,4 @@ export function formatDate(date, short = false) {
     weekday: 'short'
   });
 }
+
