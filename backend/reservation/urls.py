@@ -57,6 +57,8 @@ from .views.admin_views import (
     AdminRideDetailView,
     AdminRideListView,
     AdminRideUpdateView,
+    AdminDestinationAnalysisView,
+    RegionalAnalysisView
 )
 
 
@@ -255,4 +257,8 @@ urlpatterns = [
 
     # Notifications
     path("notifications/", NotificationListView.as_view(), name="notifications"),
+    path('admin/analysis/destinations/', AdminDestinationAnalysisView.as_view(), name='admin-destination-analysis'),
+    
+    # Logic 8.2: Regional Order Analysis (Baru)
+    path('admin/analysis/regional-orders/', RegionalAnalysisView.as_view(), name='admin-regional-orders'),
 ]

@@ -29,6 +29,10 @@ import AdminRideOrders from "./page/Manager/AdminRideOrders.jsx";
 import AdminPassengerManagement from "./page/Manager/AdminPassengerManagement.jsx";
 import AdminPanel from "./component/AdminPanel";
 import AdminServices from "./page/Manager/AdminServices.jsx";
+import Destinations from "./page/Manager/Destinations.jsx";
+import Regions from "./page/Manager/Regions.jsx";
+import Passengers from "./page/Manager/Passengers.jsx";
+import Drivers from "./page/Manager/Drivers.jsx";
 
 // ========== 共用 ==========
 import PlatformHome from "./page/PlatformHome.jsx";
@@ -137,17 +141,33 @@ const router = createBrowserRouter([
     element: <AdminDistricts />,
   },
   {
-      path: "/admin/drivers",
-      element: <AdminDriverManagement />,
-    },
-    {
-      path: "/admin/orders",
-      element: <AdminRideOrders />,
-    },
-    {
-      path: "/admin/services",
-      element: <AdminServices />,
-    },
+    path: "/admin/drivers",
+    element: <AdminDriverManagement />,
+  },
+  {
+    path: "/admin/orders",
+    element: <AdminRideOrders />,
+  },
+  {
+    path: "/admin/services",
+    element: <AdminServices />,
+  },
+  {
+    path: "/admin/analytics/destinations",
+    element: <Destinations />,
+  },
+  {
+    path: "/admin/analytics/regions",
+    element: <Regions />,
+  },
+  {
+    path: "/admin/analytics/passengers",
+    element: <Passengers />,
+  },
+  {
+    path: "/admin/analytics/drivers",
+    element: <Drivers />,
+  },
 ]);
 
 export default function App() {

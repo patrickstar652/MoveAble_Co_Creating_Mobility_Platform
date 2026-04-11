@@ -74,7 +74,6 @@ const navItemsByRole = {
   [LEADER_ROLE_ID]: [
     { label: "行程管理", path: "/driver/schedule", icon: Calendar },
     { label: "司機接單", path: "/driver/orders", icon: ClipboardList },
-    { label: "拆組申請", path: "/leader/driver-request", icon: UserPlus },
     { label: "訂單分配", path: "/leader/dispatch", icon: ClipboardList },
     { label: "司機小組", path: "/leader/team-schedule", icon: Users },
   ],
