@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { ShoppingCart, X, MapPin, Info } from "lucide-react";
 
 export default function OrderModal({
@@ -9,12 +9,21 @@ export default function OrderModal({
   onSubmit,
   isSubmitting = false // 👈 新增
 }) {
-  const [orderForm, setOrderForm] = useState({
-    amount: product?.amount || product?.min_purchase_quantity || 1,
-    estimated_cycle_days: product?.estimated_cycle_days || 30,
-    delivery_address: "",
-    notes: ""
-  });
+const [orderForm, setOrderForm] = useState({
+  amount: product?.min_purchase_quantity || 1,
+  estimated_cycle_days: product?.estimated_cycle_days || 30,
+  delivery_address: "",
+  notes: ""
+});
+useEffect(() => {
+  if (isOpen && product) {
+    setOrderForm(prev => ({
+      ...prev,
+      amount: product.min_purchase_quantity || 1,
+      estimated_cycle_days: product.estimated_cycle_days || 30
+    }));
+  }
+}, [isOpen, product]); // 這裡才是正確的語法
   const [showLocationMenu, setShowLocationMenu] = useState(false);
 
   if (!isOpen || !product) return null;
@@ -62,7 +71,7 @@ export default function OrderModal({
               </label>
               <div className="flex items-center gap-4 bg-slate-50 p-1 rounded-2xl border border-slate-100">
                 <button
-                  onClick={() => setOrderForm((prev) => ({ ...prev, amount: Math.max(1, prev.amount - 1) }))}
+                  onClick={() => setOrderForm((prev) => ({ ...prev, amount: Math.max(product.min_purchase_quantity, prev.amount - 1) }))}
                   disabled={isSubmitting}
                   className="w-10 h-10 bg-white rounded-xl shadow-sm border border-slate-100 font-bold text-xl hover:bg-slate-50 transition active:scale-95 disabled:opacity-50"
                 > - </button>
