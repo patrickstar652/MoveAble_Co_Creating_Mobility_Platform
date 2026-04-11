@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { X, Gift, Image as ImageIcon, Link as LinkIcon } from "lucide-react";
 
-export default function WishModal({ isOpen, onClose, onSubmit }) {
+export default function WishModal({ isOpen, onClose, onSubmit, isSubmitting = false }) {
   const [wishForm, setWishForm] = useState({
     wish_title: "",
     wish_item_image_url: "",
@@ -20,6 +20,7 @@ export default function WishModal({ isOpen, onClose, onSubmit }) {
   };
 
   const handleSubmit = () => {
+    if (isSubmitting) return;
     if (!wishForm.wish_title) {
       alert("請輸入商品名稱");
       return;
@@ -30,7 +31,7 @@ export default function WishModal({ isOpen, onClose, onSubmit }) {
   return (
     <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 z-[110] animate-in fade-in duration-300">
       <div className="bg-white w-full max-w-md rounded-[2.5rem] p-8 relative shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-300">
-        <button onClick={onClose} className="absolute right-6 top-6 text-slate-300 hover:text-slate-600 transition-colors">
+        <button onClick={onClose} disabled={isSubmitting} className="absolute right-6 top-6 text-slate-300 hover:text-slate-600 transition-colors disabled:opacity-30">
           <X size={24} />
         </button>
 
@@ -47,7 +48,8 @@ export default function WishModal({ isOpen, onClose, onSubmit }) {
               商品名稱 <span className="text-red-500">*</span>
             </label>
             <textarea
-              className="w-full bg-slate-50 border-2 border-slate-50 rounded-2xl p-4 focus:bg-white focus:border-blue-500 outline-none text-sm font-bold transition-all min-h-[100px]"
+              disabled={isSubmitting}
+              className="w-full bg-slate-50 border-2 border-slate-50 rounded-2xl p-4 focus:bg-white focus:border-blue-500 outline-none text-sm font-bold transition-all min-h-[100px] disabled:opacity-50"
               placeholder="例如：某品牌成人紙尿褲 L 號"
               value={wishForm.wish_title}
               onChange={(e) => setWishForm({ ...wishForm, wish_title: e.target.value })}
@@ -56,7 +58,7 @@ export default function WishModal({ isOpen, onClose, onSubmit }) {
 
           <div>
             <label className="text-xs font-black text-slate-500 mb-2 block uppercase tracking-wider">商品圖片 (非必填)</label>
-            <label className="relative border-2 border-dashed border-slate-200 rounded-2xl p-6 flex flex-col items-center justify-center hover:bg-slate-50 hover:border-blue-300 transition-all cursor-pointer overflow-hidden aspect-video group">
+            <label className={`relative border-2 border-dashed border-slate-200 rounded-2xl p-6 flex flex-col items-center justify-center transition-all overflow-hidden aspect-video group ${isSubmitting ? 'cursor-not-allowed opacity-50' : 'hover:bg-slate-50 hover:border-blue-300 cursor-pointer'}`}>
               {wishForm.wish_item_image_url ? (
                 <img src={wishForm.wish_item_image_url} alt="Preview" className="w-full h-full object-contain" />
               ) : (
@@ -67,17 +69,18 @@ export default function WishModal({ isOpen, onClose, onSubmit }) {
                   <span className="text-xs text-slate-400 font-black">點擊或拖曳上傳圖片</span>
                 </>
               )}
-              <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
+              {!isSubmitting && <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />}
             </label>
           </div>
 
           <div>
             <label className="text-xs font-black text-slate-500 mb-2 block uppercase tracking-wider">參考連結 (非必填)</label>
-            <div className="flex items-center gap-3 bg-slate-50 border-2 border-slate-50 rounded-2xl px-4 py-3.5 focus-within:bg-white focus-within:border-blue-500 transition-all">
+            <div className="flex items-center gap-3 bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-3.5 focus-within:bg-white focus-within:border-blue-500 transition-all">
               <LinkIcon size={18} className="text-slate-400" />
               <input
                 type="text"
-                className="w-full bg-transparent outline-none text-sm font-bold placeholder:text-slate-300"
+                disabled={isSubmitting}
+                className="w-full bg-transparent outline-none text-sm font-bold placeholder:text-slate-300 disabled:opacity-50"
                 placeholder="貼上 momo 或裝皮連結"
                 value={wishForm.wish_item_url}
                 onChange={(e) => setWishForm({ ...wishForm, wish_item_url: e.target.value })}
@@ -87,9 +90,10 @@ export default function WishModal({ isOpen, onClose, onSubmit }) {
 
           <button
             onClick={handleSubmit}
-            className="w-full bg-slate-900 text-white py-4.5 rounded-2xl font-black text-lg shadow-xl shadow-slate-200 hover:bg-blue-600 hover:shadow-blue-200 active:scale-[0.98] transition-all mt-4"
+            disabled={isSubmitting}
+            className="w-full bg-slate-900 text-white py-4.5 rounded-2xl font-black text-lg shadow-xl shadow-slate-200 hover:bg-blue-600 hover:shadow-blue-200 active:scale-[0.98] transition-all mt-4 disabled:bg-slate-400 disabled:cursor-not-allowed"
           >
-            確認送出許願
+            {isSubmitting ? "正在發送許願..." : "確認送出許願"}
           </button>
         </div>
       </div>

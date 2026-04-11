@@ -29,7 +29,8 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
       newAmount: order.amount || 1,
       newNotes: order.notes || '',
       newCycle: order.estimated_cycle_days || 30,
-      newAddress: order.delivery_address || ''
+      newAddress: order.delivery_address || '',
+      unitPrice: order.price || 0 // 儲存單價供計算預覽
     });
     setShowLocationList(false);
     setIsEditModalOpen(true);
@@ -167,7 +168,19 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
               <div className="grid grid-cols-2 gap-6">
                 <div>
                   <label className={labelStyle}>預訂數量</label>
-                  <input type="number" value={editingOrder.newAmount} onChange={e => setEditingOrder({ ...editingOrder, newAmount: e.target.value })} className={inputStyle} min="1" />
+                  <div className="space-y-2">
+                    <input 
+                      type="number" 
+                      value={editingOrder.newAmount} 
+                      onChange={e => setEditingOrder({ ...editingOrder, newAmount: e.target.value })} 
+                      className={inputStyle} 
+                      min="1" 
+                    />
+                    <div className="px-2 flex justify-between items-center text-[10px] font-bold">
+                      <span className="text-slate-400">單價: ${Math.round(editingOrder.unitPrice)}</span>
+                      <span className="text-blue-600">更新預算: ${Math.round(editingOrder.unitPrice * (editingOrder.newAmount || 0))}</span>
+                    </div>
+                  </div>
                 </div>
                 <div>
                   <label className={labelStyle}>消耗週期 (天)</label>

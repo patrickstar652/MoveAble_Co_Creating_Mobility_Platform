@@ -493,11 +493,21 @@ class ProductSerializer(serializers.ModelSerializer):
 class BuyRecordSerializer(serializers.ModelSerializer):
     product_name = serializers.ReadOnlyField(source="product.product_name")
     price = serializers.ReadOnlyField(source="product.price")
-    user_id = serializers.ReadOnlyField(source='passenger.id')
+    user_id = serializers.ReadOnlyField(source="passenger.id")
 
     class Meta:
         model = BuyRecord
         fields = "__all__"
+
+    def update(self, instance, validated_data):
+        # 如果有更新數量，則重新計算總價
+        amount = validated_data.get("amount", instance.amount)
+        product = instance.product  # 產品通常不會在修改訂單時更換，但保險起見從實例抓
+        
+        if "amount" in validated_data:
+            instance.total_price = product.price * amount
+            
+        return super().update(instance, validated_data)
 
 
 class WishItemSerializer(serializers.ModelSerializer):

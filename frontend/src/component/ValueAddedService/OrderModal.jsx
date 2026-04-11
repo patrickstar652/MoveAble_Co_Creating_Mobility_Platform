@@ -6,7 +6,8 @@ export default function OrderModal({
   onClose,
   product,
   frequentLocations,
-  onSubmit
+  onSubmit,
+  isSubmitting = false // 👈 新增
 }) {
   const [orderForm, setOrderForm] = useState({
     amount: product?.amount || product?.min_purchase_quantity || 1,
@@ -19,6 +20,7 @@ export default function OrderModal({
   if (!isOpen || !product) return null;
 
   const handleSubmit = () => {
+    if (isSubmitting) return; // 👈 防止連點
     if (!orderForm.delivery_address) {
       alert("請填寫配送地址");
       return;
@@ -36,7 +38,7 @@ export default function OrderModal({
   return (
     <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in duration-300">
       <div className="bg-white w-full max-w-md rounded-[2.5rem] p-8 relative shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-300">
-        <button onClick={onClose} className="absolute right-6 top-6 text-slate-300 hover:text-slate-600 transition-colors">
+        <button onClick={onClose} disabled={isSubmitting} className="absolute right-6 top-6 text-slate-300 hover:text-slate-600 transition-colors disabled:opacity-30">
           <X size={24} />
         </button>
 
@@ -61,12 +63,14 @@ export default function OrderModal({
               <div className="flex items-center gap-4 bg-slate-50 p-1 rounded-2xl border border-slate-100">
                 <button
                   onClick={() => setOrderForm((prev) => ({ ...prev, amount: Math.max(1, prev.amount - 1) }))}
-                  className="w-10 h-10 bg-white rounded-xl shadow-sm border border-slate-100 font-bold text-xl hover:bg-slate-50 transition active:scale-95"
+                  disabled={isSubmitting}
+                  className="w-10 h-10 bg-white rounded-xl shadow-sm border border-slate-100 font-bold text-xl hover:bg-slate-50 transition active:scale-95 disabled:opacity-50"
                 > - </button>
                 <span className="text-xl font-black flex-1 text-center text-slate-800">{orderForm.amount}</span>
                 <button
                   onClick={() => setOrderForm((prev) => ({ ...prev, amount: parseInt(prev.amount) + 1 }))}
-                  className="w-10 h-10 bg-slate-900 text-white rounded-xl shadow-sm font-bold text-xl hover:bg-slate-800 transition active:scale-95"
+                  disabled={isSubmitting}
+                  className="w-10 h-10 bg-slate-900 text-white rounded-xl shadow-sm font-bold text-xl hover:bg-slate-800 transition active:scale-95 disabled:opacity-50"
                 > + </button>
               </div>
             </div>
@@ -89,7 +93,8 @@ export default function OrderModal({
                   {frequentLocations.length > 0 && (
                     <button
                       onClick={() => setShowLocationMenu(!showLocationMenu)}
-                      className="text-[10px] font-black text-blue-600 hover:text-blue-700 flex items-center gap-1 transition-colors"
+                      disabled={isSubmitting}
+                      className="text-[10px] font-black text-blue-600 hover:text-blue-700 flex items-center gap-1 transition-colors disabled:opacity-50"
                     >
                       <MapPin size={10} /> 常用地點
                     </button>
@@ -98,8 +103,9 @@ export default function OrderModal({
                 <input
                   type="text"
                   value={orderForm.delivery_address}
+                  disabled={isSubmitting}
                   onChange={(e) => setOrderForm({ ...orderForm, delivery_address: e.target.value })}
-                  className="w-full bg-transparent border-b-2 border-slate-100 py-2 outline-none font-bold text-sm focus:border-blue-500 transition-colors"
+                  className="w-full bg-transparent border-b-2 border-slate-100 py-2 outline-none font-bold text-sm focus:border-blue-500 transition-colors disabled:opacity-50"
                 />
                 {showLocationMenu && (
                   <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-100 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
@@ -126,8 +132,9 @@ export default function OrderModal({
                 <input
                   type="text"
                   value={orderForm.notes}
+                  disabled={isSubmitting}
                   onChange={(e) => setOrderForm({ ...orderForm, notes: e.target.value })}
-                  className="w-full bg-transparent border-b-2 border-slate-100 py-2 outline-none font-bold text-sm focus:border-blue-500 transition-colors"
+                  className="w-full bg-transparent border-b-2 border-slate-100 py-2 outline-none font-bold text-sm focus:border-blue-500 transition-colors disabled:opacity-50"
                   placeholder="如：搬上樓"
                 />
               </div>
@@ -140,8 +147,9 @@ export default function OrderModal({
                 <input
                   type="number"
                   value={orderForm.estimated_cycle_days}
+                  disabled={isSubmitting}
                   onChange={(e) => setOrderForm({ ...orderForm, estimated_cycle_days: e.target.value })}
-                  className="w-24 bg-slate-50 border-2 border-slate-50 rounded-xl px-4 py-2 outline-none font-bold text-sm focus:bg-white focus:border-blue-500 transition-all"
+                  className="w-24 bg-slate-50 border-2 border-slate-50 rounded-xl px-4 py-2 outline-none font-bold text-sm focus:bg-white focus:border-blue-500 transition-all disabled:opacity-50"
                 />
                 <span className="text-sm font-bold text-slate-400">天一次</span>
                 <div className="ml-auto flex items-center gap-1.5 text-[10px] text-blue-500 font-black bg-blue-50 px-3 py-1.5 rounded-full border border-blue-100">
@@ -153,9 +161,10 @@ export default function OrderModal({
 
           <button
             onClick={handleSubmit}
-            className="w-full bg-indigo-600 text-white py-4.5 rounded-2xl font-black text-lg shadow-xl shadow-indigo-100 hover:bg-indigo-700 active:scale-[0.98] transition-all mt-4"
+            disabled={isSubmitting}
+            className="w-full bg-indigo-600 text-white py-4.5 rounded-2xl font-black text-lg shadow-xl shadow-indigo-100 hover:bg-indigo-700 active:scale-[0.98] transition-all mt-4 disabled:bg-slate-400 disabled:shadow-none disabled:cursor-not-allowed"
           >
-            確認送出訂單
+            {isSubmitting ? "正在處理訂單..." : "確認送出訂單"}
           </button>
         </div>
       </div>
