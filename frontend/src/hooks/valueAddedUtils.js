@@ -95,31 +95,42 @@ export const groupAndSortWishes = (wishes) => {
 /**
  * 格式化 API 回傳的通知
  */
+
+
+// src/utils/valueAddedUtils.js
+
 export const formatDbNotifications = (dbNotifs) => {
     if (!dbNotifs || !Array.isArray(dbNotifs)) return [];
-    
-    // 支援的類型列表
-    const supportedTypes = ['group_buy_success', 'order_shipped', 'group_buy_failed'];
-    
-    return dbNotifs
-        .filter(n => supportedTypes.includes(n.type))
-        .map(n => {
-            // 根據類型定義 UI 呈現方式
-            let displayType = 'info';
-            if (n.type === 'group_buy_success' || n.type === 'order_shipped') {
-                displayType = 'success'; // 綠色/勾勾樣式
-            } else if (n.type === 'group_buy_failed') {
-                displayType = 'failed';  // 紅色/警告樣式
-            }
 
-            return {
-                id: `db-${n.notification_id || n.id}`,
-                type: displayType, 
-                rawType: n.type, // 保留原始類型供邏輯判斷
-                title: n.title,
-                msg: n.message,
-                productId: n.metadata?.product_id,
-                time: n.created_at
-            };
-        });
+    console.log("🛠️ [Utils] 收到原始資料:", dbNotifs);
+
+    return dbNotifs.map((n, index) => {
+        // 1. 決定類型 (不論後端給什麼 type，我們都先給它一個預設樣式)
+        let displayType = 'info';
+        if (n.type === 'order_shipped' || n.type === 'group_buy_success' || n.title?.includes('出貨')) {
+            displayType = 'success';
+        }
+
+        // 2. 解析 Metadata (處理字串 JSON)
+        let meta = {};
+        try {
+            meta = typeof n.metadata === 'string' ? JSON.parse(n.metadata) : (n.metadata || {});
+        } catch (e) {
+            meta = {};
+        }
+
+        // 3. 內容映射 (這是最關鍵的一步，確保 message 不會變不見)
+        const finalItem = {
+            id: `db-${n.notification_id || index}-${Math.random()}`,
+            type: displayType,
+            title: n.title || "系統通知",
+            // 💡 同時檢查 message 和 msg
+            msg: n.message || n.msg || "您的訂單狀態已更新", 
+            productId: meta?.product_id || meta?.buy_record_id,
+            time: n.created_at || new Date().toISOString()
+        };
+
+        console.log(`✅ 第 ${index} 筆轉換成功:`, finalItem.title);
+        return finalItem;
+    });
 };
