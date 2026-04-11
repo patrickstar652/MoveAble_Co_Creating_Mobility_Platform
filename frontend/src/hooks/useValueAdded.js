@@ -19,18 +19,43 @@ export function useValueAdded(user) {
 
     const userId = user?.id || user?.user_id;
 
+    useEffect(() => {
+    // 這裡會先跑一次不需要 userId 的
+    fetchProducts();
+    fetchWishes();
+
+    // 💡 2. 關鍵：當 userId 存在時，必須手動呼叫一次 fetchNotifications
+    if (userId) {
+        console.log("🚀 [Hook] 偵測到 userId，開始執行 fetchNotifications");
+        fetchNotifications();
+        fetchLocations();
+    } else {
+        console.warn("⚠️ [Hook] 目前沒有 userId，所以不抓通知");
+    }
+    
+    // 💡 3. 重要：相依陣列必須包含 userId
+}, [userId]);
+
     // 1. 抓取通知 (即時計算補貨邏輯)
     const fetchNotifications = async () => {
+        console.log("🔔 鈴鐺嘗試抓取中... userId 目前是:", userId);
         if (!userId) return;
         try {
             const [ordersRes, notifRes] = await Promise.all([
-                axios.get(`/buy/`, { params: { user_id: userId } }),
-                axios.get(`/notifications/`, { params: { user_id: userId } })
+                axios.get(`http://127.0.0.1:8000/api/buy/`, { params: { user_id: userId } }),
+                axios.get(`http://127.0.0.1:8000/api/notifications/?user_id=${userId}&t=${new Date().getTime()}`)
             ]);
 
+            console.log("📡 API 原始回傳長度:", notifRes.data.length);
+            console.log("📦 準備進入 format 的資料:", notifRes.data);
+            console.log("🔥 [DEBUG] 轉換後的內容清單：");
             const dbNotifs = formatDbNotifications(notifRes.data);
             const replenishNotifs = calculateReplenishmentNotifications(ordersRes.data);
+            
 
+            // 💡 加上這行 Log，打開 F12 看看數字是不是大於 0
+            console.log("🔔 資料庫通知數:", dbNotifs.length, "補貨通知數:", replenishNotifs.length);
+            console.log("🕵️ 檢查這筆資料庫通知內容:", dbNotifs[0]);
             setNotifications([...dbNotifs, ...replenishNotifs]);
         } catch (error) {
             console.error("[useValueAdded] fetchNotifications failed:", error);
