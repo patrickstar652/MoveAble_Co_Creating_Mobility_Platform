@@ -475,6 +475,7 @@ class ProductSerializer(serializers.ModelSerializer):
 class BuyRecordSerializer(serializers.ModelSerializer):
     product_name = serializers.ReadOnlyField(source="product.product_name")
     price = serializers.ReadOnlyField(source="product.price")
+    user_id = serializers.ReadOnlyField(source='passenger.id')
 
     class Meta:
         model = BuyRecord
