@@ -1,4 +1,3 @@
-import React, { useState, useEffect } from 'react';
 import { Flame, Star, Plus } from 'lucide-react';
 
 import { useValueAdded } from '../../../hooks/useValueAdded';
@@ -11,9 +10,12 @@ import GroupBuyCard from '../../../component/ValueAddedService/GroupBuyCard';
 import WishCard from '../../../component/ValueAddedService/WishCard';
 import OrderModal from '../../../component/ValueAddedService/OrderModal';
 import WishModal from '../../../component/ValueAddedService/WishModal';
+ 
 
 const ValueAddedService = () => {
-    const { user } = useAuth();
+    // 💡 修正 2：確保從 AuthContext 拿到 user，並傳入 Hook
+    const { user } = useAuth(); 
+    
     const [activeTab, setActiveTab] = useState('groupbuy');
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -27,20 +29,7 @@ const ValueAddedService = () => {
         submitOrder,
         submitWish,
         refreshProducts
-    } = useValueAdded(user);
-
-    // 💡 修正處：監聽分頁切換
-    // 當使用者切換回 'groupbuy' 分頁時，強制刷新商品清單，以同步最新的購買量
-    useEffect(() => {
-        // 只有在切換到團購分頁時才執行一次
-        if (activeTab === 'groupbuy' && typeof refreshProducts === 'function') {
-            console.log("✅ 執行單次刷新，同步商品進度");
-            refreshProducts();
-        }
-
-        // ⚠️ 關鍵：這裡絕對不能放 refreshProducts
-        // 只要放了，每次刷新完資料，它就會偵測到函式變動而再次刷新，造成無限循環
-    }, [activeTab]);
+    } = useValueAdded(user); // 👈 這裡傳入 user，鈴鐺才會去抓資料
 
     // Modal 狀態管理
     const [orderModal, setOrderModal] = useState({ isOpen: false, product: null });
@@ -53,6 +42,14 @@ const ValueAddedService = () => {
         setOrderModal({ isOpen: true, product });
     };
 
+    // 💡 修正 3：監聽分頁切換
+    useEffect(() => {
+        if (activeTab === 'groupbuy' && typeof refreshProducts === 'function') {
+            console.log("✅ 執行單次刷新，同步商品進度");
+            refreshProducts();
+        }
+    }, [activeTab]);
+
     // 處理訂單提交
     const handleOrderSubmit = async (orderPayload) => {
         const result = await submitOrder(orderPayload);
@@ -64,7 +61,7 @@ const ValueAddedService = () => {
         }
     };
 
-    // 處理許願提交 (包含點選「我也想要」或發起新許願)
+    // 處理許願提交
     const handleWishSubmit = async (wishData) => {
         const result = await submitWish(wishData);
         if (result.success) {
@@ -80,6 +77,7 @@ const ValueAddedService = () => {
         const name = item.product_name ? item.product_name.toLowerCase() : '';
         const query = searchQuery.toLowerCase();
         const now = new Date();
+        now.setHours(0, 0, 0, 0);
         const endDate = item.end_time ? new Date(item.end_time) : null;
         return name.includes(query) && (!endDate || endDate > now);
     }).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -90,19 +88,26 @@ const ValueAddedService = () => {
 
     return (
         <div className="min-h-screen bg-slate-50 flex font-sans text-slate-900">
-
             <ValueAddedSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
             <main className="flex-1 overflow-y-auto px-4 lg:px-12 py-10 relative">
                 <div className="max-w-6xl mx-auto">
-
-                    <ValueAddedHeader
-                        searchQuery={searchQuery}
-                        onSearchChange={setSearchQuery}
-                        placeholder={activeTab === 'groupbuy' ? "尋找感興趣的團購商品..." : "看看大家都在許願什麼..."}
-                        notifications={notifications}
-                        onQuickBuy={handleQuickBuy}
-                    />
+                    
+                    {/* 💡 修正 4：Header 配置與鈴鐺放置 */}
+                    <div className="flex items-center gap-6">
+                        <div className="flex-1">
+                            <ValueAddedHeader
+                            searchQuery={searchQuery}
+                            onSearchChange={setSearchQuery}
+                            placeholder={activeTab === 'groupbuy' ? "尋找感興趣的團購商品..." : "看看大家都在許願什麼..."}
+                // 💡 透過這裡傳進去，Header 內部會幫你渲染 NotificationCenter
+                            notifications={notifications} 
+                            onQuickBuy={handleQuickBuy}
+                            />
+                        </div>
+                        
+                       
+                    </div>
 
                     <div className="mt-12">
                         {activeTab === 'groupbuy' ? (
