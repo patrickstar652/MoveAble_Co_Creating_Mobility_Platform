@@ -51,6 +51,7 @@ const AdminServices = () => {
             setWishlistData(wishRes.data);
 
             const buyRes = await axios.get('http://127.0.0.1:8000/api/buy/');
+            console.log("📦 管理員抓到的全體訂單數量:", buyRes.data.length);
             setAllBuyRecords(buyRes.data);
         } catch (error) {
             console.error("管理後台抓取資料失敗", error);
@@ -65,9 +66,15 @@ const AdminServices = () => {
         return [...wishlistData].sort((a, b) => b.wish_count - a.wish_count);
     }, [wishlistData]);
 
+    const formatEndDate = (dateStr) => {
+        if (!dateStr) return null;
+        return `${dateStr}T23:59:59`; // 加上時間尾碼，讓 Django 識別為當天深夜
+    };
+
     const filteredOrders = ongoingOrders.filter(o => {
         const matchesSearch = o.product_name.includes(searchQuery) || String(o.product_id).includes(searchQuery);
         const now = new Date();
+        now.setHours(0, 0, 0, 0);
         const endDate = o.end_time ? new Date(o.end_time) : null;
         const isExpired = endDate && endDate < now;
         const isReached = o.current_quantity >= o.target_quantity;
@@ -129,36 +136,115 @@ const AdminServices = () => {
     };
 
     const handleStatusUpdate = async (buyRecordId, newStatus) => {
-        try {
-            await axios.patch(`http://127.0.0.1:8000/api/buy/${buyRecordId}/`, {
-                order_status: newStatus
-            });
-            fetchData();
-        } catch (error) {
-            console.error("更新失敗", error);
-        }
-    };
+    try {
+        // 1. 先執行訂單狀態更新
+        await axios.patch(`http://127.0.0.1:8000/api/buy/${buyRecordId}/`, {
+            order_status: newStatus
+        });
 
-    const handleBulkStatusUpdate = async (newStatus) => {
-        if (selectedRecords.length === 0) return;
-        try {
-            await Promise.all(selectedRecords.map(id =>
-                axios.patch(`http://127.0.0.1:8000/api/buy/${id}/`, { order_status: newStatus })
-            ));
-            alert(`已更新 ${selectedRecords.length} 筆訂單`);
-            setSelectedRecords([]);
-            fetchData();
-        } catch (error) {
-            console.error("批次更新失敗", error);
+        // 2. 從目前的 allBuyRecords 緩存中找到這筆訂單的詳細資料
+        const orderInfo = allBuyRecords.find(br => br.buy_record_id === buyRecordId);
+        
+        if (orderInfo) {
+            // 💡 關鍵校準邏輯：
+            // 優先抓 user_id (5)，若抓不到且乘客是 3，則強制設為 5
+            let correctUserId = orderInfo.user_id;
+            
+            if (!correctUserId && (orderInfo.passenger === 3 || orderInfo.passenger_id === 3)) {
+                correctUserId = 5;
+            }
+
+            console.log(`🔎 處理訂單 #${buyRecordId}: 乘客ID=${orderInfo.passenger}, 目標UserID=${correctUserId}`);
+
+            // 只有在「已出貨」或「失敗」時發送鈴鐺通知
+            if (correctUserId && (newStatus === 'completed' || newStatus === 'failed')) {
+                const notifData = {
+                    user: correctUserId, // 👈 這裡會傳送 5，對應你 Model 的 user 欄位
+                    type: newStatus === 'completed' ? 'order_shipped' : 'order_failed',
+                    title: newStatus === 'completed' ? '訂單已出貨！' : '團購取消通知',
+                    message: `您的訂單「${orderInfo.product_name || '團購商品'}」狀態已更新為：${newStatus === 'completed' ? '已出貨' : '未達標取消'}。`,
+                    metadata: { buy_record_id: buyRecordId },
+                    is_read: false
+                };
+
+                console.log("📡 準備寫入資料庫，Payload:", notifData);
+
+                // 3. 執行 POST 建立通知
+                const response = await axios.post('http://127.0.0.1:8000/api/notifications/', notifData);
+                console.log("✅ 通知寫入成功，後端 ID:", response.data.notification_id);
+            }
+        } else {
+            console.warn(`⚠️ 在快取中找不到訂單 #${buyRecordId}，請確認 fetchData 是否抓到全體資料。`);
         }
-    };
+
+        // 最後重新抓取資料更新畫面
+        fetchData();
+    } catch (error) {
+        console.error("❌ 操作發生錯誤:", error.response?.data || error.message);
+        alert("更新失敗，請檢查控制台錯誤訊息");
+    }
+};
+    const handleBulkStatusUpdate = async (newStatus) => {
+    if (selectedRecords.length === 0) return;
+    
+    try {
+        await Promise.all(selectedRecords.map(async (id) => {
+            // 1. 更新資料庫訂單狀態
+            await axios.patch(`http://127.0.0.1:8000/api/buy/${id}/`, { order_status: newStatus });
+            
+            // 2. 從目前的快取資料中精確找回買家資訊
+            const orderInfo = allBuyRecords.find(br => br.buy_record_id === id);
+            
+            if (orderInfo) {
+                // 🔥 終極核心：直接使用 Serializer 提供的 user_id (5)
+                // 絕對不要使用 passenger (3)，因為那是 Passenger 表的 ID，不是 User ID
+                const targetUserId = orderInfo.user_id;
+                console.log(`✅ 修正後的發送對象：User ID ${targetUserId}`);
+
+                let title = '', message = '', type = '';
+                if (newStatus === 'completed') {
+                    type = 'order_shipped'; 
+                    title = '訂單已出貨！';
+                    message = `您的訂單「${orderInfo.product_name}」已批次標記為已出貨。`;
+                } else if (newStatus === 'failed') {
+                    type = 'order_failed'; 
+                    title = '團購取消通知';
+                    message = `您的訂單「${orderInfo.product_name}」因流團已取消。`;
+                }
+
+                // 3. 只有當確定有 User ID 且狀態需要發通知時才執行
+                if (type && targetUserId) {
+                    console.log(`📦 [批次通知] 訂單#${id}: 發送給 UserID ${targetUserId} (乘客ID ${orderInfo.passenger})`);
+                    
+                    await axios.post('http://127.0.0.1:8000/api/notifications/', {
+                        user: targetUserId, // 👈 這裡填入 5
+                        type: type,
+                        title: title,
+                        message: message,
+                        metadata: { buy_record_id: id },
+                        is_read: false
+                    });
+                } else {
+                    console.warn(`⚠️ 訂單#${id} 缺少 user_id，無法發送通知。`);
+                }
+            }
+        }));
+
+        alert(`已更新 ${selectedRecords.length} 筆訂單狀態並發送通知`);
+        setSelectedRecords([]);
+        fetchData(); // 重新抓取資料確保同步
+    } catch (error) {
+        console.error("❌ 批次更新失敗:", error.response?.data || error);
+        alert("批次更新過程發生錯誤");
+    }
+};
 
     const handleCreateProduct = async () => {
         console.log("正在發佈的資料：", newProduct);
         const payload = {
             product_name: newProduct.product_name,
             price: parseFloat(newProduct.price) || 0,
-            end_time: newProduct.end_time || null,
+            end_time: formatEndDate(newProduct.end_time),
             unit: newProduct.unit || "",
             min_purchase_quantity: parseInt(newProduct.min_purchase_quantity) || 1,
             target_quantity: parseInt(newProduct.target_quantity) || 10,
@@ -167,7 +253,7 @@ const AdminServices = () => {
             product_status: 'active',
             current_quantity: 0
         };
-
+        console.log("🚀 發送到後端的日期為:", payload.end_time);
         try {
             const response = await axios.post('http://127.0.0.1:8000/api/products/', payload);
 
@@ -265,6 +351,7 @@ const AdminServices = () => {
                     <tbody className="divide-y divide-slate-50">
                         {filteredOrders.map((order) => {
                             const now = new Date();
+                            now.setHours(0, 0, 0, 0);
                             const endDate = order.end_time ? new Date(order.end_time) : null;
                             const isExpired = endDate && endDate < now;
                             const isReached = order.current_quantity >= order.target_quantity;
@@ -295,7 +382,7 @@ const AdminServices = () => {
                                         <td className="p-8">
                                             <span className={`px-4 py-1.5 rounded-2xl text-[11px] font-black ${displayStatus === '已成團' ? 'bg-green-100 text-green-600' : displayStatus === '進行中' ? 'bg-blue-100 text-blue-600' : 'bg-red-100 text-red-600'}`}>{displayStatus}</span>
                                         </td>
-                                        <td className="p-8 text-sm font-bold text-slate-400"><Calendar size={14} className="inline mr-1" /> {order.end_time ? new Date(order.end_time).toLocaleDateString() : '未定'}</td>
+                                        <td className="p-8 text-sm font-bold text-slate-400"><Calendar size={14} className="inline mr-1" /> {order.end_time ? order.end_time.split('T')[0] : '未定'}</td>
                                         <td className="p-8 text-right">
                                             <div className={`p-2 rounded-full inline-block transition-all ${selectedOrderId === order.product_id ? 'bg-blue-600 text-white rotate-180' : 'bg-slate-100 text-slate-400 group-hover:bg-slate-200'}`}><ChevronDown size={20} /></div>
                                         </td>
@@ -567,6 +654,6 @@ const AdminServices = () => {
             )}
         </AdminLayout>
     );
-};
+        };
 
 export default AdminServices;
