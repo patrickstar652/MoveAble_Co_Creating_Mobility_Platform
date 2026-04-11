@@ -6,19 +6,22 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
 from django.db.models import Q, Count
+from rest_framework import viewsets, permissions
 
 from ..models import (
     Drivers, Users, Teams, Districts, Passengers,
     Rides, RideAssignments, Notifications, DriverStatus, Companions,
 )
 from ..serializers import NotificationSerializer
+from rest_framework.permissions import AllowAny
 
 
 # ==========================================
 # 6. 通知列表 (原有)
 # ==========================================
-class NotificationListView(generics.ListAPIView):
+class NotificationListView(generics.ListCreateAPIView):
     serializer_class = NotificationSerializer
+    permission_classes = [AllowAny]
 
     def get_queryset(self):
         user_id = self.request.query_params.get('user_id')
@@ -1058,14 +1061,17 @@ from ..serializers import ProductSerializer, BuyRecordSerializer, WishItemSerial
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Products.objects.all()
     serializer_class = ProductSerializer
+    permission_classes = [permissions.AllowAny]
 
 class NotificationViewSet(viewsets.ModelViewSet):
     queryset = Notifications.objects.all().order_by('-created_at')
     serializer_class = NotificationSerializer
+    permission_classes = [permissions.AllowAny]
 
 class BuyRecordViewSet(viewsets.ModelViewSet):
     queryset = BuyRecord.objects.all()
     serializer_class = BuyRecordSerializer
+    permission_classes = [permissions.AllowAny]
     
     # 💡 1. 處理「下單後」增加商品的累計數量
     def perform_create(self, serializer):

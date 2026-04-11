@@ -35,7 +35,7 @@ def update_product_quantity(sender, instance, **kwargs):
             product.product_status = ProductStatus.REACHED
             # --- 新增：自動對所有參與者發送成團通知 ---
             from .models import Notifications
-            participants = BuyRecord.objects.filter(product=product).values_list('user', flat=True).distinct()
+            participants = BuyRecord.objects.filter(product=product).values_list('passenger__user_id', flat=True).distinct()
             for user_id in participants:
                 if user_id:
                     Notifications.objects.create(

@@ -32,13 +32,7 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
               <div className="font-mono text-base font-bold text-slate-900">{booking.id}</div>
             </div>
             <div className="text-right">
-              {booking.rawData?.ride_type === "return" && (
-                <div className="mb-1">
-                  <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-600 text-[10px] font-black rounded border border-indigo-100 uppercase">
-                    回程
-                  </span>
-                </div>
-              )}
+
               <div className="flex items-center gap-1.5 text-slate-500 justify-end">
                 <Calendar size={13} />
                 <span className="text-sm font-bold">{booking.date}</span>

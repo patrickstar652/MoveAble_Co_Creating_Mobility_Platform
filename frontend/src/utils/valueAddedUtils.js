@@ -68,17 +68,40 @@ export const groupAndSortWishes = (wishes) => {
 /**
  * 格式化 API 回傳的通知
  */
+/**
+ * 格式化 API 回傳的通知
+ */
 export const formatDbNotifications = (dbNotifs) => {
     if (!dbNotifs || !Array.isArray(dbNotifs)) return [];
     
-    return dbNotifs
-        .filter(n => n.type === 'group_buy_success')
-        .map(n => ({
+    // 💡 移除原本的 .filter(n => n.type === 'group_buy_success')
+    return dbNotifs.map(n => {
+        // 1. 處理 metadata (有些是物件，有些是字串 JSON)
+        let meta = n.metadata;
+        if (typeof n.metadata === 'string') {
+            try {
+                meta = JSON.parse(n.metadata);
+            } catch (e) {
+                meta = {};
+            }
+        }
+
+        // 2. 判斷顯示類型
+        let displayType = 'info';
+        if (n.type === 'order_shipped' || n.type === 'group_buy_success') {
+            displayType = 'success'; // 顯示綠色勾勾
+        } else if (n.type === 'order_failed') {
+            displayType = 'failed'; // 顯示紅色叉叉
+        }
+
+        return {
             id: `db-${n.notification_id}`,
-            type: 'success',
-            title: n.title,
-            msg: n.message,
-            productId: n.metadata?.product_id,
-            time: n.created_at
-        }));
+            type: displayType,
+            title: n.title || "系統通知",
+            // 💡 確保讀取後端的 message 欄位
+            msg: n.message || n.msg || "您的訂單狀態已更新",
+            productId: meta?.product_id || meta?.buy_record_id,
+            time: n.created_at || new Date().toISOString()
+        };
+    });
 };

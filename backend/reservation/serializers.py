@@ -2,6 +2,7 @@ import binascii
 import struct
 
 from django.db import transaction
+from django.db.models import Sum
 from rest_framework import serializers
 
 from .models import (
@@ -13,6 +14,7 @@ from .models import (
     Drivers,
     FrequentLocations,
     Notifications,
+    OrderStatusEnum,
     Passengers,
     Products,
     RideAssignments,
@@ -468,14 +470,30 @@ class RideAssignmentSerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(serializers.ModelSerializer):
+    current_quantity = serializers.SerializerMethodField()
+
     class Meta:
         model = Products
         fields = "__all__"
+
+    def get_current_quantity(self, obj):
+        valid_statuses = [
+            OrderStatusEnum.CONFIRMED,
+            OrderStatusEnum.SHIPPED,
+            OrderStatusEnum.COMPLETED,
+        ]
+        return (
+            BuyRecord.objects.filter(
+                product=obj, order_status__in=valid_statuses
+            ).aggregate(total=Sum("amount"))["total"]
+            or 0
+        )
 
 
 class BuyRecordSerializer(serializers.ModelSerializer):
     product_name = serializers.ReadOnlyField(source="product.product_name")
     price = serializers.ReadOnlyField(source="product.price")
+    user_id = serializers.ReadOnlyField(source='passenger.id')
 
     class Meta:
         model = BuyRecord

@@ -1,7 +1,7 @@
 # ==========================================
 # 司機組 — 司機/組長相關 API
 # ==========================================
-from rest_framework import generics, status as http_status
+from rest_framework import generics, status as http_status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
@@ -2123,6 +2123,7 @@ class TeamSplitReviewView(APIView):
 
 class DriverLookupView(APIView):
     """GET /api/drivers/lookup/?phone_number=09xxxxxxxx"""
+    permission_classes = [permissions.AllowAny]
     def get(self, request):
         phone = request.query_params.get('phone_number')
         if not phone:

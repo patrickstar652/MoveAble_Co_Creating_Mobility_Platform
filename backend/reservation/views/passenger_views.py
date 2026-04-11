@@ -1,7 +1,7 @@
 # ==========================================
 # 乘客組 — 行程 (Rides) API
 # ==========================================
-from rest_framework import generics, status
+from rest_framework import generics, status,viewsets
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 from django.utils import timezone
@@ -12,7 +12,7 @@ from ..models import (
 )
 from ..serializers import (
     RideSerializer, FrequentLocationSerializer, PassengerSerializer,
-    ProductSerializer, CompanionSerializer, BuyRecordSerializer, WishItemSerializer
+    ProductSerializer, CompanionSerializer, BuyRecordSerializer, WishItemSerializer,NotificationSerializer
 )
 
 
@@ -391,3 +391,4 @@ class WishItemListCreateView(generics.ListCreateAPIView):
         )
         serializer = self.get_serializer(new_wish)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
