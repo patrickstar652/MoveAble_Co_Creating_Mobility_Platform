@@ -130,9 +130,23 @@ class RideListCreateView(generics.ListCreateAPIView):
                 except Exception:
                     pass
 
+        # [NEW] 自動帶入常用司機 (Preferred Driver)
+        # 如果預約時沒指定司機，則抓取乘客的常用司機，但狀態仍維持 pending
+        driver = serializer.validated_data.get('driver')
+        team = serializer.validated_data.get('team')
+        
+        if not driver and passenger and passenger.preferred_driver:
+            driver = passenger.preferred_driver
+            # 如果有常用司機，也自動帶入該司機所屬的小組
+            if not team:
+                team = driver.team
+
         try:
             ride = serializer.save(
                 passenger=passenger,
+                driver=driver,
+                team=team,
+                status=RideStatusEnum.PENDING,
                 created_at=timezone.now(),
                 updated_at=timezone.now(),
             )
