@@ -75,11 +75,10 @@ const SummaryStep = ({
                             </div>
                             <div className="flex items-center gap-4">
                                 <div
-                                    className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                                        form.purpose === "medical"
+                                    className={`w-12 h-12 rounded-2xl flex items-center justify-center ${form.purpose === "medical"
                                             ? "bg-indigo-50 text-indigo-600"
                                             : "bg-slate-50 text-slate-500"
-                                    }`}
+                                        }`}
                                 >
                                     {form.purpose === "medical" ? <Shield size={20} /> : <Home size={20} />}
                                 </div>
@@ -88,11 +87,10 @@ const SummaryStep = ({
                                         乘車用途
                                     </div>
                                     <div
-                                        className={`font-black text-sm ${
-                                            form.purpose === "medical" ? "text-indigo-600" : "text-slate-800"
-                                        }`}
+                                        className={`font-black text-sm ${form.purpose === "medical" ? "text-indigo-600" : "text-slate-800"
+                                            }`}
                                     >
-                                        {form.purpose === "medical" ? "就醫" : "非就醫"}
+                                        {form.purpose === "medical" ? "醫療" : "非醫療"}
                                     </div>
                                 </div>
                             </div>
@@ -129,18 +127,16 @@ const SummaryStep = ({
                                 key={tag}
                                 type="button"
                                 onClick={() => toggleSpecialNeed(tag)}
-                                className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all ${
-                                    form.special_needs.includes(tag)
+                                className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all ${form.special_needs.includes(tag)
                                         ? "bg-orange-50/50 border-orange-200 text-orange-600"
                                         : "bg-white border-slate-100 text-slate-400"
-                                }`}
+                                    }`}
                             >
                                 <div
-                                    className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                                        form.special_needs.includes(tag)
+                                    className={`w-8 h-8 rounded-xl flex items-center justify-center ${form.special_needs.includes(tag)
                                             ? "bg-orange-600 text-white"
                                             : "bg-slate-50 text-slate-400"
-                                    }`}
+                                        }`}
                                 >
                                     <Accessibility size={16} />
                                 </div>

@@ -40,11 +40,11 @@ export default function Destinations() {
 
         const normalized = Array.isArray(response.data)
           ? response.data.map((item, index) => ({
-              id: item.id ?? `${item.location ?? "location"}-${index}`,
-              location: item.location ?? "未提供目的地",
-              trips: Number(item.trips ?? item.total_orders ?? 0),
-              purpose: item.purpose ?? inferPurpose(item.location),
-            }))
+            id: item.id ?? `${item.location ?? "location"}-${index}`,
+            location: item.location ?? "未提供目的地",
+            trips: Number(item.trips ?? item.total_orders ?? 0),
+            purpose: item.purpose ?? inferPurpose(item.location),
+          }))
           : [];
 
         setRows(normalized);
@@ -101,7 +101,7 @@ export default function Destinations() {
         <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm">
           <div className="flex items-center gap-2 text-blue-700">
             <Stethoscope size={18} />
-            <p className="text-sm font-semibold">就醫用途</p>
+            <p className="text-sm font-semibold">醫療用途</p>
           </div>
           <p className="mt-2 text-3xl font-black text-blue-900">
             {totals.medical}
@@ -110,7 +110,7 @@ export default function Destinations() {
         <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5 shadow-sm">
           <div className="flex items-center gap-2 text-orange-700">
             <Store size={18} />
-            <p className="text-sm font-semibold">非就醫用途</p>
+            <p className="text-sm font-semibold">非醫療用途</p>
           </div>
           <p className="mt-2 text-3xl font-black text-orange-900">
             {totals.nonMedical}
@@ -139,7 +139,7 @@ export default function Destinations() {
         >
           <option value="all">全部用途</option>
           <option value="medical">就醫用途</option>
-          <option value="non_medical">非就醫用途</option>
+          <option value="non_medical">非醫療用途</option>
         </select>
       </div>
 
@@ -176,13 +176,12 @@ export default function Destinations() {
                       </td>
                       <td className="px-6 py-4">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-bold ${
-                            row.purpose === "medical"
-                              ? "bg-blue-100 text-blue-700"
-                              : "bg-orange-100 text-orange-700"
-                          }`}
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${row.purpose === "medical"
+                            ? "bg-blue-100 text-blue-700"
+                            : "bg-orange-100 text-orange-700"
+                            }`}
                         >
-                          {row.purpose === "medical" ? "就醫" : "非就醫"}
+                          {row.purpose === "medical" ? "醫療" : "非醫療"}
                         </span>
                       </td>
                       <td className="px-6 py-4 font-black text-slate-900">

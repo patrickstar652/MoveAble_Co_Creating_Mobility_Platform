@@ -150,7 +150,7 @@ export default function BookingSuccess() {
                                 </div>
                                 <div>
                                     <p className="text-[10px] font-black uppercase text-slate-400 mb-1 flex items-center gap-1.5">
-                                        <HeartPulse size={12} /> 行程用途
+                                        <HeartPulse size={12} /> 乘車用途
                                     </p>
                                     <p className="font-bold text-slate-800">
                                         {ride.ride_purpose === 'medical' ? '長照' : '自費'}

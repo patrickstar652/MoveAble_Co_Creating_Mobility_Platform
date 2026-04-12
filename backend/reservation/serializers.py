@@ -368,6 +368,15 @@ class RideSerializer(serializers.ModelSerializer):
             elif ride_purpose != "medical":
                 data["is_subsidized"] = False
 
+        # [NEW] 強制 parent_ride 唯一性 (一筆去程只能有一筆回程)
+        parent_ride = data.get("parent_ride")
+        if parent_ride:
+            qs = Rides.objects.filter(parent_ride=parent_ride)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError({"parent_ride": "此行程已經有預約過回程紀錄，不可重複預約。"})
+
         return data
 
     def to_internal_value(self, data):

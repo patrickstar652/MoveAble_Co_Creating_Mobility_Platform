@@ -1,5 +1,5 @@
 import React from "react";
-import { X, User, Calendar, Car, HeartPulse, Edit3 } from "lucide-react";
+import { X, User, Calendar, Car, HeartPulse, Edit3, ShieldCheck } from "lucide-react";
 import { getStatusConfig, getServiceLabel } from "../../utils/reservationUtils";
 
 export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
@@ -44,6 +44,7 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
             <div className="text-right">
               <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">服務類型</div>
               <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${serviceCfg.color}`}>
+                {serviceCfg.showShield && <ShieldCheck size={12} className="mr-1" />}
                 {serviceCfg.label}
               </span>
             </div>

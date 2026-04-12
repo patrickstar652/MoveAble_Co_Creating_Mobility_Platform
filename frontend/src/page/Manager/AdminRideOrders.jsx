@@ -278,9 +278,8 @@ export default function AdminRideOrders() {
               <button
                 key={t.key}
                 onClick={() => setActiveTab(t.key)}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all ${
-                  activeTab === t.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all ${activeTab === t.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
               >
                 <Icon size={18} />
                 {t.label}
@@ -476,7 +475,7 @@ export default function AdminRideOrders() {
                     <div className="grid gap-3 sm:grid-cols-2 text-sm">
                       <div><span className="text-slate-500">上車：</span><span className="font-medium">{detailData.trip.pickup_address}</span></div>
                       <div><span className="text-slate-500">下車：</span><span className="font-medium">{detailData.trip.dropoff_address}</span></div>
-                      <div><span className="text-slate-500">用途：</span><span className="font-medium">{detailData.trip.ride_purpose === 'medical' ? '就醫' : '非就醫'}</span></div>
+                      <div><span className="text-slate-500">用途：</span><span className="font-medium">{detailData.trip.ride_purpose === 'medical' ? '醫療' : '非醫療'}</span></div>
                       <div><span className="text-slate-500">爬梯機：</span><span className="font-medium">{detailData.trip.need_stair ? '需要' : '不需要'}</span></div>
                     </div>
                   </div>
@@ -576,8 +575,8 @@ export default function AdminRideOrders() {
                     }}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
                   >
-                    <option value="non_medical">一般/非就醫</option>
-                    <option value="medical">就醫</option>
+                    <option value="non_medical">一般/非醫療</option>
+                    <option value="medical">醫療</option>
                   </select>
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
@@ -588,7 +587,7 @@ export default function AdminRideOrders() {
                   <label className="text-sm font-semibold text-slate-700">下車地點 *</label>
                   <input type="text" value={createForm.dropoff_address} onChange={e => setCreateForm({ ...createForm, dropoff_address: e.target.value })} placeholder="請輸入下車完整地址" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
                 </div>
-                
+
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-slate-700">陪同者姓名</label>
                   <input type="text" value={createForm.companion_name} onChange={e => setCreateForm({ ...createForm, companion_name: e.target.value })} placeholder="無則免填" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
@@ -613,7 +612,7 @@ export default function AdminRideOrders() {
                     <span className="text-sm font-medium text-slate-700">使用長照補助 (由用途自動判定)</span>
                   </label>
                 </div>
-                
+
                 <div className="space-y-1.5 md:col-span-2">
                   <label className="text-sm font-semibold text-slate-700">備註留言</label>
                   <textarea value={createForm.note} onChange={e => setCreateForm({ ...createForm, note: e.target.value })} rows={2} placeholder="若有其他需求請填寫..." className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 resize-none" />
@@ -725,9 +724,8 @@ export default function AdminRideOrders() {
                   <div
                     key={driver.driver_id}
                     onClick={() => setSelectedDriverId(driver.driver_id)}
-                    className={`p-4 flex items-center gap-4 cursor-pointer transition-all ${
-                      selectedDriverId === driver.driver_id ? 'bg-blue-50 border-l-4 border-blue-500' : 'hover:bg-slate-50'
-                    }`}
+                    className={`p-4 flex items-center gap-4 cursor-pointer transition-all ${selectedDriverId === driver.driver_id ? 'bg-blue-50 border-l-4 border-blue-500' : 'hover:bg-slate-50'
+                      }`}
                   >
                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${selectedDriverId === driver.driver_id ? 'border-blue-500 bg-blue-500' : 'border-slate-300'}`}>
                       {selectedDriverId === driver.driver_id && <CheckCircle size={14} className="text-white" />}

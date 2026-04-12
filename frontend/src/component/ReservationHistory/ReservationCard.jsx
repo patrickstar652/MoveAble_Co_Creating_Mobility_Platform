@@ -1,5 +1,5 @@
 import React from "react";
-import { User, Calendar, Clock, Zap } from "lucide-react";
+import { User, Calendar, Clock, Zap, ShieldCheck } from "lucide-react";
 import { getStatusConfig, getServiceLabel } from "../../utils/reservationUtils";
 
 export default function ReservationCard({ booking, onClick, onCancel }) {
@@ -65,7 +65,7 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
 
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${serviceCfg.color}`}>
-              <Zap size={11} />
+              {serviceCfg.showShield && <ShieldCheck size={11} />}
               {serviceCfg.label}
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-500 border border-slate-100">

@@ -76,8 +76,9 @@ export function useBookingData() {
                 // 1. 檢查是否已有任何行程鎖定此去程 ID (精準比對)
                 // 2. 備份邏輯：同日且地址相似 (相容舊資料)
                 const hasProcessedReturn = data.some(item => {
-                    if (item.status === 'cancelled') return false;
-                    
+                    // [MODIFIED] 只要曾經預約過回程（不論是否取消），就不再顯示建議卡片
+                    // 原本是 if (item.status === 'cancelled') return false;
+
                     // 精準匹配：有 parent_ride 且指向這筆去程
                     const isLinkedReturn = Number(item.parent_ride) === Number(outboundId);
                     
