@@ -19,6 +19,7 @@ export default function ReservationHistory() {
 
   // 自定義 Hook 管理狀態與邏輯
   const {
+    bookings,
     filteredBookings,
     loading,
     totalCount,
@@ -29,6 +30,8 @@ export default function ReservationHistory() {
     setActiveTab,
     statusFilter,
     setStatusFilter,
+    passengerFilter,
+    setPassengerFilter,
     searchQuery,
     setSearchQuery,
     cancelRide,
@@ -53,6 +56,12 @@ export default function ReservationHistory() {
     }
   };
 
+  // 提取所有不重復的個案名稱供篩選使用
+  const passengerOptions = React.useMemo(() => {
+    const names = bookings.map(b => b.passengerName);
+    return [...new Set(names)].filter(Boolean);
+  }, [bookings]);
+
   return (
     <div className="min-h-dvh bg-gradient-to-b from-slate-50 to-white">
       <div className="mx-auto max-w-3xl px-5 py-8">
@@ -67,7 +76,10 @@ export default function ReservationHistory() {
           onSearchChange={setSearchQuery}
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
+          passengerFilter={passengerFilter}
+          onPassengerFilterChange={setPassengerFilter}
           statusOptions={STATUS_OPTIONS[activeTab] || STATUS_OPTIONS['all']}
+          passengerOptions={passengerOptions}
           loading={loading}
           totalCount={totalCount}
         />

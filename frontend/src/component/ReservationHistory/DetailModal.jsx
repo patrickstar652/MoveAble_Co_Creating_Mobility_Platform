@@ -176,7 +176,7 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
               <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">特殊需求與其他備註</div>
               <div className="bg-slate-50/30 rounded-2xl p-4 border border-slate-100">
                 <p className="text-sm font-medium text-slate-600 leading-relaxed italic">
-                  {booking.rawData.note || booking.rawData.notes || "無填寫額外備註"}
+                  {booking.rawData.note || booking.rawData.notes || " "}
                 </p>
               </div>
             </div>

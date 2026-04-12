@@ -1,5 +1,5 @@
 import React from "react";
-import { User, Calendar, Clock, Zap, ShieldCheck } from "lucide-react";
+import { User, Calendar, Clock, Zap, ShieldCheck, Truck } from "lucide-react";
 import { getStatusConfig, getServiceLabel } from "../../utils/reservationUtils";
 
 export default function ReservationCard({ booking, onClick, onCancel }) {
@@ -70,6 +70,10 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-500 border border-slate-100">
               <User size={11} />
+              {booking.passengerName}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-500 border border-slate-100">
+              <Truck size={11} />
               {booking.driver}
             </span>
             {booking.rawData?.need_stair && (

@@ -36,6 +36,7 @@ const STATUS_OPTIONS = {
 export function useReservationHistory(user, initialTab = 'all') {
     const [activeTab, setActiveTab] = useState(initialTab);
     const [statusFilter, setStatusFilter] = useState("");
+    const [passengerFilter, setPassengerFilter] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -84,6 +85,7 @@ export function useReservationHistory(user, initialTab = 'all') {
                     pickup: item.pickup_address || item.pickup_location || "未知",
                     dropoff: item.dropoff_address || item.dropoff_location || "未知",
                     driver: item.driver_name || "待指派",
+                    passengerName: item.passenger_details?.passenger_name || item.passenger_name || "本人",
                     rawStatus: mappedStatus,
                     rawData: item,
                 };
@@ -98,7 +100,7 @@ export function useReservationHistory(user, initialTab = 'all') {
         }
     };
 
-    // 依賴改變時重新抓取
+    // 依萊改變時重新抓取
     useEffect(() => {
         fetchData();
     }, [user?.user_id, currentPage, activeTab, statusFilter]);
@@ -106,6 +108,7 @@ export function useReservationHistory(user, initialTab = 'all') {
     // 切換 Tab 時重置
     useEffect(() => {
         setStatusFilter("");
+        setPassengerFilter("");
         setCurrentPage(1);
     }, [activeTab]);
 
@@ -122,14 +125,17 @@ export function useReservationHistory(user, initialTab = 'all') {
     const filteredBookings = useMemo(() => {
         return bookings.filter((b) => {
             const q = searchQuery.toLowerCase();
-            return (
-                !q.trim() ||
+            const matchesSearch = !q.trim() ||
                 b.id.toLowerCase().includes(q) ||
                 b.pickup.toLowerCase().includes(q) ||
-                b.dropoff.toLowerCase().includes(q)
-            );
+                b.dropoff.toLowerCase().includes(q) ||
+                b.passengerName.toLowerCase().includes(q);
+            
+            const matchesPassenger = !passengerFilter || b.passengerName === passengerFilter;
+
+            return matchesSearch && matchesPassenger;
         });
-    }, [bookings, searchQuery]);
+    }, [bookings, searchQuery, passengerFilter]);
 
     const cancelRide = async (rideId) => {
         try {
@@ -163,6 +169,8 @@ export function useReservationHistory(user, initialTab = 'all') {
         setActiveTab,
         statusFilter,
         setStatusFilter,
+        passengerFilter,
+        setPassengerFilter,
         searchQuery,
         setSearchQuery,
         cancelRide,
