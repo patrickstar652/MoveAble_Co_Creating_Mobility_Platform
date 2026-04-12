@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models import Q, Exists, OuterRef, Prefetch
 from datetime import timedelta
 import re
+from datetime import datetime
 
 from ..models import Drivers, Rides, Notifications, DriverStatus, RideAssignments, Teams, Districts, Passengers, RideCompanions
 from ..serializers import DriverStatusSerializer, RideAssignmentSerializer
@@ -156,6 +157,34 @@ def validate_team_dispatch_target_driver(leader, target_driver, assign_type):
     return None
 
 
+def can_reassign_pending_return_trip(assign_type, active_assignment):
+    return (
+        assign_type == 'return_trip'
+        and active_assignment is not None
+        and active_assignment.assignment_type == 'return_trip'
+        and active_assignment.status == 'pending'
+    )
+
+
+def is_duplicate_pending_return_trip_assignment(assign_type, active_assignment, target_driver_id):
+    return (
+        can_reassign_pending_return_trip(assign_type, active_assignment)
+        and str(active_assignment.driver_id) == str(target_driver_id)
+    )
+
+
+def should_auto_accept_team_dispatch(assign_type):
+    return assign_type in {'new_match', 'team_assist', 'return_trip'}
+
+
+def apply_team_dispatch_assignment_to_ride(ride, target_driver, leader, assignment_status):
+    ride.driver = target_driver
+    ride.team = target_driver.team or leader.team
+    ride.status = 'scheduled' if assignment_status == 'accepted' else 'pending'
+    ride.assigned_driver_at = timezone.now() if assignment_status == 'accepted' else None
+    ride.save(update_fields=['driver', 'team', 'status', 'assigned_driver_at'])
+
+
 def normalize_bool(value):
     if isinstance(value, bool):
         return value
@@ -254,6 +283,14 @@ def get_primary_companion_data(ride):
     }
 
 
+def to_current_timezone(value):
+    if value is None:
+        return None
+    if timezone.is_aware(value):
+        return timezone.localtime(value)
+    return timezone.make_aware(value, timezone.get_current_timezone())
+
+
 # ==========================================
 # 3. 司機行事曆 (§3.5 行程管理改造)
 # ==========================================
@@ -301,7 +338,7 @@ class DriverOrdersView(APIView):
 
         events = []
         for ride in rides:
-            start_time = ride.ride_date
+            start_time = to_current_timezone(ride.ride_date)
             end_time = start_time + timedelta(hours=2)
 
             passenger_name = ride.passenger.passenger_name if ride.passenger else "未知乘客"
@@ -765,10 +802,11 @@ class TeamDispatchView(APIView):
                     assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
                     status='accepted',
                 ).exclude(team_id=leader.team_id).exists()
-                active_driver_assignment_exists = RideAssignments.objects.filter(
+                active_driver_assignment = RideAssignments.objects.filter(
                     ride=ride,
                     status__in=['pending', 'accepted'],
-                ).exclude(assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE).exists()
+                ).exclude(assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE).order_by('-created_at').first()
+                active_driver_assignment_exists = active_driver_assignment is not None
 
                 if not action:
                     if assign_type == 'new_match' and not active_claim:
@@ -838,11 +876,44 @@ class TeamDispatchView(APIView):
                     if not active_claim or ride.team_id != leader.team_id:
                         return Response({'error': '請先由組長拿下這筆訂單'}, status=409)
 
-                if active_driver_assignment_exists:
+                if is_duplicate_pending_return_trip_assignment(
+                    assign_type,
+                    active_driver_assignment,
+                    target_driver_id,
+                ):
+                    active_driver_assignment.status = 'accepted'
+                    active_driver_assignment.responded_at = timezone.now()
+                    active_driver_assignment.save(
+                        update_fields=['status', 'responded_at']
+                    )
+                    apply_team_dispatch_assignment_to_ride(
+                        ride,
+                        target_driver,
+                        leader,
+                        'accepted',
+                    )
+                    return Response({
+                        'status': 'success',
+                        'message': '回程訂單已成功指派司機',
+                        'assignment_id': active_driver_assignment.assignment_id,
+                    })
+
+                if (
+                    active_driver_assignment_exists
+                    and not can_reassign_pending_return_trip(assign_type, active_driver_assignment)
+                ):
                     return Response({'error': '此行程已有待回覆或已接受的派遣'}, status=409)
 
+                if can_reassign_pending_return_trip(assign_type, active_driver_assignment):
+                    active_driver_assignment.status = 'rejected'
+                    active_driver_assignment.responded_at = timezone.now()
+                    active_driver_assignment.rejection_reason = 'leader_reassign'
+                    active_driver_assignment.save(
+                        update_fields=['status', 'responded_at', 'rejection_reason']
+                    )
+
                 is_self_assign = action == 'self_assign' or str(target_driver_id) == str(leader_driver_id)
-                auto_accept_assignment = assign_type in {'new_match', 'team_assist'}
+                auto_accept_assignment = should_auto_accept_team_dispatch(assign_type)
                 assignment_status = 'accepted' if (is_self_assign or auto_accept_assignment) else 'pending'
                 assignment_responded_at = timezone.now() if assignment_status == 'accepted' else None
 
@@ -856,11 +927,12 @@ class TeamDispatchView(APIView):
                     responded_at=assignment_responded_at,
                 )
 
-                ride.driver = target_driver
-                ride.team = target_driver.team or leader.team
-                ride.status = 'scheduled' if assignment_status == 'accepted' else 'pending'
-                ride.assigned_driver_at = timezone.now() if assignment_status == 'accepted' else None
-                ride.save(update_fields=['driver', 'team', 'status', 'assigned_driver_at'])
+                apply_team_dispatch_assignment_to_ride(
+                    ride,
+                    target_driver,
+                    leader,
+                    assignment_status,
+                )
 
                 if (
                     assignment_status == 'accepted'
@@ -875,8 +947,8 @@ class TeamDispatchView(APIView):
                     if not is_self_assign and target_driver.user:
                         Notifications.objects.create(
                             user=target_driver.user,
-                            type='dr_return_req' if assign_type == 'return_trip' else 'dr_assigned',
-                            title='您有一筆回程派遣通知' if assign_type == 'return_trip' else '您有一筆新的行程 (組長指派)',
+                            type='dr_assigned',
+                            title='您有一筆新的回程行程' if assign_type == 'return_trip' else '您有一筆新的行程 (組長指派)',
                             message=f"請確認行程：{ride.ride_date}",
                             metadata={'ride_id': ride.ride_id},
                             is_read=False,
@@ -888,7 +960,7 @@ class TeamDispatchView(APIView):
 
                 return Response({
                     'status': 'success',
-                    'message': '組長已自行接單' if is_self_assign else '已派單，待司機確認是否接單',
+                    'message': '組長已自行接單' if is_self_assign else '已成功指派司機',
                     'assignment_id': assignment.assignment_id,
                 })
 
@@ -2142,4 +2214,3 @@ class DriverLookupView(APIView):
                 return Response({'status': 'error', 'message': '查無此司機'}, status=http_status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({'status': 'error', 'message': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
-
