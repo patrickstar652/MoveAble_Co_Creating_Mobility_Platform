@@ -14,7 +14,7 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
   const statusMap = {
     'confirmed': { label: '待確認', bg: 'bg-indigo-50', text: 'text-indigo-400' },
     'shipped': { label: '待出貨', bg: 'bg-amber-50', text: 'text-amber-500' },
-    'completed': { label: '已完成', bg: 'bg-emerald-50', text: 'text-emerald-500' },
+    'completed': { label: '已出貨', bg: 'bg-emerald-50', text: 'text-emerald-500' },
     'failed': { label: '無法出貨', bg: 'bg-red-50', text: 'text-red-400' },
     'cancelled': { label: '已取消', bg: 'bg-slate-50', text: 'text-slate-300' },
   };
