@@ -109,8 +109,8 @@ export default function MemberProfile({ user, updateUser }) {
                   {isPhoneVerified && <div className="absolute right-4 top-1/2 -translate-y-1/2 text-emerald-600 font-black text-xs flex items-center gap-1"><CheckCircle2 size={14} />已驗證</div>}
                 </div>
                 {!isPhoneVerified && !showOtpInput && (
-                  <button 
-                    onClick={handleSendOtpDemo} 
+                  <button
+                    onClick={handleSendOtpDemo}
                     className="w-full py-2.5 bg-slate-900 text-white rounded-xl text-xs font-black shadow-lg shadow-slate-200 hover:bg-blue-600 hover:shadow-blue-100 transition-all"
                   >
                     獲取驗證碼
@@ -118,14 +118,14 @@ export default function MemberProfile({ user, updateUser }) {
                 )}
                 {!isPhoneVerified && showOtpInput && (
                   <div className="flex gap-2 animate-in slide-in-from-top-2 duration-300">
-                    <input 
-                      type="text" 
-                      value={otpValue} 
-                      onChange={e => setOtpValue(e.target.value)} 
-                      className={inputStyle + " flex-1 bg-white border-blue-200"} 
-                      placeholder="輸入驗證碼" 
+                    <input
+                      type="text"
+                      value={otpValue}
+                      onChange={e => setOtpValue(e.target.value)}
+                      className={inputStyle + " flex-1 bg-white border-blue-200"}
+                      placeholder="輸入驗證碼"
                     />
-                    <button 
+                    <button
                       onClick={handleVerifyOtpDemo}
                       className="px-4 bg-blue-600 text-white rounded-xl text-xs font-black hover:bg-blue-700 transition-all"
                     >
@@ -143,7 +143,7 @@ export default function MemberProfile({ user, updateUser }) {
         {isEditingProfile && (
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={() => setIsEditingProfile(false)} className="px-6 py-3 text-sm font-black text-slate-400 bg-white border border-slate-100 rounded-xl hover:bg-slate-50 transition-all">取消</button>
-            <button onClick={handleUpdateMember} className="px-8 py-3 text-sm font-black text-white bg-blue-600 rounded-xl shadow-xl shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">確認儲存</button>
+            <button onClick={handleUpdateMember} className="px-8 py-3 text-sm font-black text-white bg-blue-600 rounded-xl shadow-xl shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">儲存</button>
           </div>
         )}
       </div>

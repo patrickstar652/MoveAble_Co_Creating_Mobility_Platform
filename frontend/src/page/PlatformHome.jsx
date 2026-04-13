@@ -17,13 +17,13 @@ export default function PlatformHome() {
         }
     }, [isLoggedIn, user, navigate]);
 
-    const { 
-        returnTripTarget, 
-        returnStatus, 
+    const {
+        returnTripTarget,
+        returnStatus,
         dismissReturnTrip,
-        dismissedReturnTripIds 
+        dismissedReturnTripIds
     } = useBookingData();
-    
+
     const needsReturn = returnStatus === 'return_needed' && !dismissedReturnTripIds.includes(returnTripTarget?.ride_id);
     const outboundTrip = returnTripTarget;
 
@@ -135,7 +135,7 @@ export default function PlatformHome() {
                             </div>
 
                             <div className="space-y-3">
-                                <h2 className="text-3xl font-black text-slate-800">司機專區</h2>
+                                <h2 className="text-3xl font-black text-slate-800">司機工作台</h2>
                                 <p className="text-slate-400 text-base font-medium leading-relaxed max-w-[200px]">
                                     專業司機管理平台，共同打造友善移動。
                                 </p>

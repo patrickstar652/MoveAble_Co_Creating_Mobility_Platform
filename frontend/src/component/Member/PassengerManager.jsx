@@ -193,7 +193,7 @@ export default function PassengerManager({
               </div>
               <div className="flex gap-3 pt-4">
                 <button onClick={() => setIsCompanionModalOpen(false)} className="px-6 py-3.5 text-sm font-black text-slate-400 bg-white border border-slate-100 rounded-2xl hover:bg-slate-50 transition-all flex-1">取消</button>
-                <button onClick={handleSaveCompanion} className="px-6 py-3.5 text-sm font-black text-white bg-slate-900 rounded-2xl shadow-xl shadow-slate-200 flex-1 hover:bg-indigo-600 transition-all">確認儲存</button>
+                <button onClick={handleSaveCompanion} className="px-6 py-3.5 text-sm font-black text-white bg-slate-900 rounded-2xl shadow-xl shadow-slate-200 flex-1 hover:bg-indigo-600 transition-all">儲存</button>
               </div>
             </div>
           </div>

@@ -86,23 +86,23 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
             <h3 className="text-sm font-black text-blue-600 uppercase tracking-widest mb-8 flex items-center gap-2">
               <Plus size={16} /> {editingLoc ? '修改地點資訊' : '新增常用地點'}
             </h3>
-            
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
               <div>
                 <label className={labelStyle}>地點標籤</label>
                 <select value={newLoc.name} onChange={e => setNewLoc({ ...newLoc, name: e.target.value })} className={inputStyle}>
-                    <option value="">選擇地點標籤</option>
-                    <option value="住家">🏠 住家</option>
-                    <option value="醫院診所">🏥 醫院診所</option>
-                    <option value="公司">🏢 公司</option>
-                    <option value="日照中心">☀️ 日照中心</option>
-                    <option value="其他">📍 其他</option>
+                  <option value="">選擇地點標籤</option>
+                  <option value="住家">🏠 住家</option>
+                  <option value="醫院診所">🏥 醫院診所</option>
+                  <option value="公司">🏢 公司</option>
+                  <option value="日照中心">☀️ 日照中心</option>
+                  <option value="其他">📍 其他</option>
                 </select>
               </div>
               <div className="lg:col-span-2 relative">
                 <label className={labelStyle}>詳細地址 (點擊地圖選擇)</label>
-                <button 
-                  onClick={() => setShowMap(true)} 
+                <button
+                  onClick={() => setShowMap(true)}
                   className={inputStyle + " text-left flex items-center justify-between bg-white border-blue-100 hover:shadow-lg hover:shadow-blue-50 transition-all font-sans"}
                 >
                   <span className={newLoc.address ? "text-slate-800" : "text-slate-300 line-clamp-1"}>
@@ -115,25 +115,25 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
 
             <div className="mb-8">
               <label className={labelStyle}>乘車位置備註 (選填)</label>
-              <input 
-                type="text" 
-                placeholder="例如：3樓、正門口、警衛室旁點燈處..." 
-                value={newLoc.detail} 
-                onChange={e => setNewLoc({ ...newLoc, detail: e.target.value })} 
-                className={inputStyle + " bg-white border-slate-100 shadow-sm"} 
+              <input
+                type="text"
+                placeholder="例如：3樓、正門口、警衛室旁點燈處..."
+                value={newLoc.detail}
+                onChange={e => setNewLoc({ ...newLoc, detail: e.target.value })}
+                className={inputStyle + " bg-white border-slate-100 shadow-sm"}
               />
               <p className="text-[10px] text-slate-400 font-bold mt-2 ml-1 italic opacity-70">※ 此備註將在填寫預約表單時協助司機更快定位</p>
             </div>
 
             <div className="flex gap-4">
-              <button 
-                onClick={handleSave} 
+              <button
+                onClick={handleSave}
                 className="flex-1 lg:flex-none px-10 py-4 bg-slate-900 text-white rounded-2xl font-black text-sm shadow-xl shadow-slate-200 hover:bg-blue-600 transition-all active:scale-95"
               >
-                {editingLoc ? '確認儲存修改' : '填入常用清單'}
+                {editingLoc ? '儲存修改' : '填入常用清單'}
               </button>
-              <button 
-                onClick={() => { setShowForm(false); setEditingLoc(null); }} 
+              <button
+                onClick={() => { setShowForm(false); setEditingLoc(null); }}
                 className="px-8 py-4 text-sm font-black text-slate-400 bg-white border border-slate-100 rounded-2xl hover:bg-slate-50 transition-all"
               >
                 取消
@@ -152,7 +152,7 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
               </button>
             </div>
             <div className="h-full">
-              <LocationPicker 
+              <LocationPicker
                 onSelect={(data) => {
                   setNewLoc(prev => ({ ...prev, address: data.address, lat: data.lat, lng: data.lng }));
                   setShowMap(false);

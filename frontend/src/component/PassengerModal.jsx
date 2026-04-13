@@ -409,20 +409,19 @@ export default function PassengerModal({
                         </div>
                     )}
                     <div className="grid grid-cols-2 gap-3">
-                        <button 
-                            onClick={onClose} 
+                        <button
+                            onClick={onClose}
                             disabled={isSubmitting}
                             className="w-full py-3 rounded-xl font-bold text-sm text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 transition-colors disabled:opacity-50"
                         >
                             取消
                         </button>
                         {!isViewOnly ? (
-                            <button 
-                                onClick={handleConfirm} 
+                            <button
+                                onClick={handleConfirm}
                                 disabled={isSubmitting || isSaved}
-                                className={`w-full py-3 rounded-xl font-bold text-sm text-white transition-all shadow-md flex items-center justify-center gap-2 ${
-                                    isSaved ? 'bg-emerald-500' : 'bg-slate-900 hover:bg-slate-800'
-                                } disabled:opacity-70`}
+                                className={`w-full py-3 rounded-xl font-bold text-sm text-white transition-all shadow-md flex items-center justify-center gap-2 ${isSaved ? 'bg-emerald-500' : 'bg-slate-900 hover:bg-slate-800'
+                                    } disabled:opacity-70`}
                             >
                                 {isSubmitting ? (
                                     <>
@@ -430,7 +429,7 @@ export default function PassengerModal({
                                         處理中...
                                     </>
                                 ) : (
-                                    isSaved ? "更新成功" : (isEditMode ? "更新資料" : "確認儲存")
+                                    isSaved ? "更新成功" : (isEditMode ? "更新資料" : "儲存")
                                 )}
                             </button>
                         ) : (

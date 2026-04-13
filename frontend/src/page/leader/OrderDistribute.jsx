@@ -270,16 +270,14 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
 
   return (
     <div
-      className={`border rounded-xl overflow-hidden bg-white ${
-        hasConflict ? "border-rose-300" : "border-slate-200"
-      } shadow-sm transition-all mb-2 flex flex-col`}
+      className={`border rounded-xl overflow-hidden bg-white ${hasConflict ? "border-rose-300" : "border-slate-200"
+        } shadow-sm transition-all mb-2 flex flex-col`}
     >
       {/* */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full flex justify-between items-center p-3 transition-colors ${
-          isOpen ? "bg-slate-50 border-b border-slate-100" : "hover:bg-slate-50"
-        } ${hasConflict && !isOpen ? "bg-rose-50/40" : ""}`}
+        className={`w-full flex justify-between items-center p-3 transition-colors ${isOpen ? "bg-slate-50 border-b border-slate-100" : "hover:bg-slate-50"
+          } ${hasConflict && !isOpen ? "bg-rose-50/40" : ""}`}
       >
         <div className="flex items-center gap-2">
           <span className="text-sm">
@@ -299,9 +297,8 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
             今日 {tripCount} 趟
           </span>
           <svg
-            className={`w-4 h-4 text-slate-400 transition-transform ${
-              isOpen ? "rotate-180" : ""
-            }`}
+            className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""
+              }`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -358,11 +355,10 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                   return (
                     <div
                       key={i}
-                      className={`absolute top-[42px] h-[24px] text-[12px] flex items-center justify-center font-bold tracking-widest whitespace-nowrap shadow-sm border rounded transition-all z-10 ${
-                        ev.isConflict
-                          ? "bg-rose-100/90 text-rose-700 border-rose-300"
-                          : "bg-slate-200/90 text-slate-700 border-slate-300"
-                      }`}
+                      className={`absolute top-[42px] h-[24px] text-[12px] flex items-center justify-center font-bold tracking-widest whitespace-nowrap shadow-sm border rounded transition-all z-10 ${ev.isConflict
+                        ? "bg-rose-100/90 text-rose-700 border-rose-300"
+                        : "bg-slate-200/90 text-slate-700 border-slate-300"
+                        }`}
                       style={{ left: `${left}%`, width: `${width}%` }}
                       title={`已排程: ${ev.timeStr}`}
                     >
@@ -423,10 +419,8 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                       e.stopPropagation();
                       if (
                         window.confirm(
-                          `確定要將這筆訂單指派給 ${
-                            driver.raw_name || driver.name
-                          } 嗎？\n${
-                            hasConflict ? "注意：這位司機目前有時間衝突。\n\n" : ""
+                          `確定要將這筆訂單指派給 ${driver.raw_name || driver.name
+                          } 嗎？\n${hasConflict ? "注意：這位司機目前有時間衝突。\n\n" : ""
                           }`,
                         )
                       ) {
@@ -434,11 +428,10 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                         setIsOpen(false);
                       }
                     }}
-                    className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-widest shadow-sm transition-all flex items-center justify-center gap-2 ${
-                      hasConflict
-                        ? "bg-slate-100 text-slate-400 border border-slate-200 disabled:opacity-100 cursor-not-allowed"
-                        : "bg-slate-800 text-white border border-transparent hover:bg-slate-700 disabled:opacity-50 hover:-translate-y-0.5 active:translate-y-0"
-                    }`}
+                    className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-widest shadow-sm transition-all flex items-center justify-center gap-2 ${hasConflict
+                      ? "bg-slate-100 text-slate-400 border border-slate-200 disabled:opacity-100 cursor-not-allowed"
+                      : "bg-slate-800 text-white border border-transparent hover:bg-slate-700 disabled:opacity-50 hover:-translate-y-0.5 active:translate-y-0"
+                      }`}
                   >
                     {isGrabbing ? (
                       <svg
@@ -523,9 +516,8 @@ function ReturnDriverCard({
       ? `${driver.district_name} ${driver.distance_meters}m`
       : null;
   const scheduleText = driver.has_schedule_data
-    ? `${formatTime(scheduleState?.orderTimeValue || getOrderTimeValue(order))} ${
-        hasConflict ? "有行程" : "無行程"
-      }`
+    ? `${formatTime(scheduleState?.orderTimeValue || getOrderTimeValue(order))} ${hasConflict ? "有行程" : "無行程"
+    }`
     : `${formatTime(getOrderTimeValue(order))} 無行程`;
   const statusDotClass =
     driver.status === "online"
@@ -558,11 +550,10 @@ function ReturnDriverCard({
               ID {driver.id}
             </span>
             <span
-              className={`rounded-full px-2.5 py-1 ${
-                hasStairClimber
-                  ? "border border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
-                  : "border border-white/10 bg-white/5 text-slate-400"
-              }`}
+              className={`rounded-full px-2.5 py-1 ${hasStairClimber
+                ? "border border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+                : "border border-white/10 bg-white/5 text-slate-400"
+                }`}
             >
               {hasStairClimber ? "有" : "無"}
             </span>
@@ -586,11 +577,10 @@ function ReturnDriverCard({
             </span>
           ) : null}
           <span
-            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
-              hasConflict
-                ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
-                : "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
-            }`}
+            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${hasConflict
+              ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
+              : "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+              }`}
           >
             [ {scheduleText} ]
           </span>
@@ -601,11 +591,10 @@ function ReturnDriverCard({
             type="button"
             disabled={isGrabbing || hasConflict}
             onClick={() => onAssign(driver, hasConflict)}
-            className={`w-full rounded-lg border px-4 py-2 text-sm font-bold tracking-wide transition-colors md:w-[84px] ${
-              isGrabbing || hasConflict
-                ? "cursor-not-allowed border-white/10 bg-white/5 text-slate-500"
-                : "border-slate-500 bg-white/5 text-slate-100 hover:border-slate-300 hover:bg-white/10"
-            }`}
+            className={`w-full rounded-lg border px-4 py-2 text-sm font-bold tracking-wide transition-colors md:w-[84px] ${isGrabbing || hasConflict
+              ? "cursor-not-allowed border-white/10 bg-white/5 text-slate-500"
+              : "border-slate-500 bg-white/5 text-slate-100 hover:border-slate-300 hover:bg-white/10"
+              }`}
           >
             [指派]
           </button>
@@ -633,9 +622,8 @@ function ReturnDriverTableRow({
       ? `${driver.district_name} ${driver.distance_meters}m`
       : null;
   const scheduleText = driver.has_schedule_data
-    ? `${formatTime(scheduleState?.orderTimeValue || getOrderTimeValue(order))} ${
-        hasConflict ? "有行程" : "無行程"
-      }`
+    ? `${formatTime(scheduleState?.orderTimeValue || getOrderTimeValue(order))} ${hasConflict ? "有行程" : "無行程"
+    }`
     : `${formatTime(getOrderTimeValue(order))} 無行程`;
   const statusDotClass =
     driver.status === "online"
@@ -674,11 +662,10 @@ function ReturnDriverTableRow({
       </td>
       <td className="px-3 py-4 text-center align-top">
         <span
-          className={`inline-flex min-h-[44px] min-w-[112px] items-center justify-center rounded-xl px-3 py-2 text-[13px] font-bold whitespace-normal break-words ${
-            hasConflict
-              ? "border border-orange-200 bg-orange-50 text-orange-700"
-              : "border border-emerald-200 bg-emerald-50 text-emerald-700"
-          }`}
+          className={`inline-flex min-h-[44px] min-w-[112px] items-center justify-center rounded-xl px-3 py-2 text-[13px] font-bold whitespace-normal break-words ${hasConflict
+            ? "border border-orange-200 bg-orange-50 text-orange-700"
+            : "border border-emerald-200 bg-emerald-50 text-emerald-700"
+            }`}
         >
           {scheduleText}
         </span>
@@ -700,11 +687,10 @@ function ReturnDriverTableRow({
       </td>
       <td className="px-3 py-4 text-center align-top">
         <span
-          className={`inline-flex max-w-full items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-normal break-words ${
-            hasStairClimber
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
+          className={`inline-flex max-w-full items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-normal break-words ${hasStairClimber
+            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+            : "border-rose-200 bg-rose-50 text-rose-700"
+            }`}
         >
           {hasStairClimber ? "有" : "無"}
         </span>
@@ -714,11 +700,10 @@ function ReturnDriverTableRow({
           type="button"
           disabled={isGrabbing || hasConflict}
           onClick={() => onAssign(driver, hasConflict)}
-          className={`w-full rounded-xl px-3 py-2.5 text-sm font-bold transition-colors ${
-            isGrabbing || hasConflict
-              ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
-              : "border border-slate-800 bg-slate-800 text-white hover:bg-slate-700"
-          }`}
+          className={`w-full rounded-xl px-3 py-2.5 text-sm font-bold transition-colors ${isGrabbing || hasConflict
+            ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
+            : "border border-slate-800 bg-slate-800 text-white hover:bg-slate-700"
+            }`}
         >
           指派
         </button>
@@ -786,13 +771,13 @@ function ReturnAssignmentPanel({
       const goDriverId = normalizeDriverId(order.go_trip_driver_id);
       const fallbackPriorityDriver = goDriverId
         ? buildReturnDriverCandidate({
-            driver: {
-              driver_id: goDriverId,
-              driver_name: order.go_trip_driver_name,
-            },
-            member: memberMap.get(goDriverId),
-            statusMap: new Map(),
-          })
+          driver: {
+            driver_id: goDriverId,
+            driver_name: order.go_trip_driver_name,
+          },
+          member: memberMap.get(goDriverId),
+          statusMap: new Map(),
+        })
         : null;
 
       if (!isSupabaseConfigured || !supabase) {
@@ -875,8 +860,8 @@ function ReturnAssignmentPanel({
                 teamId === undefined ||
                 teamId === goDriverRecord?.team_id
               ) {
-                  return;
-                }
+                return;
+              }
               nearbyTeamIds.add(teamId);
               nearbyTeamMeta.set(String(teamId), {
                 district_name: team.district_name,
@@ -927,10 +912,10 @@ function ReturnAssignmentPanel({
 
         const priorityCandidate = goDriverRecord
           ? buildReturnDriverCandidate({
-              driver: goDriverRecord,
-              member: memberMap.get(goDriverId),
-              statusMap,
-            })
+            driver: goDriverRecord,
+            member: memberMap.get(goDriverId),
+            statusMap,
+          })
           : fallbackPriorityDriver;
 
         const sameTeamCandidates = dedupeDriversById(
@@ -989,7 +974,7 @@ function ReturnAssignmentPanel({
         setNearbyDrivers(nearbyCandidates);
         setNearbyMessage(
           nextNearbyMessage ||
-            (nearbyCandidates.length ? "" : "目前沒有附近司機可指派。"),
+          (nearbyCandidates.length ? "" : "目前沒有附近司機可指派。"),
         );
       } catch (loadError) {
         console.error("[ReturnAssignmentPanel] load failed", loadError);
@@ -1174,13 +1159,13 @@ function ReturnAssignmentInlinePanel({
       const goDriverId = normalizeDriverId(order.go_trip_driver_id);
       const fallbackPriorityDriver = goDriverId
         ? buildReturnDriverCandidate({
-            driver: {
-              driver_id: goDriverId,
-              driver_name: order.go_trip_driver_name,
-            },
-            member: memberMap.get(goDriverId),
-            statusMap: new Map(),
-          })
+          driver: {
+            driver_id: goDriverId,
+            driver_name: order.go_trip_driver_name,
+          },
+          member: memberMap.get(goDriverId),
+          statusMap: new Map(),
+        })
         : null;
 
       if (!isSupabaseConfigured || !supabase) {
@@ -1298,10 +1283,10 @@ function ReturnAssignmentInlinePanel({
 
         const priorityCandidate = goDriverRecord
           ? buildReturnDriverCandidate({
-              driver: goDriverRecord,
-              member: memberMap.get(goDriverId),
-              statusMap,
-            })
+            driver: goDriverRecord,
+            member: memberMap.get(goDriverId),
+            statusMap,
+          })
           : fallbackPriorityDriver;
 
         const sameTeamCandidates = dedupeDriversById(
@@ -1357,7 +1342,7 @@ function ReturnAssignmentInlinePanel({
         setNearbyDrivers(nearbyCandidates);
         setNearbyMessage(
           nextNearbyMessage ||
-            (nearbyCandidates.length ? "" : "目前沒有附近組員可指派"),
+          (nearbyCandidates.length ? "" : "目前沒有附近組員可指派"),
         );
       } catch (loadError) {
         console.error("[ReturnAssignmentInlinePanel] load failed", loadError);
@@ -1604,13 +1589,12 @@ function OrderCard({
 
   return (
     <div
-      className={`group relative bg-white rounded-2xl shadow-md border transition-all duration-300 hover:shadow-lg ${
-        isReturn
-          ? "border-teal-200 ring-1 ring-teal-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-teal-400 before:to-emerald-500"
-          : isReassign
-            ? "border-orange-200 ring-1 ring-orange-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-orange-400 before:to-amber-500"
-            : "border-slate-200 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-blue-500 before:to-indigo-500"
-      }`}
+      className={`group relative bg-white rounded-2xl shadow-md border transition-all duration-300 hover:shadow-lg ${isReturn
+        ? "border-teal-200 ring-1 ring-teal-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-teal-400 before:to-emerald-500"
+        : isReassign
+          ? "border-orange-200 ring-1 ring-orange-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-orange-400 before:to-amber-500"
+          : "border-slate-200 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-blue-500 before:to-indigo-500"
+        }`}
       style={{ zIndex }}
     >
       {/* */}
@@ -1695,9 +1679,8 @@ function OrderCard({
             </span>
           )}
           <ChevronDown
-            className={`w-5 h-5 text-slate-400 transition-transform ${
-              isExpanded ? "rotate-180" : ""
-            }`}
+            className={`w-5 h-5 text-slate-400 transition-transform ${isExpanded ? "rotate-180" : ""
+              }`}
           />
         </div>
       </div>
@@ -1810,320 +1793,517 @@ function OrderCard({
               )}
             </div>
 
-          {/* */}
-          <div className="relative pl-2 pb-2 mb-2">
-            {/* Timeline Line */}
-            <div className="absolute left-[15px] top-6 bottom-12 w-0.5 bg-slate-300" />
-
-            {/* Pickup */}
-            <div className="relative flex items-start gap-4 mb-4">
-              <div className="relative z-10 w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center border-2 border-blue-500 mt-1 flex-shrink-0">
-                <span className="text-blue-700 font-bold text-xs">上</span>
-              </div>
-              <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-200 hover:border-blue-300 transition-colors">
-                <p className="text-sm font-bold text-blue-600 mb-1 flex items-center gap-1">
-                  上車地點
-                </p>
-                <p className="text-lg font-bold text-slate-900 leading-snug">
-                  {order.pickup}
-                </p>
-                {order.pickup_description && (
-                  <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
-                    說明：{order.pickup_description}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Dropoff */}
-            <div className="relative flex items-start gap-4">
-              <div className="relative z-10 w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center border-2 border-orange-500 mt-1 flex-shrink-0">
-                <span className="text-orange-700 font-bold text-xs">下</span>
-              </div>
-              <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-200 hover:border-orange-300 transition-colors">
-                <p className="text-sm font-bold text-orange-600 mb-1 flex items-center gap-1">
-                  下車地點
-                </p>
-                <p className="text-lg font-bold text-slate-900 leading-snug">
-                  {order.dropoff}
-                </p>
-                {order.dropoff_description && (
-                  <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
-                    說明：{order.dropoff_description}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* */}
-          {showRejectionInfo && rejectedCount > 0 ? (
-            <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 mt-2">
-              <div className="flex items-center gap-2 font-bold mb-2">
-                <svg
-                  className="w-4 h-4 text-orange-500"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  ></path>
-                </svg>
-                司機拒單紀錄（{rejectedCount} 次）
-              </div>
-              <div className="pl-6 space-y-2.5 max-h-32 overflow-y-auto pr-1">
-                {(order.assignment_logs || [])
-                  .filter((l) => l.status === "rejected")
-                  .map((log) => (
-                    <div
-                      key={log.assignment_id}
-                      className="text-orange-700/90 leading-snug"
-                    >
-                      <div className="font-semibold">
-                        {log.driver__driver_name || "未知司機"}{" "}
-                        <span className="text-orange-900/40 text-[10px] font-normal">
-                          (ID: {log.driver_id})
-                        </span>
-                      </div>
-                      {log.rejection_reason && (
-                        <div className="text-orange-950 bg-white/70 px-3 py-2 rounded-lg mt-1.5 font-bold text-sm border border-orange-200/60 shadow-sm">
-                          {log.rejection_reason}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-              </div>
-            </div>
-           ) : isReassign && order.preferred_driver_name ? (
-             <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 flex items-center justify-between mt-2">
-              <div className="flex items-center gap-2 font-bold mb-1">
-                <svg
-                  className="w-4 h-4 text-orange-500"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  ></path>
-                </svg>
-                原指定司機拒單
-              </div>
-              <div className="pl-6 text-orange-700/80">
-                {order.preferred_driver_name}{" "}
-                <span className="text-orange-900/40 text-xs ml-1 font-normal">
-                  (ID: {order.preferred_driver_id})
-                </span>
-              </div>
-            </div>
-          ) : null}
-
-          {/* */}
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-400 bg-slate-50 px-3 py-2 rounded-lg w-fit">
-            <svg
-              className="w-4 h-4 text-slate-300"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              ></path>
-            </svg>
-            內部狀態：{order.assigned_to}
-          </div>
-          {releaseProgressText && (
-            <div className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-2 rounded-lg w-fit">
-              {releaseProgressText}
-            </div>
-          )}
-        </div>
-
-        {/* */}
-        <div className="relative shrink-0 flex flex-col justify-center lg:w-72">
-          <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 shadow-inner h-full flex flex-col justify-start space-y-5">
-            {isClaimStage && (
-              <div className="rounded-xl border border-blue-100 bg-blue-50/80 p-4 text-sm text-blue-900">
-                <p className="font-bold">這筆訂單還沒被任何小組拿下</p>
-                <p className="mt-1 text-blue-700">請先由組長拿單，拿下後才能決定</p>
-                <p className="text-blue-700">分配給組員或自己接單</p>
-              </div>
-            )}
             {/* */}
-            <div
-              className={`flex flex-col justify-center ${
-                isClaimStage ? "" : "min-h-[220px]"
-              }`}
-            >
-              {!isClaimStage && leaderScheduleStatus && (
-                <div className="mb-3">
-                  <span
-                    className={`inline-flex min-h-[40px] w-full items-center justify-center rounded-xl px-3 py-2 text-[13px] font-bold whitespace-normal break-words shadow-sm ${
-                      leaderScheduleStatus.conflictRide
-                        ? "border border-orange-200 bg-orange-50 text-orange-700"
-                        : "border border-emerald-200 bg-emerald-50 text-emerald-700"
-                    }`}
+            <div className="relative pl-2 pb-2 mb-2">
+              {/* Timeline Line */}
+              <div className="absolute left-[15px] top-6 bottom-12 w-0.5 bg-slate-300" />
+
+              {/* Pickup */}
+              <div className="relative flex items-start gap-4 mb-4">
+                <div className="relative z-10 w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center border-2 border-blue-500 mt-1 flex-shrink-0">
+                  <span className="text-blue-700 font-bold text-xs">上</span>
+                </div>
+                <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-200 hover:border-blue-300 transition-colors">
+                  <p className="text-sm font-bold text-blue-600 mb-1 flex items-center gap-1">
+                    上車地點
+                  </p>
+                  <p className="text-lg font-bold text-slate-900 leading-snug">
+                    {order.pickup}
+                  </p>
+                  {order.pickup_description && (
+                    <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
+                      說明：{order.pickup_description}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Dropoff */}
+              <div className="relative flex items-start gap-4">
+                <div className="relative z-10 w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center border-2 border-orange-500 mt-1 flex-shrink-0">
+                  <span className="text-orange-700 font-bold text-xs">下</span>
+                </div>
+                <div className="flex-1 bg-slate-50 rounded-xl p-4 border border-slate-200 hover:border-orange-300 transition-colors">
+                  <p className="text-sm font-bold text-orange-600 mb-1 flex items-center gap-1">
+                    下車地點
+                  </p>
+                  <p className="text-lg font-bold text-slate-900 leading-snug">
+                    {order.dropoff}
+                  </p>
+                  {order.dropoff_description && (
+                    <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
+                      說明：{order.dropoff_description}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* */}
+            {showRejectionInfo && rejectedCount > 0 ? (
+              <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 mt-2">
+                <div className="flex items-center gap-2 font-bold mb-2">
+                  <svg
+                    className="w-4 h-4 text-orange-500"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
                   >
-                    {formatTime(leaderScheduleStatus.orderTimeValue)}{" "}
-                    {leaderScheduleStatus.conflictRide ? "有行程" : "無行程"}
+                    <path
+                      fillRule="evenodd"
+                      d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                      clipRule="evenodd"
+                    ></path>
+                  </svg>
+                  司機拒單紀錄（{rejectedCount} 次）
+                </div>
+                <div className="pl-6 space-y-2.5 max-h-32 overflow-y-auto pr-1">
+                  {(order.assignment_logs || [])
+                    .filter((l) => l.status === "rejected")
+                    .map((log) => (
+                      <div
+                        key={log.assignment_id}
+                        className="text-orange-700/90 leading-snug"
+                      >
+                        <div className="font-semibold">
+                          {log.driver__driver_name || "未知司機"}{" "}
+                          <span className="text-orange-900/40 text-[10px] font-normal">
+                            (ID: {log.driver_id})
+                          </span>
+                        </div>
+                        {log.rejection_reason && (
+                          <div className="text-orange-950 bg-white/70 px-3 py-2 rounded-lg mt-1.5 font-bold text-sm border border-orange-200/60 shadow-sm">
+                            {log.rejection_reason}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ) : isReassign && order.preferred_driver_name ? (
+              <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 flex items-center justify-between mt-2">
+                <div className="flex items-center gap-2 font-bold mb-1">
+                  <svg
+                    className="w-4 h-4 text-orange-500"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                      clipRule="evenodd"
+                    ></path>
+                  </svg>
+                  原指定司機拒單
+                </div>
+                <div className="pl-6 text-orange-700/80">
+                  {order.preferred_driver_name}{" "}
+                  <span className="text-orange-900/40 text-xs ml-1 font-normal">
+                    (ID: {order.preferred_driver_id})
                   </span>
                 </div>
+              </div>
+            ) : null}
+
+            {/* */}
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-400 bg-slate-50 px-3 py-2 rounded-lg w-fit">
+              <svg
+                className="w-4 h-4 text-slate-300"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                ></path>
+              </svg>
+              內部狀態：{order.assigned_to}
+            </div>
+            {releaseProgressText && (
+              <div className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-2 rounded-lg w-fit">
+                {releaseProgressText}
+              </div>
+            )}
+          </div>
+
+          {/* */}
+          <div className="relative shrink-0 flex flex-col justify-center lg:w-72">
+            <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 shadow-inner h-full flex flex-col justify-start space-y-5">
+              {isClaimStage && (
+                <div className="rounded-xl border border-blue-100 bg-blue-50/80 p-4 text-sm text-blue-900">
+                  <p className="font-bold">這筆訂單還沒被任何小組拿下</p>
+                  <p className="mt-1 text-blue-700">請先由組長拿單，拿下後才能決定</p>
+                  <p className="text-blue-700">分配給組員或自己接單</p>
+                </div>
               )}
-              <button
-                onClick={() => {
-                  if (leaderHasConflict) return;
-                  const actionText = isClaimStage
-                    ? "先搶下此單"
-                    : isReassign || isReturn
-                      ? "重新指派給組員"
-                      : "我要接單";
-                  if (
-                    window.confirm(
-                      isClaimStage
-                        ? "確定要先搶下這筆訂單嗎？\n搶單成功後，之後仍可再指派給其他組員。"
-                        : `確定要執行「${actionText}」嗎？\n(司機 ID: ${currentDriverId})`,
-                    )
-                  ) {
-                    onGrab(
-                      order.id,
-                      currentDriverId,
-                      isClaimStage ? "claim" : "self_assign",
-                    );
-                  }
-                }}
-                disabled={isGrabbing || leaderHasConflict}
-                className={`group relative w-full overflow-hidden rounded-xl font-bold text-white shadow-lg transition-all duration-300 ${
-                  isGrabbing || leaderHasConflict
+              {/* */}
+              <div
+                className={`flex flex-col justify-center ${isClaimStage ? "" : "min-h-[220px]"
+                  }`}
+              >
+                {!isClaimStage && leaderScheduleStatus && (
+                  <div className="mb-3">
+                    <span
+                      className={`inline-flex min-h-[40px] w-full items-center justify-center rounded-xl px-3 py-2 text-[13px] font-bold whitespace-normal break-words shadow-sm ${leaderScheduleStatus.conflictRide
+                        ? "border border-orange-200 bg-orange-50 text-orange-700"
+                        : "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                        }`}
+                    >
+                      {formatTime(leaderScheduleStatus.orderTimeValue)}{" "}
+                      {leaderScheduleStatus.conflictRide ? "有行程" : "無行程"}
+                    </span>
+                  </div>
+                )}
+                <button
+                  onClick={() => {
+                    if (leaderHasConflict) return;
+                    const actionText = isClaimStage
+                      ? "先搶下此單"
+                      : isReassign || isReturn
+                        ? "重新指派給組員"
+                        : "我要接單";
+                    if (
+                      window.confirm(
+                        isClaimStage
+                          ? "確定要先搶下這筆訂單嗎？\n搶單成功後，之後仍可再指派給其他組員。"
+                          : `確定要執行「${actionText}」嗎？\n(司機 ID: ${currentDriverId})`,
+                      )
+                    ) {
+                      onGrab(
+                        order.id,
+                        currentDriverId,
+                        isClaimStage ? "claim" : "self_assign",
+                      );
+                    }
+                  }}
+                  disabled={isGrabbing || leaderHasConflict}
+                  className={`group relative w-full overflow-hidden rounded-xl font-bold text-white shadow-lg transition-all duration-300 ${isGrabbing || leaderHasConflict
                     ? "bg-slate-300 shadow-none cursor-not-allowed"
                     : isReturn
                       ? "bg-gradient-to-r from-teal-500 to-emerald-500 hover:shadow-teal-500/30 hover:-translate-y-0.5"
-                    : isReassign
+                      : isReassign
                         ? "bg-gradient-to-r from-orange-500 to-amber-500 hover:shadow-orange-500/30 hover:-translate-y-0.5"
                         : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-indigo-500/30 hover:-translate-y-0.5"
-                }`}
-              >
-                <div
-                  className={`absolute inset-0 w-full h-full bg-white/20 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0`}
-                ></div>
-                <div className="relative py-3.5 px-4 flex items-center justify-center gap-2">
-                  {isGrabbing ? (
-                    <>
-                      <svg
-                        className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle
-                          className="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
+                    }`}
+                >
+                  <div
+                    className={`absolute inset-0 w-full h-full bg-white/20 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0`}
+                  ></div>
+                  <div className="relative py-3.5 px-4 flex items-center justify-center gap-2">
+                    {isGrabbing ? (
+                      <>
+                        <svg
+                          className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
+                          xmlns="http://www.w3.org/2000/svg"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                          ></circle>
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          ></path>
+                        </svg>
+                        處理中...
+                      </>
+                    ) : isClaimStage ? (
+                      <>
+                        <svg
+                          className="w-5 h-5 shrink-0 group-hover:animate-bounce"
+                          fill="none"
                           stroke="currentColor"
-                          strokeWidth="4"
-                        ></circle>
-                        <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                      </svg>
-                      處理中...
-                    </>
-                  ) : isClaimStage ? (
-                    <>
-                      <svg
-                        className="w-5 h-5 shrink-0 group-hover:animate-bounce"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2.5"
-                          d="M13 10V3L4 14h7v7l9-11h-7z"
-                        ></path>
-                      </svg>
-                      先拿下訂單
-                    </>
-                  ) : leaderHasConflict ? (
-                    <>
-                      <svg
-                        className="w-5 h-5 shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2.5"
-                          d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                        ></path>
-                      </svg>
-                      該時段有行程
-                    </>
-                  ) : isReassign || isReturn ? (
-                    <>
-                      <svg
-                        className="w-5 h-5 shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2.5"
-                          d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                        ></path>
-                      </svg>
-                      我要接單
-                    </>
-                  ) : (
-                    <>
-                      <svg
-                        className="w-5 h-5 shrink-0 group-hover:animate-bounce"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2.5"
-                          d="M13 10V3L4 14h7v7l9-11h-7z"
-                        ></path>
-                      </svg>
-                      我要接單
-                    </>
-                  )}
-                </div>
-              </button>
-            </div>
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2.5"
+                            d="M13 10V3L4 14h7v7l9-11h-7z"
+                          ></path>
+                        </svg>
+                        先拿下訂單
+                      </>
+                    ) : leaderHasConflict ? (
+                      <>
+                        <svg
+                          className="w-5 h-5 shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2.5"
+                            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                          ></path>
+                        </svg>
+                        該時段有行程
+                      </>
+                    ) : isReassign || isReturn ? (
+                      <>
+                        <svg
+                          className="w-5 h-5 shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2.5"
+                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                          ></path>
+                        </svg>
+                        我要接單
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          className="w-5 h-5 shrink-0 group-hover:animate-bounce"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2.5"
+                            d="M13 10V3L4 14h7v7l9-11h-7z"
+                          ></path>
+                        </svg>
+                        我要接單
+                      </>
+                    )}
+                  </div>
+                </button>
+              </div>
 
-            {!isClaimStage && (
-              <>
-                <div className="relative flex items-center py-2">
-                  <div className="flex-grow border-t border-slate-200"></div>
-                  <span className="flex-shrink-0 mx-3 text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2">
-                    OR
-                  </span>
-                  <div className="flex-grow border-t border-slate-200"></div>
-                </div>
+              {!isClaimStage && (
+                <>
+                  <div className="relative flex items-center py-2">
+                    <div className="flex-grow border-t border-slate-200"></div>
+                    <span className="flex-shrink-0 mx-3 text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2">
+                      OR
+                    </span>
+                    <div className="flex-grow border-t border-slate-200"></div>
+                  </div>
 
-                {/* */}
-                <div className="space-y-2">
-                  <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                  {/* */}
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                      <svg
+                        className="w-4 h-4 text-slate-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+                        ></path>
+                      </svg>
+                      重新指派給組員
+                    </label>
+
+                    <div className="relative mt-3">
+                      <button
+                        type="button"
+                        onClick={() => setIsAssignPanelOpen(true)}
+                        className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.25)] transition-all hover:bg-slate-50"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Users className="h-4 w-4 text-slate-500" />
+                          指派給組員
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 text-slate-400 transition-transform ${isAssignPanelOpen ? "rotate-180" : ""
+                            }`}
+                        />
+                      </button>
+
+                      {!isClaimStage && (
+                        <AssignmentModal
+                          isOpen={isAssignPanelOpen}
+                          onClose={() => setIsAssignPanelOpen(false)}
+                          title={
+                            isReassign || isReturn
+                              ? "重新指派給組員"
+                              : "指派給組員"
+                          }
+                          maxWidthClass={isReturn ? "max-w-6xl" : "max-w-5xl"}
+                        >
+                          {isReturn ? (
+                            <ReturnAssignmentInlinePanel
+                              order={order}
+                              members={members}
+                              currentDriverId={currentDriverId}
+                              isGrabbing={isGrabbing}
+                              onAssign={onGrab}
+                              onClose={() => setIsAssignPanelOpen(false)}
+                            />
+                          ) : (
+                            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                              <table className="w-full table-fixed text-sm text-center">
+                                <colgroup>
+                                  <col className="w-[22%]" />
+                                  <col className="w-[10%]" />
+                                  <col className="w-[18%]" />
+                                  <col className="w-[26%]" />
+                                  <col className="w-[12%]" />
+                                  <col className="w-[12%]" />
+                                </colgroup>
+                                <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 text-[13px] text-slate-500">
+                                  <tr>
+                                    <th className="px-4 py-3 font-semibold text-left">司機</th>
+                                    <th className="px-3 py-3 font-semibold">今日趟次</th>
+                                    <th className="px-4 py-3 font-semibold">時段狀態</th>
+                                    <th className="px-4 py-3 font-semibold">備註</th>
+                                    <th className="px-3 py-3 font-semibold">爬梯機</th>
+                                    <th className="px-3 py-3 font-semibold">操作</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 bg-white align-top">
+                                  {members
+                                    .filter((m) => m.id !== currentDriverId)
+                                    .map((m) => {
+                                      const { conflictRide, orderTimeValue } =
+                                        getMemberScheduleConflict(m, order);
+                                      const tripCount = m.today_trip_count || 0;
+                                      const hasStairClimber = hasStairClimberCapability(m);
+
+                                      return (
+                                        <tr
+                                          key={m.id}
+                                          className="transition-colors hover:bg-slate-50/70"
+                                        >
+                                          <td className="px-4 py-4 text-left">
+                                            <div className="flex items-center gap-2">
+                                              <div
+                                                className={`mt-1 h-2 w-2 shrink-0 rounded-full ${m.status === "online"
+                                                  ? "bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.6)]"
+                                                  : "bg-slate-300"
+                                                  }`}
+                                              ></div>
+                                              <div className="min-w-0">
+                                                <div className="break-words font-bold text-slate-800">
+                                                  {m.name}
+                                                </div>
+                                                <div className="mt-1 text-xs text-slate-400">
+                                                  {getDriverStatusText(m.status)}
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </td>
+                                          <td className="px-3 py-4">
+                                            <span className="inline-flex items-center justify-center rounded-[8px] bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
+                                              {tripCount} 趟
+                                            </span>
+                                          </td>
+                                          <td className="px-4 py-4">
+                                            <span
+                                              className={`inline-flex min-h-[44px] w-full items-center justify-center rounded-md px-3 py-2 text-[13px] font-bold whitespace-normal break-words ${conflictRide
+                                                ? "border border-orange-200 bg-orange-50 text-orange-700"
+                                                : "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                }`}
+                                            >
+                                              {formatTime(orderTimeValue)}{" "}
+                                              {conflictRide ? "有行程" : "無行程"}
+                                            </span>
+                                          </td>
+                                          <td className="px-4 py-4 text-left">
+                                            {m.notes ? (
+                                              <div
+                                                className="text-[12px] leading-6 text-slate-600 whitespace-normal break-words"
+                                                title={m.notes}
+                                              >
+                                                {m.notes}
+                                              </div>
+                                            ) : (
+                                              <span className="text-xs text-slate-400">-</span>
+                                            )}
+                                          </td>
+                                          <td className="px-3 py-4">
+                                            <span
+                                              className={`inline-flex max-w-full items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-normal break-words ${hasStairClimber
+                                                ? order.need_stair
+                                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                  : "border-sky-200 bg-sky-50 text-sky-700"
+                                                : order.need_stair
+                                                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                                                  : "border-slate-200 bg-slate-50 text-slate-500"
+                                                }`}
+                                            >
+                                              {hasStairClimber ? "有" : "無"}
+                                            </span>
+                                          </td>
+                                          <td className="px-3 py-4">
+                                            <button
+                                              disabled={isGrabbing || Boolean(conflictRide)}
+                                              onClick={() => {
+                                                if (conflictRide) return;
+                                                if (
+                                                  window.confirm(
+                                                    conflictRide
+                                                      ? `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？\n⚠️ 注意：這位司機目前有時間衝突。\n\n`
+                                                      : `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？`
+                                                  )
+                                                ) {
+                                                  onGrab(order.id, m.id, "assign");
+                                                  setIsAssignPanelOpen(false);
+                                                }
+                                              }}
+                                              className={`w-full rounded-lg py-2 text-[13px] font-bold transition-colors shadow-sm disabled:opacity-50 ${conflictRide
+                                                ? "border border-slate-200 bg-slate-100 text-slate-400"
+                                                : "border border-[#1e293b] bg-[#1e293b] text-white hover:bg-[#0f172a]"
+                                                }`}
+                                            >
+                                              {conflictRide ? "無法指派" : "指派"}
+                                            </button>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </AssignmentModal>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* */}
+              {canRelease && (
+                <div className="pt-2">
+                  <button
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "確定要釋出這筆訂單嗎？\n釋出後其他尚未取得訂單的鄰近小組可繼續接單。",
+                        )
+                      ) {
+                        onRelease(order.id);
+                      }
+                    }}
+                    className="w-full py-2.5 rounded-xl text-sm font-bold transition-all border border-rose-200 text-rose-600 bg-white shadow-sm hover:bg-rose-50 hover:border-rose-300 flex items-center justify-center gap-2 group"
+                  >
                     <svg
-                      className="w-4 h-4 text-slate-400"
+                      className="w-4 h-4 transition-transform group-hover:-rotate-180 duration-500"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -2132,220 +2312,15 @@ function OrderCard({
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         strokeWidth="2"
-                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                       ></path>
                     </svg>
-                    重新指派給組員
-                  </label>
-
-                  <div className="relative mt-3">
-                    <button
-                      type="button"
-                      onClick={() => setIsAssignPanelOpen(true)}
-                      className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.25)] transition-all hover:bg-slate-50"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-slate-500" />
-                        指派給組員
-                      </span>
-                      <ChevronDown
-                        className={`h-4 w-4 text-slate-400 transition-transform ${
-                          isAssignPanelOpen ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
-
-                    {!isClaimStage && (
-                      <AssignmentModal
-                        isOpen={isAssignPanelOpen}
-                        onClose={() => setIsAssignPanelOpen(false)}
-                        title={
-                          isReassign || isReturn
-                            ? "重新指派給組員"
-                            : "指派給組員"
-                        }
-                        maxWidthClass={isReturn ? "max-w-6xl" : "max-w-5xl"}
-                      >
-                        {isReturn ? (
-                          <ReturnAssignmentInlinePanel
-                            order={order}
-                            members={members}
-                            currentDriverId={currentDriverId}
-                            isGrabbing={isGrabbing}
-                            onAssign={onGrab}
-                            onClose={() => setIsAssignPanelOpen(false)}
-                          />
-                        ) : (
-                          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                            <table className="w-full table-fixed text-sm text-center">
-                              <colgroup>
-                                <col className="w-[22%]" />
-                                <col className="w-[10%]" />
-                                <col className="w-[18%]" />
-                                <col className="w-[26%]" />
-                                <col className="w-[12%]" />
-                                <col className="w-[12%]" />
-                              </colgroup>
-                              <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 text-[13px] text-slate-500">
-                                <tr>
-                                  <th className="px-4 py-3 font-semibold text-left">司機</th>
-                                  <th className="px-3 py-3 font-semibold">今日趟次</th>
-                                  <th className="px-4 py-3 font-semibold">時段狀態</th>
-                                  <th className="px-4 py-3 font-semibold">備註</th>
-                                  <th className="px-3 py-3 font-semibold">爬梯機</th>
-                                  <th className="px-3 py-3 font-semibold">操作</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 bg-white align-top">
-                                {members
-                                  .filter((m) => m.id !== currentDriverId)
-                                  .map((m) => {
-                                    const { conflictRide, orderTimeValue } =
-                                      getMemberScheduleConflict(m, order);
-                                    const tripCount = m.today_trip_count || 0;
-                                    const hasStairClimber = hasStairClimberCapability(m);
-
-                                    return (
-                                      <tr
-                                        key={m.id}
-                                        className="transition-colors hover:bg-slate-50/70"
-                                      >
-                                        <td className="px-4 py-4 text-left">
-                                          <div className="flex items-center gap-2">
-                                            <div
-                                              className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
-                                                m.status === "online"
-                                                  ? "bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.6)]"
-                                                  : "bg-slate-300"
-                                              }`}
-                                            ></div>
-                                            <div className="min-w-0">
-                                              <div className="break-words font-bold text-slate-800">
-                                                {m.name}
-                                              </div>
-                                              <div className="mt-1 text-xs text-slate-400">
-                                                {getDriverStatusText(m.status)}
-                                              </div>
-                                            </div>
-                                          </div>
-                                        </td>
-                                        <td className="px-3 py-4">
-                                          <span className="inline-flex items-center justify-center rounded-[8px] bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
-                                            {tripCount} 趟
-                                          </span>
-                                        </td>
-                                        <td className="px-4 py-4">
-                                          <span
-                                            className={`inline-flex min-h-[44px] w-full items-center justify-center rounded-md px-3 py-2 text-[13px] font-bold whitespace-normal break-words ${
-                                              conflictRide
-                                                ? "border border-orange-200 bg-orange-50 text-orange-700"
-                                                : "border border-emerald-200 bg-emerald-50 text-emerald-700"
-                                            }`}
-                                          >
-                                            {formatTime(orderTimeValue)}{" "}
-                                            {conflictRide ? "有行程" : "無行程"}
-                                          </span>
-                                        </td>
-                                        <td className="px-4 py-4 text-left">
-                                          {m.notes ? (
-                                            <div
-                                              className="text-[12px] leading-6 text-slate-600 whitespace-normal break-words"
-                                              title={m.notes}
-                                            >
-                                              {m.notes}
-                                            </div>
-                                          ) : (
-                                            <span className="text-xs text-slate-400">-</span>
-                                          )}
-                                        </td>
-                                        <td className="px-3 py-4">
-                                          <span
-                                            className={`inline-flex max-w-full items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-normal break-words ${
-                                              hasStairClimber
-                                                ? order.need_stair
-                                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                                  : "border-sky-200 bg-sky-50 text-sky-700"
-                                                : order.need_stair
-                                                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                                                  : "border-slate-200 bg-slate-50 text-slate-500"
-                                            }`}
-                                          >
-                                            {hasStairClimber ? "有" : "無"}
-                                          </span>
-                                        </td>
-                                        <td className="px-3 py-4">
-                                          <button
-                                            disabled={isGrabbing || Boolean(conflictRide)}
-                                            onClick={() => {
-                                              if (conflictRide) return;
-                                              if (
-                                                window.confirm(
-                                                  conflictRide
-                                                    ? `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？\n⚠️ 注意：這位司機目前有時間衝突。\n\n`
-                                                    : `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？`
-                                                )
-                                              ) {
-                                                onGrab(order.id, m.id, "assign");
-                                                setIsAssignPanelOpen(false);
-                                              }
-                                            }}
-                                            className={`w-full rounded-lg py-2 text-[13px] font-bold transition-colors shadow-sm disabled:opacity-50 ${
-                                              conflictRide
-                                                ? "border border-slate-200 bg-slate-100 text-slate-400"
-                                                : "border border-[#1e293b] bg-[#1e293b] text-white hover:bg-[#0f172a]"
-                                            }`}
-                                          >
-                                            {conflictRide ? "無法指派" : "指派"}
-                                          </button>
-                                        </td>
-                                      </tr>
-                                    );
-                                  })}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-                      </AssignmentModal>
-                    )}
-                  </div>
+                    釋出訂單
+                  </button>
                 </div>
-              </>
-            )}
-
-            {/* */}
-            {canRelease && (
-              <div className="pt-2">
-                <button
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "確定要釋出這筆訂單嗎？\n釋出後其他尚未取得訂單的鄰近小組可繼續接單。",
-                      )
-                    ) {
-                      onRelease(order.id);
-                    }
-                  }}
-                  className="w-full py-2.5 rounded-xl text-sm font-bold transition-all border border-rose-200 text-rose-600 bg-white shadow-sm hover:bg-rose-50 hover:border-rose-300 flex items-center justify-center gap-2 group"
-                >
-                  <svg
-                    className="w-4 h-4 transition-transform group-hover:-rotate-180 duration-500"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                    ></path>
-                  </svg>
-                  釋出訂單
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
         </div>
       )}
     </div>
@@ -2392,8 +2367,8 @@ export default function Dispatch() {
       if (err.response && err.response.status === 403) {
         setError(
           "權限不足：您 (ID: " +
-            CURRENT_DRIVER_ID +
-            ") 不是組長，無法檢視此頁面。",
+          CURRENT_DRIVER_ID +
+          ") 不是組長，無法檢視此頁面。",
         );
       } else {
         setError("無法載入資料，請確認後端服務是否正常啟動。");
@@ -2478,7 +2453,7 @@ export default function Dispatch() {
                   d="M13 10V3L4 14h7v7l9-11h-7z"
                 ></path>
               </svg>
-              接單中心
+              接單管理
             </h1>
             <p className="text-slate-600 text-sm mt-1.5 flex items-center gap-1.5">
               <svg
@@ -2594,11 +2569,10 @@ export default function Dispatch() {
         <div className="flex items-center gap-1 mb-6 bg-white p-1 rounded-lg border border-slate-200 w-fit">
           <button
             onClick={() => setActiveTab("grab")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${
-              activeTab === "grab"
-                ? "bg-blue-600 text-white shadow-sm"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "grab"
+              ? "bg-blue-600 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100"
+              }`}
           >
             <svg
               className="w-4 h-4"
@@ -2615,22 +2589,20 @@ export default function Dispatch() {
             </svg>
             媒合服務(無指定司機)
             <span
-              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${
-                activeTab === "grab"
-                  ? "bg-blue-500 text-white"
-                  : "bg-slate-200 text-slate-600"
-              }`}
+              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === "grab"
+                ? "bg-blue-500 text-white"
+                : "bg-slate-200 text-slate-600"
+                }`}
             >
               {grabOrders.length}
             </span>
           </button>
           <button
             onClick={() => setActiveTab("reassign")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${
-              activeTab === "reassign"
-                ? "bg-orange-500 text-white shadow-sm"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "reassign"
+              ? "bg-orange-500 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100"
+              }`}
           >
             <svg
               className="w-4 h-4"
@@ -2647,22 +2619,20 @@ export default function Dispatch() {
             </svg>
             小組互助(指定司機)
             <span
-              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${
-                activeTab === "reassign"
-                  ? "bg-orange-400 text-white"
-                  : "bg-slate-200 text-slate-600"
-              }`}
+              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === "reassign"
+                ? "bg-orange-400 text-white"
+                : "bg-slate-200 text-slate-600"
+                }`}
             >
               {reassignOrders.length}
             </span>
           </button>
           <button
             onClick={() => setActiveTab("return")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${
-              activeTab === "return"
-                ? "bg-teal-600 text-white shadow-sm"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "return"
+              ? "bg-teal-600 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100"
+              }`}
           >
             <svg
               className="w-4 h-4"
@@ -2679,11 +2649,10 @@ export default function Dispatch() {
             </svg>
             回程訂單
             <span
-              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${
-                activeTab === "return"
-                  ? "bg-teal-500 text-white"
-                  : "bg-slate-200 text-slate-600"
-              }`}
+              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === "return"
+                ? "bg-teal-500 text-white"
+                : "bg-slate-200 text-slate-600"
+                }`}
             >
               {returnOrders.length}
             </span>
