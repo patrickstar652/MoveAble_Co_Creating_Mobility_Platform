@@ -54,8 +54,8 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
             <div className="space-y-4">
               <div>
                 <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">乘客姓名</div>
-                <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                  <User size={14} className="text-slate-400" />
+                <div className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <User size={18} className="text-indigo-500" />
                   {booking.rawData.passenger_name || currentUser?.passenger_name || "未知"}
                 </div>
               </div>

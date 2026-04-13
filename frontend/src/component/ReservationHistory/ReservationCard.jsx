@@ -64,21 +64,21 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${serviceCfg.color}`}>
-              {serviceCfg.showShield && <ShieldCheck size={11} />}
-              {serviceCfg.label}
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-500 border border-slate-100">
-              <User size={11} />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black bg-indigo-50 text-indigo-700 border border-indigo-100 shadow-sm transition-all hover:bg-indigo-100">
+              <User size={14} className="text-indigo-500" />
               {booking.passengerName}
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-500 border border-slate-100">
-              <Truck size={11} />
+            <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold ${serviceCfg.color} border shadow-sm`}>
+              {serviceCfg.showShield && <ShieldCheck size={14} />}
+              {serviceCfg.label}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-50 text-slate-500 border border-slate-100">
+              <Truck size={14} />
               {booking.driver}
             </span>
             {booking.rawData?.need_stair && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-50 text-amber-600 border border-amber-100 animate-pulse">
-                <Zap size={11} fill="currentColor" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black bg-amber-50 text-amber-600 border border-amber-100 animate-pulse shadow-sm">
+                <Zap size={14} fill="currentColor" />
                 需爬梯機
               </span>
             )}
