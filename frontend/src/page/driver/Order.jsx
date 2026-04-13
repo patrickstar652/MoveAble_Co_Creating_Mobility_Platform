@@ -1,5 +1,4 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { formatCreatedAt } from "../../utils/formatCreatedAt";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useRidesRealtime } from "../../hooks/useRidesRealtime";
@@ -86,6 +85,67 @@ const STATUS_CONFIG = {
   },
 };
 
+const TRIP_TYPE_CONFIG = {
+  go: {
+    text: "去程",
+    shortText: "去",
+    className: "bg-sky-50 text-sky-700 border-sky-200",
+  },
+  return: {
+    text: "回程",
+    shortText: "回",
+    className: "bg-amber-50 text-amber-700 border-amber-200",
+  },
+  default: {
+    text: "單程",
+    shortText: "單",
+    className: "bg-slate-100 text-slate-600 border-slate-200",
+  },
+};
+
+function formatApiDateTimeToTaipei(value) {
+  if (!value) {
+    return { date: "", time: "" };
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    const normalized = String(value).replace(" ", "T");
+    const [datePart, timePart] = normalized.split("T");
+    return {
+      date: datePart || "",
+      time: timePart ? timePart.slice(0, 5) : "",
+    };
+  }
+
+  const formatter = new Intl.DateTimeFormat("zh-TW", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+  const parts = formatter.formatToParts(parsed);
+  const getPart = (type) =>
+    parts.find((part) => part.type === type)?.value || "";
+
+  return {
+    date: `${getPart("year")}-${getPart("month")}-${getPart("day")}`,
+    time: `${getPart("hour")}:${getPart("minute")}`,
+  };
+}
+
+function formatCreatedAtTaipei(value) {
+  const { date, time } = formatApiDateTimeToTaipei(value);
+  if (!date || !time) {
+    return "無資料";
+  }
+  return `${date} ${time}`;
+}
+
 export default function Order() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
@@ -151,16 +211,11 @@ export default function Order() {
 
       const formattedData = eventsData.map((item) => {
         // 後端回傳的時間已經是台北時區的本地時間（無時區標記）
-        let dateStr = "";
-        let timeStr = "";
+        const { date: dateStr, time: timeStr } = formatApiDateTimeToTaipei(
+          item.start,
+        );
 
-        if (item.start) {
           // 後端回傳 "YYYY-MM-DD HH:MM:SS"（空格）或 "YYYY-MM-DDTHH:MM:SS"（T）
-          const normalized = String(item.start).replace(" ", "T");
-          const [datePart, timePart] = normalized.split("T");
-          dateStr = datePart;
-          timeStr = timePart ? timePart.slice(0, 5) : "";
-        }
 
         const passengerName = item.passenger_name || "未知乘客";
 
@@ -194,6 +249,15 @@ export default function Order() {
           isSubsidized: item.is_subsidized,
           isPendingAccept: isPendingAccept,
           createdAt: item.created_at || null,
+          rideType: item.ride_type || null,
+          tripTypeText:
+            (TRIP_TYPE_CONFIG[item.ride_type] || TRIP_TYPE_CONFIG.default).text,
+          tripTypeShortText:
+            (TRIP_TYPE_CONFIG[item.ride_type] || TRIP_TYPE_CONFIG.default)
+              .shortText,
+          tripTypeClass:
+            (TRIP_TYPE_CONFIG[item.ride_type] || TRIP_TYPE_CONFIG.default)
+              .className,
 
           status: statusKey,
           statusText: STATUS_CONFIG[statusKey].text,
@@ -478,40 +542,48 @@ export default function Order() {
                   {/* ─ 常駐摘要列 ─ */}
                   <div
                     onClick={() => toggleExpand(b.id)}
-                    className="flex justify-between items-center gap-4 p-4 pl-8 cursor-pointer hover:bg-slate-50/50 transition-colors"
+                    className="flex flex-col gap-3 p-4 pl-8 cursor-pointer hover:bg-slate-50/50 transition-colors sm:flex-row sm:items-start sm:justify-between"
                   >
-                    <div className="flex items-center gap-5 flex-nowrap flex-1 min-w-0 overflow-x-auto">
-                      {/* ID & Status */}
-                      <span className="text-slate-900 font-bold font-mono text-base">
+                    <div className="min-w-0 flex-1 space-y-3 pr-0 sm:pr-2">
+                      <div className="flex flex-wrap items-center gap-2.5 gap-y-2">
+                        <span className="text-slate-900 font-bold font-mono text-base">
                         {b.id.replace("ORD-", "#")}
+                        </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold shadow-sm whitespace-nowrap ${b.tripTypeClass}`}
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                        <span className="sm:hidden">{b.tripTypeShortText}</span>
+                        <span className="hidden sm:inline">{b.tripTypeText}</span>
                       </span>
                       <span
-                        className={`px-2.5 py-1 rounded border shadow-sm text-xs font-bold ${b.statusColor.replace("bg-", "border-").replace("100", "200")} ${b.statusColor}`}
+                        className={`px-2.5 py-1 rounded border shadow-sm text-xs font-bold whitespace-nowrap ${b.statusColor.replace("bg-", "border-").replace("100", "200")} ${b.statusColor}`}
                       >
                         {b.statusText}
                       </span>
-
-                      {/* Passenger */}
-                      <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
-                        <User className="w-4 h-4 text-slate-500" />
-                        <span className="text-slate-900 font-bold">
-                          {b.passengerName}
-                        </span>
                       </div>
 
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-base">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        <User className="w-4 h-4 text-slate-500" />
+                        <span className="font-semibold text-slate-700">
+                          {b.passengerName}
+                        </span>
+                        </div>
+
                       {/* Date */}
-                      <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
                         <Calendar className="w-4 h-4 text-slate-500" />
                         <span className="text-slate-900 font-bold">
                           預約日期
                         </span>
-                        <span className="font-bold text-slate-800">
+                        <span className="font-bold text-slate-900">
                           {b.date}
                         </span>
                       </div>
 
                       {/* Time */}
-                      <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
                         <Clock className="w-4 h-4 text-slate-500" />
                         <span className="text-slate-900 font-bold">
                           預約時間
@@ -521,20 +593,20 @@ export default function Order() {
                         </span>
                       </div>
 
-                      {/* Created At */}
-                      <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
                         🕐
                         <span className="text-slate-900 font-bold">
                           訂單成立時間
                         </span>
                         <span className="font-bold text-slate-800">
-                          {formatCreatedAt(b.createdAt)}
+                          {formatCreatedAtTaipei(b.createdAt)}
                         </span>
                       </div>
                     </div>
 
                     {/* Right side: 長照/自費 + expand */}
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center justify-end gap-3 shrink-0 self-end sm:self-start">
                       {b.isSubsidized ? (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm whitespace-nowrap">
                           <Shield className="w-3.5 h-3.5 text-emerald-500" />
@@ -590,7 +662,7 @@ export default function Order() {
                               🕐 訂單成立時間
                             </div>
                             <div className="text-base font-bold text-slate-900">
-                              {formatCreatedAt(b.createdAt)}
+                              {formatCreatedAtTaipei(b.createdAt)}
                             </div>
                           </div>
 

@@ -2430,7 +2430,7 @@ export default function Dispatch() {
     } catch (err) {
       console.error(err);
       if (err.response && err.response.status === 409) {
-        alert("⚠️ 此訂單已被其他組搶走或發生衝突！");
+        alert(`⚠️ ${err.response?.data?.error || "此訂單已被其他組搶走或發生衝突！"}`);
         fetchData();
       } else {
         alert("操作失敗：" + (err.response?.data?.error || "未知錯誤"));
@@ -2728,5 +2728,4 @@ export default function Dispatch() {
     </div>
   );
 }
-
 

@@ -3,12 +3,26 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
 from django.db.models import Q, Count
+from datetime import datetime
 
 from ..models import (
     Drivers, Users, Teams, Districts, Passengers,
     Rides, RideAssignments, Notifications, DriverStatus, Companions,
 )
 from ..serializers import NotificationSerializer
+
+
+def parse_ride_datetime(value):
+    if value in (None, ""):
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+
+    if timezone.is_aware(parsed):
+        return timezone.localtime(parsed, timezone.get_current_timezone())
+    return timezone.make_aware(parsed, timezone.get_current_timezone())
 
 # Re-declare analysis views with working query logic.
 class AdminDestinationAnalysisView(APIView):
@@ -659,9 +673,14 @@ class AdminRideCreateView(APIView):
         if not ride_date or not pickup_address or not dropoff_address:
             return Response({'error': '乘車時間、上下車地點為必填'}, status=400)
 
+        try:
+            parsed_ride_date = parse_ride_datetime(ride_date)
+        except ValueError:
+            return Response({'error': '預約日期時間格式錯誤'}, status=400)
+
         ride = Rides.objects.create(
             passenger=passenger,
-            ride_date=ride_date,
+            ride_date=parsed_ride_date,
             ride_purpose=request.data.get('ride_purpose', 'non_medical'),
             pickup_address=pickup_address,
             dropoff_address=dropoff_address,
@@ -725,6 +744,11 @@ class AdminRideUpdateView(APIView):
             new_val = request.data.get(field)
             if new_val is not None:
                 old_val = getattr(ride, field)
+                if field == 'ride_date':
+                    try:
+                        new_val = parse_ride_datetime(new_val)
+                    except ValueError:
+                        return Response({'error': '預約日期時間格式錯誤'}, status=400)
                 if str(new_val) != str(old_val):
                     changed_fields.append({
                         'field': field,

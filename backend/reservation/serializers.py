@@ -3,6 +3,7 @@ import struct
 
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import (
@@ -416,6 +417,12 @@ class RideSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         companion_ids = validated_data.pop("companion_ids", None)
+        if "status" in validated_data:
+            next_status = validated_data["status"]
+            if next_status == "completed":
+                validated_data["completed_at"] = timezone.now()
+            elif instance.status == "completed":
+                validated_data["completed_at"] = None
         ride = super().update(instance, validated_data)
         if companion_ids is not None:
             self._replace_ride_companions(ride, companion_ids)
