@@ -66,23 +66,21 @@ export default function HistoryFilters({
             </div>
           </div>
 
-          {activeTab !== 'upcoming' && (
-            <div className="relative flex-1 min-w-[140px]">
-              <select
-                value={statusFilter}
-                onChange={(e) => onStatusFilterChange(e.target.value)}
-                className="w-full bg-white border border-slate-100 rounded-2xl py-3.5 px-4 pr-10 text-sm font-bold text-slate-700 outline-none focus:border-blue-200 focus:ring-2 focus:ring-blue-50 shadow-sm appearance-none cursor-pointer hover:bg-slate-50 transition-colors"
-              >
-                <option value="">所有狀態</option>
-                {statusOptions.map(opt => (
-                  <option key={opt.id} value={opt.id}>{opt.label}</option>
-                ))}
-              </select>
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                <ChevronDown size={16} />
-              </div>
+          <div className="relative flex-1 min-w-[140px]">
+            <select
+              value={statusFilter}
+              onChange={(e) => onStatusFilterChange(e.target.value)}
+              className="w-full bg-white border border-slate-100 rounded-2xl py-3.5 px-4 pr-10 text-sm font-bold text-slate-700 outline-none focus:border-blue-200 focus:ring-2 focus:ring-blue-50 shadow-sm appearance-none cursor-pointer hover:bg-slate-50 transition-colors"
+            >
+              <option value="">所有狀態</option>
+              {statusOptions.map(opt => (
+                <option key={opt.id} value={opt.id}>{opt.label}</option>
+              ))}
+            </select>
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+              <ChevronDown size={16} />
             </div>
-          )}
+          </div>
         </div>
       </div>
 

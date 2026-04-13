@@ -22,6 +22,13 @@ const STATUS_OPTIONS = {
         { id: "cancelled", label: "已取消" },
         { id: "abandoned", label: "無車可派" },
     ],
+    upcoming: [
+        { id: "pending", label: "尋找司機中" },
+        { id: "scheduled", label: "預約成功" },
+        { id: "en_route", label: "司機前往中" },
+        { id: "arrived", label: "抵達上車地點" },
+        { id: "in_progress", label: "進行中" },
+    ],
     history: [
         { id: "completed", label: "已完成" },
         { id: "cancelled", label: "已取消" },
