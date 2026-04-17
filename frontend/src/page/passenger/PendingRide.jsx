@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { Search, MapPin, Navigation, Calendar, Clock, Edit3, HeartPulse, User, X } from 'lucide-react';
 import { useRideStatus } from '../../hooks/useRideStatus';
+import { parseLocationStr } from '../../utils/reservationUtils';
 
 export default function PendingRide() {
     const navigate = useNavigate();
@@ -96,10 +97,15 @@ export default function PendingRide() {
                                 <div className="relative">
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-50"></div>
                                     <p className="text-xs font-bold text-slate-400 mb-1">上車地點</p>
-                                    <p className="font-bold text-slate-800 text-base">{form.pickup_location || form.pickup_address}</p>
+                                    <div className="flex flex-col gap-0.5">
+                                        <p className="font-black text-slate-800 text-lg leading-tight">{parseLocationStr(form.pickup_location || form.pickup_address).name}</p>
+                                        {parseLocationStr(form.pickup_location || form.pickup_address).address && (
+                                            <p className="text-sm font-bold text-slate-500 leading-snug">{parseLocationStr(form.pickup_location || form.pickup_address).address}</p>
+                                        )}
+                                    </div>
                                     {form.pickup_description && (
-                                        <p className="text-xs text-slate-500 mt-1 bg-slate-50 inline-block px-2 py-1 rounded-md">
-                                            {form.pickup_description}
+                                        <p className="text-xs text-slate-500 mt-2 bg-slate-50 inline-block px-2 py-1 rounded-md">
+                                            備註：{form.pickup_description}
                                         </p>
                                     )}
                                 </div>
@@ -108,10 +114,15 @@ export default function PendingRide() {
                                 <div className="relative">
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-50"></div>
                                     <p className="text-xs font-bold text-slate-400 mb-1">下車地點</p>
-                                    <p className="font-bold text-slate-800 text-base">{form.dropoff_location || form.dropoff_address}</p>
+                                    <div className="flex flex-col gap-0.5">
+                                        <p className="font-black text-slate-800 text-lg leading-tight">{parseLocationStr(form.dropoff_location || form.dropoff_address).name}</p>
+                                        {parseLocationStr(form.dropoff_location || form.dropoff_address).address && (
+                                            <p className="text-sm font-bold text-slate-500 leading-snug">{parseLocationStr(form.dropoff_location || form.dropoff_address).address}</p>
+                                        )}
+                                    </div>
                                     {form.dropoff_description && (
-                                        <p className="text-xs text-slate-500 mt-1 bg-slate-50 inline-block px-2 py-1 rounded-md">
-                                            {form.dropoff_description}
+                                        <p className="text-xs text-slate-500 mt-2 bg-slate-50 inline-block px-2 py-1 rounded-md">
+                                            備註：{form.dropoff_description}
                                         </p>
                                     )}
                                 </div>

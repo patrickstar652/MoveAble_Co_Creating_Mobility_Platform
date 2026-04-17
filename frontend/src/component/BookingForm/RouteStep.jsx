@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { History, MapPin, Clock, Navigation, Star, ArrowUpDown, Shield, Home, Building2, MoreHorizontal } from "lucide-react";
 import { DatePicker, TimePicker } from '@mui/x-date-pickers';
-import { renderTimeViewClock } from '@mui/x-date-pickers/timeViewRenderers';
+import { renderMultiSectionDigitalClockTimeView } from '@mui/x-date-pickers/timeViewRenderers';
 import LocationPicker from "../../component/LocationPicker";
 import CommonLocationModal from "../BookingHome/CommonLocationModal";
 
@@ -121,7 +121,7 @@ const RouteStep = ({
                                 <div className="flex items-center justify-between"><label className="text-xs font-black text-slate-400 uppercase tracking-widest">預約時間</label><span className="text-[10px] font-bold text-blue-500 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">需 24 小時前預約</span></div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <DatePicker value={form.pickup_date} onChange={v => updateField('pickup_date', v)} minDate={min24h} format="YYYY / MM / DD" slotProps={{ textField: { fullWidth: true, variant: 'outlined', sx: { '& .MuiOutlinedInput-root': { backgroundColor: '#f8fafc', borderRadius: '1rem', height: '52px', '& fieldset': { border: 'none' } }, '& .MuiOutlinedInput-input': { fontWeight: '800', color: '#1e293b' } } } }} />
-                                    <TimePicker value={form.pickup_time} onChange={v => updateField('pickup_time', v)} minutesStep={10} viewRenderers={{ hours: renderTimeViewClock, minutes: renderTimeViewClock }} slotProps={{ textField: { fullWidth: true, variant: 'outlined', sx: { '& .MuiOutlinedInput-root': { backgroundColor: '#f8fafc', borderRadius: '1rem', height: '52px', '& fieldset': { border: 'none' } }, '& .MuiOutlinedInput-input': { fontWeight: '800', color: '#1e293b' } } } }} />
+                                    <TimePicker value={form.pickup_time} onChange={v => updateField('pickup_time', v)} minutesStep={10} viewRenderers={{ hours: renderMultiSectionDigitalClockTimeView, minutes: renderMultiSectionDigitalClockTimeView }} slotProps={{ textField: { fullWidth: true, variant: 'outlined', sx: { '& .MuiOutlinedInput-root': { backgroundColor: '#f8fafc', borderRadius: '1rem', height: '52px', '& fieldset': { border: 'none' } }, '& .MuiOutlinedInput-input': { fontWeight: '800', color: '#1e293b' } } } }} />
                                 </div>
                                 {timeWarning && <div className="flex items-center gap-2 py-2 px-3 bg-amber-50 rounded-xl border border-amber-100 animate-shake"><span className="text-[10px] font-black text-amber-700">{timeWarning}</span></div>}
                             </div>

@@ -1,6 +1,6 @@
 import React from "react";
 import { X, User, Calendar, Car, HeartPulse, Edit3, ShieldCheck } from "lucide-react";
-import { getStatusConfig, getServiceLabel } from "../../utils/reservationUtils";
+import { getStatusConfig, getServiceLabel, parseLocationStr } from "../../utils/reservationUtils";
 
 export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
   if (!isOpen || !booking) return null;
@@ -90,9 +90,12 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
               <div className="relative mb-8">
                 <div className="absolute -left-[22px] top-1.5 w-4 h-4 rounded-full border-2 border-white bg-emerald-500 shadow-sm z-10"></div>
                 <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">上車地點</div>
-                <div className="text-sm font-bold text-slate-800 mb-1">{booking.pickup}</div>
+                <div className="flex flex-col gap-0.5 mb-1">
+                  <div className="text-base font-black text-slate-800 leading-tight">{parseLocationStr(booking.pickup).name}</div>
+                  {parseLocationStr(booking.pickup).address && <div className="text-sm font-bold text-slate-500">{parseLocationStr(booking.pickup).address}</div>}
+                </div>
                 {booking.rawData.pickup_description && (
-                  <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                  <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100 mt-2">
                     備註：{booking.rawData.pickup_description}
                   </div>
                 )}
@@ -100,7 +103,10 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
               <div className="relative">
                 <div className="absolute -left-[22px] top-1.5 w-4 h-4 rounded-full border-2 border-white bg-rose-500 shadow-sm z-10"></div>
                 <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">下車地點</div>
-                <div className="text-sm font-bold text-slate-800 mb-1">{booking.dropoff}</div>
+                <div className="flex flex-col gap-0.5 mb-1">
+                  <div className="text-base font-black text-slate-800 leading-tight">{parseLocationStr(booking.dropoff).name}</div>
+                  {parseLocationStr(booking.dropoff).address && <div className="text-sm font-bold text-slate-500">{parseLocationStr(booking.dropoff).address}</div>}
+                </div>
                 {booking.rawData.dropoff_description && (
                   <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
                     備註：{booking.rawData.dropoff_description}

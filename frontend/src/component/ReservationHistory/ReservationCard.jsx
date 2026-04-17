@@ -1,6 +1,6 @@
 import React from "react";
 import { User, Calendar, Clock, Zap, ShieldCheck, Car } from "lucide-react";
-import { getStatusConfig, getServiceLabel } from "../../utils/reservationUtils";
+import { getStatusConfig, getServiceLabel, parseLocationStr } from "../../utils/reservationUtils";
 
 export default function ReservationCard({ booking, onClick, onCancel }) {
   const statusCfg = getStatusConfig(booking.rawStatus);
@@ -50,14 +50,20 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
                 <div className="relative z-10 mt-1 w-3.5 h-3.5 rounded-full border-2 border-white bg-emerald-500 shadow-sm ring-2 ring-emerald-100"></div>
                 <div className="min-w-0">
                   <div className="text-[14px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">上車地點</div>
-                  <div className="text-sm font-bold text-slate-800 truncate">{booking.pickup}</div>
+                  <div className="flex flex-col gap-0.5">
+                    <div className="text-base font-black text-slate-800 leading-tight">{parseLocationStr(booking.pickup).name}</div>
+                    {parseLocationStr(booking.pickup).address && <div className="text-xs font-bold text-slate-500 truncate">{parseLocationStr(booking.pickup).address}</div>}
+                  </div>
                 </div>
               </div>
               <div className="relative flex items-start gap-3">
                 <div className="relative z-10 mt-1 w-3.5 h-3.5 rounded-full border-2 border-white bg-rose-500 shadow-sm ring-2 ring-rose-100"></div>
                 <div className="min-w-0">
                   <div className="text-[14px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">下車地點</div>
-                  <div className="text-sm font-bold text-slate-800 truncate">{booking.dropoff}</div>
+                  <div className="flex flex-col gap-0.5">
+                    <div className="text-base font-black text-slate-800 leading-tight">{parseLocationStr(booking.dropoff).name}</div>
+                    {parseLocationStr(booking.dropoff).address && <div className="text-xs font-bold text-slate-500 truncate">{parseLocationStr(booking.dropoff).address}</div>}
+                  </div>
                 </div>
               </div>
             </div>

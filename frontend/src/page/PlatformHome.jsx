@@ -42,6 +42,24 @@ export default function PlatformHome() {
 
     return (
         <div className="min-h-screen bg-slate-50 font-sans text-slate-900 relative selection:bg-blue-100 pb-20 overflow-x-hidden">
+            {/* 切換前台/後台 */}
+            <div className="absolute top-6 right-6 md:top-8 md:right-8 flex bg-white/70 backdrop-blur-md rounded-full shadow-sm border border-slate-200/50 p-1 z-50">
+                <button 
+                    type="button"
+                    onClick={() => navigate("/")}
+                    className="px-5 py-2 text-sm font-black rounded-full transition-all bg-blue-600 text-white shadow-md shadow-blue-200/50"
+                >
+                    前台
+                </button>
+                <button 
+                    type="button"
+                    onClick={() => navigate("/admin")}
+                    className="px-5 py-2 text-sm font-black rounded-full transition-all text-slate-500 hover:text-slate-700 hover:bg-white/90"
+                >
+                    後台
+                </button>
+            </div>
+
             {/* Background Layer */}
             <div className="fixed inset-0 z-0">
                 <img

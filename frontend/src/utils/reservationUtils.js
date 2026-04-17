@@ -101,3 +101,12 @@ export const formatRideDate = (dateField) => {
     timeStr: `${hh}:${mm}`
   };
 };
+
+export const parseLocationStr = (locationStr) => {
+  if (!locationStr) return { name: "", address: "" };
+  const match = locationStr.match(/^(.*?)\s*\((.*?)\)$/);
+  if (match) {
+    return { name: match[1], address: match[2] };
+  }
+  return { name: locationStr, address: "" };
+};

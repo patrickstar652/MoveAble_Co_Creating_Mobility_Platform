@@ -309,10 +309,16 @@ export default function LocationPicker({
             const finalAddress = selectedAddress.replace(/\s*\(.*\)$/, '').replace(/座標:\s*.*$/, '').trim();
             const callback = onLocationSelect || onSelect;
             if (callback) {
+                const displayAddress = placeDetails?.place_name 
+                    ? (finalAddress.includes(placeDetails.place_name) 
+                        ? finalAddress 
+                        : `${placeDetails.place_name} (${finalAddress.replace(placeDetails.place_name, "").trim()})`)
+                    : finalAddress;
+
                 callback({
                     lat: selectedLocation.lat,
                     lng: selectedLocation.lng,
-                    address: finalAddress,
+                    address: displayAddress,
                     place_name: placeDetails?.place_name || null,
                     google_place_id: placeDetails?.google_place_id || null
                 });
@@ -354,8 +360,42 @@ export default function LocationPicker({
                         </button>
                     </form>
                     {selectedAddress && (
-                        <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg truncate">
-                             已選：{selectedAddress}
+                        <div className="flex flex-col gap-1">
+                            <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg truncate flex items-center gap-2">
+                                <span className="font-bold text-blue-600 border border-blue-200 bg-blue-50 px-2 py-0.5 rounded-md">
+                                    {placeDetails?.place_name ? "📍 " + placeDetails.place_name : "目前選擇"}
+                                </span>
+                                <span>{selectedAddress}</span>
+                            </div>
+                            {nearbyPlaces.length > 0 && (
+                                <div className="flex gap-2 overflow-x-auto py-1 no-scrollbar">
+                                    {nearbyPlaces.map((place, i) => (
+                                        <button
+                                            key={place.place_id || i}
+                                            type="button"
+                                            onClick={() => {
+                                                const coords = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
+                                                setSelectedLocation(coords);
+                                                setSelectedAddress(place.vicinity || place.name);
+                                                setPlaceDetails({
+                                                    google_place_id: place.place_id,
+                                                    place_name: place.name,
+                                                    address: place.vicinity,
+                                                    location: coords
+                                                });
+                                                if (mapRef.current) mapRef.current.panTo(coords);
+                                            }}
+                                            className={`flex-shrink-0 px-3 py-1.5 text-[11px] font-bold rounded-full whitespace-nowrap transition border ${
+                                                placeDetails?.google_place_id === place.place_id 
+                                                    ? 'bg-blue-100 text-blue-700 border-blue-200' 
+                                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            {place.name}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
