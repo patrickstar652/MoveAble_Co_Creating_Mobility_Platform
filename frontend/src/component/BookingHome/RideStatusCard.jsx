@@ -1,5 +1,6 @@
 import React from "react";
 import { Clock, User as UserIcon, ArrowRight, Map, RefreshCw, ChevronRight } from "lucide-react";
+import { parseLocationStr } from "../../utils/reservationUtils";
 
 /**
  * 格式化日期與時間的輔助函式
@@ -162,14 +163,28 @@ const RideStatusCard = ({ latestReservation, navigate }) => {
                             <div className="flex-1 space-y-4 pt-1">
                                 <div>
                                     <div className="text-xs text-slate-400 font-bold mb-0.5">FROM</div>
-                                    <div className="text-sm font-bold text-slate-600 line-clamp-1">
-                                        {(latestReservation.pickup_address || latestReservation.pickup_location) || "出發地"}
+                                    <div className="flex flex-col gap-0.5">
+                                        <div className="text-sm font-black text-slate-700 line-clamp-1">
+                                            {parseLocationStr(latestReservation.pickup_address || latestReservation.pickup_location).name || "出發地"}
+                                        </div>
+                                        {parseLocationStr(latestReservation.pickup_address || latestReservation.pickup_location).address && (
+                                            <div className="text-[11px] font-bold text-slate-400 truncate">
+                                                {parseLocationStr(latestReservation.pickup_address || latestReservation.pickup_location).address}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                                 <div>
                                     <div className="text-xs text-blue-500 font-bold mb-0.5">TO</div>
-                                    <div className="text-base font-bold text-slate-900 leading-tight line-clamp-2 group-hover:text-blue-600 transition-colors">
-                                        {(latestReservation.dropoff_address || latestReservation.dropoff_location) || "目的地"}
+                                    <div className="flex flex-col gap-0.5">
+                                        <div className="text-base font-black text-slate-900 leading-tight line-clamp-2 group-hover:text-blue-600 transition-colors">
+                                            {parseLocationStr(latestReservation.dropoff_address || latestReservation.dropoff_location).name || "目的地"}
+                                        </div>
+                                        {parseLocationStr(latestReservation.dropoff_address || latestReservation.dropoff_location).address && (
+                                            <div className="text-[12px] font-bold text-slate-500 truncate group-hover:text-blue-500 transition-colors">
+                                                {parseLocationStr(latestReservation.dropoff_address || latestReservation.dropoff_location).address}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>

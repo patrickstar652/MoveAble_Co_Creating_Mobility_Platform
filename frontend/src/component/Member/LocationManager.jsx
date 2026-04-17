@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { MapPin, Plus, Map, Edit3, Trash2, X } from "lucide-react";
 import LocationPicker from "../LocationPicker";
+import { parseLocationStr } from "../../utils/reservationUtils";
 
 export default function LocationManager({ locations, onSaveLocation, onDeleteLocation }) {
   const [showForm, setShowForm] = useState(false);
@@ -65,8 +66,15 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
                   <div className="font-black text-lg text-slate-800">{loc.name}</div>
                   {loc.detail && <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">{loc.detail}</span>}
                 </div>
-                <div className="text-sm font-bold text-slate-400 line-clamp-1 flex items-center gap-1.5">
-                  <Map size={14} className="text-slate-200" /> {loc.address}
+                <div className="flex flex-col gap-0.5">
+                  <div className="text-sm font-black text-slate-600 line-clamp-1 flex items-center gap-1.5">
+                    <Map size={14} className="text-slate-300" /> {parseLocationStr(loc.address).name}
+                  </div>
+                  {parseLocationStr(loc.address).address && (
+                    <div className="text-xs font-bold text-slate-400 line-clamp-1 pl-5">
+                      {parseLocationStr(loc.address).address}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -95,7 +103,6 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
                   <option value="住家">🏠 住家</option>
                   <option value="醫院診所">🏥 醫院診所</option>
                   <option value="公司">🏢 公司</option>
-                  <option value="日照中心">☀️ 日照中心</option>
                   <option value="其他">📍 其他</option>
                 </select>
               </div>
