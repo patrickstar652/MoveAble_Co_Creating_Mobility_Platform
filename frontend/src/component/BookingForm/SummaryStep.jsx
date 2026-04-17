@@ -75,22 +75,22 @@ const SummaryStep = ({
                             </div>
                             <div className="flex items-center gap-4">
                                 <div
-                                    className={`w-12 h-12 rounded-2xl flex items-center justify-center ${form.purpose === "medical"
+                                    className={`w-12 h-12 rounded-2xl flex items-center justify-center ${form.is_subsidized
                                             ? "bg-indigo-50 text-indigo-600"
                                             : "bg-slate-50 text-slate-500"
                                         }`}
                                 >
-                                    {form.purpose === "medical" ? <Shield size={20} /> : <Home size={20} />}
+                                    {form.is_subsidized ? <Shield size={20} /> : <Home size={20} />}
                                 </div>
                                 <div>
                                     <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
-                                        乘車用途
+                                        長照補助
                                     </div>
                                     <div
-                                        className={`font-black text-sm ${form.purpose === "medical" ? "text-indigo-600" : "text-slate-800"
+                                        className={`font-black text-sm ${form.is_subsidized ? "text-indigo-600" : "text-slate-800"
                                             }`}
                                     >
-                                        {form.purpose === "medical" ? "醫療" : "非醫療"}
+                                        {form.is_subsidized ? "使用長照補助" : "自費行程"}
                                     </div>
                                 </div>
                             </div>

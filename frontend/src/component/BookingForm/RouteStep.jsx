@@ -29,7 +29,9 @@ const RouteStep = ({
 
     const applyPastTrip = (trip) => {
         const canUseMedical = initialPassengerData?.is_ltc_eligible;
-        actions.updateField('purpose', canUseMedical ? trip.purpose : "non_medical");
+        const newPurpose = canUseMedical ? trip.purpose : "non_medical";
+        actions.updateField('is_subsidized', newPurpose === "medical");
+        actions.updateField('purpose', newPurpose);
         actions.updateField('pickup_location', trip.pickup_location);
         actions.updateField('pickup_lat', trip.pickup_lat);
         actions.updateField('pickup_lng', trip.pickup_lng);
@@ -108,18 +110,6 @@ const RouteStep = ({
                         </h3>
                     </div>
 
-                    {initialPassengerData?.is_ltc_eligible && (
-                        <div className="p-1.5 bg-slate-100 rounded-2xl flex gap-1">
-                            {[{ v: 'medical', l: '醫療', i: '🏥' }, { v: 'non_medical', l: '非醫療', i: '🚗' }].map(t => (
-                                <button
-                                    key={t.v} type="button" onClick={() => { updateField('purpose', t.v); updateField('is_subsidized', t.v === 'medical'); }}
-                                    className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-black transition-all ${form.purpose === t.v ? 'bg-white text-blue-600 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-600'}`}
-                                >
-                                    <span className="text-lg">{t.i}</span>{t.l}
-                                </button>
-                            ))}
-                        </div>
-                    )}
 
                     <div className="relative pl-10 space-y-10">
                         <div className="absolute left-[15px] top-4 bottom-4 w-0.5 border-l-2 border-dashed border-slate-200" />
@@ -184,12 +174,24 @@ const RouteStep = ({
                             </div>
                         </div>
                     </div>
-                    {form.purpose === 'medical' && (
-                        <div className="flex items-center gap-4 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl">
-                            <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-indigo-500 shadow-sm"><Shield size={20} /></div>
-                            <div><div className="text-sm font-black text-slate-800 leading-none mb-1">已套用長照交通補助</div><div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">醫療用途行程符合補助資格</div></div>
-                        </div>
-                    )}
+                    <div className="flex items-center gap-3 p-4 bg-indigo-50 rounded-2xl border border-indigo-100 mt-4">
+                        <input
+                            type="checkbox"
+                            checked={form.is_subsidized}
+                            onChange={(e) => updateField("is_subsidized", e.target.checked)}
+                            disabled={!initialPassengerData?.is_ltc_eligible}
+                            id="subsidy-checkbox"
+                            className="w-5 h-5 rounded-md border-indigo-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50 cursor-pointer"
+                        />
+                        <label htmlFor="subsidy-checkbox" className={`flex flex-col ${initialPassengerData?.is_ltc_eligible ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'}`}>
+                            <span className="text-sm font-black text-indigo-900">使用長照交通補助</span>
+                            <span className="text-[11px] text-indigo-700/70 font-bold mt-0.5">
+                                {initialPassengerData?.is_ltc_eligible 
+                                    ? "勾選後本趟行程將套用長照補助" 
+                                    : "您的身分不符合長照資格，無法使用此補助"}
+                            </span>
+                        </label>
+                    </div>
                 </div>
             </section>
 

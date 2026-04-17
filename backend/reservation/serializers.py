@@ -359,15 +359,18 @@ class RideSerializer(serializers.ModelSerializer):
         return point_to_coords(obj.dropoff_location)[1]
 
     def validate(self, data):
-        passenger = data.get("passenger")
-        ride_purpose = data.get("ride_purpose")
+        passenger = data.get("passenger", getattr(self.instance, 'passenger', None))
 
         if passenger:
+            is_subsidized = data.get("is_subsidized", getattr(self.instance, 'is_subsidized', False))
             if not passenger.is_ltc_eligible:
                 data["is_subsidized"] = False
                 data["ride_purpose"] = "non_medical"
-            elif ride_purpose != "medical":
-                data["is_subsidized"] = False
+            else:
+                if is_subsidized:
+                    data["ride_purpose"] = "medical"
+                else:
+                    data["ride_purpose"] = "non_medical"
 
         # [NEW] 強制 parent_ride 唯一性 (一筆去程只能有一筆回程)
         parent_ride = data.get("parent_ride")

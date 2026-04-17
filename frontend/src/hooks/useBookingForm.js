@@ -160,9 +160,9 @@ export function useBookingForm(registry, options = {}) {
         setForm((prev) => {
             const next = { ...prev, [field]: value };
             
-            // 強制業務邏輯：醫療目的 = 必定補助；非醫療 = 必定自費
-            if (field === "purpose") {
-                next.is_subsidized = (value === "medical");
+            // 強制業務邏輯：勾選長照補助 = medical；不勾 = non_medical
+            if (field === "is_subsidized") {
+                next.purpose = value ? "medical" : "non_medical";
             }
 
             if (field === "pickup_date") {
