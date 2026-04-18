@@ -1,5 +1,5 @@
 import React from "react";
-import { Clock, User as UserIcon, ArrowRight, Map, RefreshCw, ChevronRight } from "lucide-react";
+import { Clock, User as UserIcon, ArrowRight, Map, RefreshCw, ChevronRight, ShieldCheck } from "lucide-react";
 import { parseLocationStr } from "../../utils/reservationUtils";
 
 /**
@@ -152,6 +152,43 @@ const RideStatusCard = ({ latestReservation, navigate }) => {
                             </div>
                         )}
                     </div>
+
+                    {/* Authentication Section (NEW) */}
+                    {['scheduled', 'en_route', 'arrived'].includes(status) && (
+                        <div className="mb-6 space-y-3 animate-in fade-in slide-in-from-top-4 duration-700">
+                            <div className="flex items-center gap-3">
+                                <div className="flex-1 bg-white/60 backdrop-blur-md rounded-2xl p-4 border border-blue-100 shadow-sm flex items-center justify-between group-hover:bg-white transition-all">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-200">
+                                            <ShieldCheck size={20} />
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">行程認證碼 (報告司機)</div>
+                                            <div className="text-2xl font-black text-blue-600 tracking-[0.2em] leading-none animate-pulse">
+                                                {latestReservation.verification_code || '----'}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {latestReservation.driver_plate && (
+                                    <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-xl flex flex-col justify-center min-w-[120px]">
+                                        <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1 text-center">指派車牌</div>
+                                        <div className="text-lg font-black text-white tracking-widest text-center leading-none">
+                                            {latestReservation.driver_plate}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            
+                            {latestReservation.driver_name && (
+                                <p className="px-2 text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    司機：{latestReservation.driver_name} {latestReservation.driver_phone && `(${latestReservation.driver_phone})`}
+                                </p>
+                            )}
+                        </div>
+                    )}
 
                     <div className="space-y-4">
                         <div className="flex gap-4 relative">
