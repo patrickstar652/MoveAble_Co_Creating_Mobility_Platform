@@ -5,11 +5,11 @@ from django.utils import timezone
 from django.db.models import Q, Count
 from datetime import datetime
 
-from ..models import (
+from reservation.models import (
     Drivers, Users, Teams, Districts, Passengers,
     Rides, RideAssignments, Notifications, DriverStatus, Companions,
 )
-from ..serializers import NotificationSerializer
+from reservation.serializers import NotificationSerializer
 
 
 def parse_ride_datetime(value):
@@ -24,167 +24,11 @@ def parse_ride_datetime(value):
         return timezone.localtime(parsed, timezone.get_current_timezone())
     return timezone.make_aware(parsed, timezone.get_current_timezone())
 
-# Re-declare analysis views with working query logic.
-class AdminDestinationAnalysisView(APIView):
-    def get(self, request):
-        analysis_data = (
-            Rides.objects.filter(status='completed')
-            .values('dropoff_address', 'ride_purpose')
-            .annotate(total_trips=Count('ride_id'))
-            .order_by('-total_trips', 'dropoff_address')
-        )
-
-        return Response(
-            [
-                {
-                    'location': item.get('dropoff_address') or '未提供目的地',
-                    'purpose': item.get('ride_purpose') or 'non_medical',
-                    'trips': int(item.get('total_trips', 0)),
-                    'hourly_data': [],
-                }
-                for item in analysis_data
-            ],
-            status=http_status.HTTP_200_OK,
-        )
-
-
-class RegionalAnalysisView(APIView):
-    def get(self, request):
-        stats = (
-            Districts.objects.annotate(
-                total_orders=Count('teams__rides'),
-                completed_orders=Count(
-                    'teams__rides',
-                    filter=Q(teams__rides__status='completed'),
-                ),
-                canceled_orders=Count(
-                    'teams__rides',
-                    filter=Q(teams__rides__status='cancelled'),
-                ),
-                pending_orders=Count(
-                    'teams__rides',
-                    filter=Q(teams__rides__status__in=['pending', 'scheduled']),
-                ),
-            )
-            .values(
-                'district_id',
-                'district_name',
-                'total_orders',
-                'completed_orders',
-                'canceled_orders',
-                'pending_orders',
-            )
-            .order_by('-total_orders', 'district_id')
-        )
-
-        results = []
-        for item in stats:
-            total = int(item.get('total_orders') or 0)
-            completed = int(item.get('completed_orders') or 0)
-            canceled = int(item.get('canceled_orders') or 0)
-            pending = int(item.get('pending_orders') or 0)
-
-            results.append({
-                'district_id': item['district_id'],
-                'district_name': item['district_name'],
-                'total_orders': total,
-                'completed_orders': completed,
-                'canceled_orders': canceled,
-                'pending_orders': pending,
-                'completion_rate': round((completed / total) * 100, 1) if total else 0,
-            })
-
-        return Response(results, status=http_status.HTTP_200_OK)
-
-
-# Re-declare analysis views again near the end so these definitions win.
-class AdminDestinationAnalysisView(APIView):
-    def get(self, request):
-        analysis_data = (
-            Rides.objects.filter(status='completed')
-            .values('dropoff_address', 'ride_purpose')
-            .annotate(total_trips=Count('ride_id'))
-            .order_by('-total_trips', 'dropoff_address')
-        )
-
-        return Response(
-            [
-                {
-                    'location': item.get('dropoff_address') or '未提供目的地',
-                    'purpose': item.get('ride_purpose') or 'non_medical',
-                    'trips': int(item.get('total_trips', 0)),
-                    'hourly_data': [],
-                }
-                for item in analysis_data
-            ],
-            status=http_status.HTTP_200_OK,
-        )
-
-
-class RegionalAnalysisView(APIView):
-    def get(self, request):
-        stats = (
-            Districts.objects.annotate(
-                total_orders=Count('teams__rides'),
-                completed_orders=Count(
-                    'teams__rides',
-                    filter=Q(teams__rides__status='completed'),
-                ),
-                canceled_orders=Count(
-                    'teams__rides',
-                    filter=Q(teams__rides__status='cancelled'),
-                ),
-                pending_orders=Count(
-                    'teams__rides',
-                    filter=Q(teams__rides__status__in=['pending', 'scheduled']),
-                ),
-            )
-            .values(
-                'district_id',
-                'district_name',
-                'total_orders',
-                'completed_orders',
-                'canceled_orders',
-                'pending_orders',
-            )
-            .order_by('-total_orders', 'district_id')
-        )
-
-        results = []
-        for item in stats:
-            total = int(item.get('total_orders') or 0)
-            completed = int(item.get('completed_orders') or 0)
-            canceled = int(item.get('canceled_orders') or 0)
-            pending = int(item.get('pending_orders') or 0)
-
-            results.append({
-                'district_id': item['district_id'],
-                'district_name': item['district_name'],
-                'total_orders': total,
-                'completed_orders': completed,
-                'canceled_orders': canceled,
-                'pending_orders': pending,
-                'completion_rate': round((completed / total) * 100, 1) if total else 0,
-            })
-
-        return Response(results, status=http_status.HTTP_200_OK)
-
 
 # ==========================================
 # 管理者後台 — 司機資料管理 (6.1) & 乘車訂單管理 (6.3)
 # ==========================================
-from rest_framework import generics, status as http_status
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from django.utils import timezone
-from django.db.models import Q, Count
 from rest_framework import viewsets, permissions
-
-from ..models import (
-    Drivers, Users, Teams, Districts, Passengers,
-    Rides, RideAssignments, Notifications, DriverStatus, Companions,
-)
-from ..serializers import NotificationSerializer
 from rest_framework.permissions import AllowAny
 
 
@@ -1144,7 +988,7 @@ class AdminPassengerUpdateView(APIView):
 
             # Scenario 6: 寫入長照異動紀錄
             if ltc_changed:
-                from ..models import PassengerAuditLogs
+                from reservation.models import PassengerAuditLogs
                 PassengerAuditLogs.objects.create(
                     passenger=p,
                     action_type='ltc_eligibility_change',
@@ -1193,7 +1037,7 @@ class AdminPassengerRidesView(APIView):
 class AdminPassengerAuditLogsView(APIView):
     def get(self, request, passenger_id):
         try:
-            from ..models import PassengerAuditLogs
+            from reservation.models import PassengerAuditLogs
             logs = PassengerAuditLogs.objects.filter(
                 passenger_id=passenger_id
             ).order_by('-created_at')
@@ -1229,110 +1073,10 @@ class AdminPassengerToggleStatusView(APIView):
             return Response({'error': 'Passenger not found'}, status=http_status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
-# ---------- 8.1.1 ----------
-from django.db.models import Count
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
 
-
-class AdminDestinationAnalysisView(APIView):
-    def get(self, request):
-        try:
-
-            # 獲取已完成行程的目的地與用途數據
-            analysis_data = (
-                Ride.objects.filter(status__iexact='completed')
-                .values('dropoff_address', 'ride_purpose')
-                .annotate(total_trips=Count('ride_id'))
-                .order_by('-total_trips')
-            )
-
-            formatted_results = []
-            for item in analysis_data:
-                # 獲取原始數據
-                raw_purpose = str(item.get('ride_purpose') or '').lower()
-                location_name = item.get('dropoff_address') or ""
-                
-                # 醫療相關關鍵字
-                med_keywords = [
-                    'medical', 'hospital', 'obat', 'medis', 'sehat', 'klinik', 
-                    '醫院', '診所', '醫學', '台大醫院'
-                ]
-                
-                # 判斷用途是否為醫療相關
-                if any(x in raw_purpose for x in med_keywords) or \
-                   any(x in location_name for x in med_keywords):
-                    purpose_label = "medical"
-                else:
-                    purpose_label = "non_medical"
-
-                formatted_results.append({
-                    "location": location_name or "未知地點",
-                    "purpose": purpose_label, 
-                    "trips": int(item.get('total_trips', 0)),
-                    "hourly_data": [] 
-                })
-
-            print(f"DEBUG: 發送 {len(formatted_results)} 筆數據至前端。")
-            return Response(formatted_results, status=status.HTTP_200_OK)
-            
-        except Exception as e:
-            print(f"後端錯誤: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        
-# ---------- 8.2 邏輯：區域訂單分析 ----------
-class RegionalAnalysisView(APIView):
-    """
-    基於區域 (District) 的分析。
-    計算各區域的總訂單量與完成率。
-    """
-    def get(self, request):
-        
-        from .models import District 
-
-        # 聚合各區域的行程統計數據
-        stats = District.objects.annotate(
-            total_trips=Count('rides'), 
-            completed_trips=Count(
-                Case(When(rides__status='completed', then=1), output_field=IntegerField())
-            ),
-            canceled_trips=Count(
-                Case(When(rides__status='canceled', then=1), output_field=IntegerField())
-            ),
-            pending_trips=Count(
-                Case(When(rides__status='pending', then=1), output_field=IntegerField())
-            )
-        ).values(
-            'id', 'district_name', 'total_trips', 
-            'completed_trips', 'canceled_trips', 'pending_trips'
-        )
-
-        results = []
-        for item in stats:
-            total = item['total_trips']
-            completed = item['completed_trips']
-            
-            # 計算達成率
-            rate = round((completed / total * 100), 1) if total > 0 else 0
-            
-            results.append({
-                "district_id": item['id'],
-                "district_name": item['district_name'],
-                "total_orders": total,
-                "completed_orders": completed,
-                "canceled_orders": item['canceled_trips'],
-                "pending_orders": item['pending_trips'],
-                "completion_rate": rate
-            })
-
-        # 按完成率由高至低排序
-        results = sorted(results, key=lambda x: x['completion_rate'], reverse=True)
-
-        return Response(results)
-
-
-# Final override for analysis views used by reservation.urls.
+# ==========================================
+# 8. 統計分析 API
+# ==========================================
 class AdminDestinationAnalysisView(APIView):
     def get(self, request):
         analysis_data = (
@@ -1409,10 +1153,9 @@ class RegionalAnalysisView(APIView):
 # 數據組未來新增的 API 放在這裡
 # ==========================================
 
-from rest_framework import viewsets, status
-from rest_framework.response import Response
-from ..models import Products, BuyRecord, WishItems, Notifications
-from ..serializers import ProductSerializer, BuyRecordSerializer, WishItemSerializer, NotificationSerializer
+
+from reservation.models import Products, BuyRecord, WishItems
+from reservation.serializers import ProductSerializer, BuyRecordSerializer, WishItemSerializer
 
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Products.objects.all()
@@ -1460,7 +1203,7 @@ class WishItemViewSet(viewsets.ModelViewSet):
         wish_title = request.data.get('wish_title', '').strip()
         
         if not wish_title:
-            return Response({"error": "商品名稱不能為空"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "商品名稱不能為空"}, status=http_status.HTTP_400_BAD_REQUEST)
 
         # 💡 核心邏輯：檢查資料庫是否已有「同名」商品（不分大小寫）
         existing_wish = WishItems.objects.filter(wish_title__iexact=wish_title).first()
@@ -1472,7 +1215,7 @@ class WishItemViewSet(viewsets.ModelViewSet):
             
             # 回傳 200 OK 而不是 201 Created，代表這是一次更新
             serializer = self.get_serializer(existing_wish)
-            return Response(serializer.data, status=status.HTTP_200_OK)
+            return Response(serializer.data, status=http_status.HTTP_200_OK)
 
         # 如果是新商品，執行原本的建立邏輯 (wish_count 預設為 1)
         return super().create(request, *args, **kwargs)

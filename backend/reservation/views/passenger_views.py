@@ -249,7 +249,10 @@ class PassengerDetailView(generics.RetrieveUpdateAPIView):
 # ==========================================
 # 5. 產品 (加值服務) API
 # ==========================================
+from rest_framework.permissions import AllowAny
+
 class ProductListView(generics.ListCreateAPIView):
+    permission_classes = [AllowAny]
     queryset = Products.objects.all().order_by('-created_at')
     serializer_class = ProductSerializer
 
@@ -354,6 +357,7 @@ class BuyRecordDetailView(generics.RetrieveUpdateDestroyAPIView):
 # 8. 許願清單 API
 # ==========================================
 class WishItemListCreateView(generics.ListCreateAPIView):
+    permission_classes = [AllowAny]
     serializer_class = WishItemSerializer
 
     def get_queryset(self):

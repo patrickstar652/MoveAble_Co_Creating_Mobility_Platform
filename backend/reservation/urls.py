@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import (
+from reservation.views import (
     BuyRecordDetailView,
     BuyRecordListCreateView,
     CheckIDView,
@@ -37,7 +37,7 @@ from .views import (
     UserUpdateView,
     WishItemListCreateView,
 )
-from .views.admin_views import (
+from reservation.views.admin_views import (
     AdminAvailableDriversView,
     AdminDriverCreateView,
     AdminDriverDetailView,

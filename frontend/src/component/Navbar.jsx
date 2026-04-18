@@ -66,15 +66,14 @@ const passengerNavItems = [
 const navItemsByRole = {
   [PASSENGER_ROLE_ID]: passengerNavItems,
   [DRIVER_ROLE_ID]: [
+    { label: "接單管理", path: "/driver/dispatch", icon: ClipboardList },
     { label: "行程管理", path: "/driver/schedule", icon: Calendar },
-    { label: "司機接單", path: "/driver/orders", icon: ClipboardList },
     { label: "司機小組", path: "/driver/team-schedule", icon: Users },
   ],
   [MANAGER_ROLE_ID]: [],
   [LEADER_ROLE_ID]: [
-    { label: "行程管理", path: "/driver/schedule", icon: Calendar },
-    { label: "司機接單", path: "/driver/orders", icon: ClipboardList },
     { label: "接單管理", path: "/leader/dispatch", icon: ClipboardList },
+    { label: "行程管理", path: "/driver/schedule", icon: Calendar },
     { label: "司機小組", path: "/leader/team-schedule", icon: Users },
   ],
 };

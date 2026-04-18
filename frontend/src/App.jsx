@@ -12,7 +12,6 @@ import Member from "./component/Member";
 
 // ========== 司機組頁面 ==========
 import Schedule from "./page/driver/Schedule.jsx";
-import Order from "./page/driver/Order.jsx";
 // 小組長頁面
 import OrderDistribute from "./page/leader/OrderDistribute.jsx";
 import TeamStatus from "./page/leader/TeamStatus.jsx";
@@ -81,8 +80,8 @@ const router = createBrowserRouter([
         element: <Schedule />,
       },
       {
-        path: "driver/orders",
-        element: <Order />,
+        path: "driver/dispatch",
+        element: <OrderDistribute />,
       },
       {
         path: "driver/team-schedule",

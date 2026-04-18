@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
+import { getRoleIdFromUser, LEADER_ROLE_ID } from "../../utils/auth";
 import { useRidesRealtime } from "../../hooks/useRidesRealtime";
 import {
   supabase,
@@ -15,10 +16,16 @@ import {
   Stethoscope,
   Users,
   AlertTriangle,
+  AlertCircle,
   Shield,
   ChevronDown,
   MapPin,
+  ClipboardList,
+  Zap,
+  RotateCcw,
+  Info,
 } from "lucide-react";
+
 
 //
 const getDriverStatusColor = (status) => {
@@ -35,7 +42,7 @@ const getDriverStatusColor = (status) => {
 const getDriverStatusText = (status) => {
   switch (status) {
     case "online":
-      return "上線";
+      return "";
     case "offline":
       return "離線";
     default:
@@ -218,6 +225,10 @@ const getMemberScheduleConflict = (member, order) => {
 //
 const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
   const [isOpen, setIsOpen] = useState(false);
+
+  const needsStair = order.need_stair === true;
+  const driverHasStair = hasStairClimberCapability(driver);
+  const stairMismatch = needsStair && !driverHasStair;
 
   const oTimeStr = order.time ? order.time.substring(0, 5) : "12:00";
   const oTimeVal = getOrderTimeValue(order);
@@ -413,22 +424,22 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                 {/* */}
                 <div className="w-[140px] shrink-0">
                   <button
-                    disabled={isGrabbing || hasConflict}
+                    disabled={isGrabbing || hasConflict || stairMismatch}
                     onClick={(e) => {
-                      if (hasConflict) return;
+                      if (hasConflict || stairMismatch) return;
                       e.stopPropagation();
                       if (
                         window.confirm(
                           `確定要將這筆訂單指派給 ${driver.raw_name || driver.name
                           } 嗎？\n${hasConflict ? "注意：這位司機目前有時間衝突。\n\n" : ""
-                          }`,
+                          }${stairMismatch ? "注意：這位司機目前未配備爬梯機設備。\n\n" : ""}`,
                         )
                       ) {
                         onGrab(order.id, driver.id);
                         setIsOpen(false);
                       }
                     }}
-                    className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-widest shadow-sm transition-all flex items-center justify-center gap-2 ${hasConflict
+                    className={`w-full py-2.5 rounded-xl text-sm font-bold tracking-widest shadow-sm transition-all flex items-center justify-center gap-2 ${hasConflict || stairMismatch
                       ? "bg-slate-100 text-slate-400 border border-slate-200 disabled:opacity-100 cursor-not-allowed"
                       : "bg-slate-800 text-white border border-transparent hover:bg-slate-700 disabled:opacity-50 hover:-translate-y-0.5 active:translate-y-0"
                       }`}
@@ -454,7 +465,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
                         ></path>
                       </svg>
                     ) : (
-                      hasConflict ? "無法指派" : "指派給他"
+                      hasConflict ? "無法指派" : stairMismatch ? "設備不符" : "指派給他"
                     )}
                   </button>
                 </div>
@@ -519,6 +530,11 @@ function ReturnDriverCard({
     ? `${formatTime(scheduleState?.orderTimeValue || getOrderTimeValue(order))} ${hasConflict ? "有行程" : "無行程"
     }`
     : `${formatTime(getOrderTimeValue(order))} 無行程`;
+
+  const needsStair = order.need_stair === true;
+  const driverHasStair = hasStairClimberCapability(driver);
+  const stairMismatch = needsStair && !driverHasStair;
+
   const statusDotClass =
     driver.status === "online"
       ? "bg-emerald-400 shadow-[0_0_12px_rgba(74,222,128,0.55)]"
@@ -589,14 +605,14 @@ function ReturnDriverCard({
         <div className="md:justify-self-end">
           <button
             type="button"
-            disabled={isGrabbing || hasConflict}
+            disabled={isGrabbing || hasConflict || stairMismatch}
             onClick={() => onAssign(driver, hasConflict)}
-            className={`w-full rounded-lg border px-4 py-2 text-sm font-bold tracking-wide transition-colors md:w-[84px] ${isGrabbing || hasConflict
+            className={`w-full rounded-lg border px-4 py-2 text-sm font-bold tracking-wide transition-colors md:w-[100px] ${isGrabbing || hasConflict || stairMismatch
               ? "cursor-not-allowed border-white/10 bg-white/5 text-slate-500"
               : "border-slate-500 bg-white/5 text-slate-100 hover:border-slate-300 hover:bg-white/10"
               }`}
           >
-            [指派]
+            {stairMismatch ? "[設備不符]" : "[指派]"}
           </button>
         </div>
       </div>
@@ -625,6 +641,11 @@ function ReturnDriverTableRow({
     ? `${formatTime(scheduleState?.orderTimeValue || getOrderTimeValue(order))} ${hasConflict ? "有行程" : "無行程"
     }`
     : `${formatTime(getOrderTimeValue(order))} 無行程`;
+
+  const needsStair = order.need_stair === true;
+  const driverHasStair = hasStairClimberCapability(driver);
+  const stairMismatch = needsStair && !driverHasStair;
+
   const statusDotClass =
     driver.status === "online"
       ? "bg-emerald-400 shadow-[0_0_12px_rgba(74,222,128,0.55)]"
@@ -698,14 +719,14 @@ function ReturnDriverTableRow({
       <td className="px-3 py-4 align-top">
         <button
           type="button"
-          disabled={isGrabbing || hasConflict}
+          disabled={isGrabbing || hasConflict || stairMismatch}
           onClick={() => onAssign(driver, hasConflict)}
-          className={`w-full rounded-xl px-3 py-2.5 text-sm font-bold transition-colors ${isGrabbing || hasConflict
+          className={`w-full rounded-xl px-3 py-2.5 text-sm font-bold transition-colors ${isGrabbing || hasConflict || stairMismatch
             ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
             : "border border-slate-800 bg-slate-800 text-white hover:bg-slate-700"
             }`}
         >
-          指派
+          {stairMismatch ? "設備不符" : "指派"}
         </button>
       </td>
     </tr>
@@ -1561,7 +1582,15 @@ function OrderCard({
   zIndex = 1,
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [isAssignPanelOpen, setIsAssignPanelOpen] = useState(false);
+  const [isAssignPanelOpen, setIsAssignPanelOpen] = useState(order.autoOpenAssign || false);
+
+  // 當 autoOpenAssign 變為 true 時，自動開啟指派視窗
+  useEffect(() => {
+    if (order.autoOpenAssign) {
+      setIsAssignPanelOpen(true);
+      setIsExpanded(true); // 也自動展開卡片增加視覺關聯
+    }
+  }, [order.autoOpenAssign]);
   const purpose = getPurposeTag(order.ride_purpose);
   const isGrabbing = grabbing === order.id;
   const rejectedCount = (order.assignment_logs || []).filter(
@@ -1589,11 +1618,9 @@ function OrderCard({
 
   return (
     <div
-      className={`group relative bg-white rounded-2xl shadow-md border transition-all duration-300 hover:shadow-lg ${isReturn
-        ? "border-teal-200 ring-1 ring-teal-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-teal-400 before:to-emerald-500"
-        : isReassign
-          ? "border-orange-200 ring-1 ring-orange-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-orange-400 before:to-amber-500"
-          : "border-slate-200 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-blue-500 before:to-indigo-500"
+      className={`group relative bg-white rounded-2xl shadow-md border transition-all duration-300 hover:shadow-lg ${isReturn || isReassign || true
+        ? "border-red-200 ring-1 ring-red-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-red-500 before:to-rose-600"
+        : "border-slate-200 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-blue-500 before:to-indigo-500"
         }`}
       style={{ zIndex }}
     >
@@ -1616,33 +1643,28 @@ function OrderCard({
               回程
             </span>
           ) : isReassign ? (
-            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-orange-200 bg-orange-100 text-orange-800 flex items-center gap-1.5 whitespace-nowrap">
+            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-red-200 bg-red-100 text-red-800 flex items-center gap-1.5 whitespace-nowrap">
               <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-600"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600"></span>
               </span>
-              待重新指派
+              待指派
             </span>
           ) : (
-            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-blue-200 bg-blue-100 text-blue-800 flex items-center gap-1.5 whitespace-nowrap">
+            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-red-200 bg-red-100 text-red-800 flex items-center gap-1.5 whitespace-nowrap">
               <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600"></span>
               </span>
-              新媒合
-            </span>
-          )}
-          {showRejectionInfo && rejectedCount > 0 && (
-            <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-rose-200 bg-rose-100 text-rose-800 flex items-center gap-1 whitespace-nowrap shrink-0">
-              ⚠️ 已被拒 {rejectedCount} 次
+              待指派
             </span>
           )}
           {isClaimed && (
+
             <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-indigo-200 bg-indigo-100 text-indigo-800 whitespace-nowrap shrink-0">
               本組已拿單
             </span>
           )}
-
           {/* Passenger */}
           <div className="flex items-center gap-1.5 text-base whitespace-nowrap">
             <User className="w-4 h-4 text-slate-500 shrink-0" />
@@ -1687,10 +1709,9 @@ function OrderCard({
 
       {/* */}
       {isExpanded && (
-        <div className="flex flex-col lg:flex-row lg:items-stretch gap-8 p-6 pl-8 border-t border-slate-100 bg-slate-50/30">
-          <div className="flex-1 space-y-5">
-            {/* */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-4 mb-4">
+        <div className="px-8 pb-6 border-t border-slate-100 bg-slate-50/30">
+          <div className="pt-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
                   <User className="w-3.5 h-3.5" /> 乘客姓名
@@ -1809,12 +1830,10 @@ function OrderCard({
                   </p>
                   <p className="text-lg font-bold text-slate-900 leading-snug">
                     {order.pickup}
+                    {order.pickup_description && (
+                      <span className="text-sm font-medium text-slate-500 ml-2">（{order.pickup_description}）</span>
+                    )}
                   </p>
-                  {order.pickup_description && (
-                    <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
-                      說明：{order.pickup_description}
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -1829,498 +1848,349 @@ function OrderCard({
                   </p>
                   <p className="text-lg font-bold text-slate-900 leading-snug">
                     {order.dropoff}
+                    {order.dropoff_description && (
+                      <span className="text-sm font-medium text-slate-500 ml-2">（{order.dropoff_description}）</span>
+                    )}
                   </p>
-                  {order.dropoff_description && (
-                    <div className="text-slate-500 mt-1 text-sm font-medium bg-white inline-block px-2 py-0.5 rounded border border-slate-100 shadow-sm">
-                      說明：{order.dropoff_description}
-                    </div>
-                  )}
                 </div>
               </div>
+
             </div>
 
-            {/* */}
-            {showRejectionInfo && rejectedCount > 0 ? (
-              <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 mt-2">
-                <div className="flex items-center gap-2 font-bold mb-2">
-                  <svg
-                    className="w-4 h-4 text-orange-500"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                      clipRule="evenodd"
-                    ></path>
-                  </svg>
-                  司機拒單紀錄（{rejectedCount} 次）
-                </div>
-                <div className="pl-6 space-y-2.5 max-h-32 overflow-y-auto pr-1">
-                  {(order.assignment_logs || [])
-                    .filter((l) => l.status === "rejected")
-                    .map((log) => (
-                      <div
-                        key={log.assignment_id}
-                        className="text-orange-700/90 leading-snug"
-                      >
-                        <div className="font-semibold">
-                          {log.driver__driver_name || "未知司機"}{" "}
-                          <span className="text-orange-900/40 text-[10px] font-normal">
-                            (ID: {log.driver_id})
-                          </span>
-                        </div>
-                        {log.rejection_reason && (
-                          <div className="text-orange-950 bg-white/70 px-3 py-2 rounded-lg mt-1.5 font-bold text-sm border border-orange-200/60 shadow-sm">
-                            {log.rejection_reason}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                </div>
-              </div>
-            ) : isReassign && order.preferred_driver_name ? (
-              <div className="bg-orange-50/80 border border-orange-200/60 rounded-xl p-3.5 text-sm text-orange-800 shadow-sm w-full shrink-0 flex items-center justify-between mt-2">
-                <div className="flex items-center gap-2 font-bold mb-1">
-                  <svg
-                    className="w-4 h-4 text-orange-500"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                      clipRule="evenodd"
-                    ></path>
-                  </svg>
-                  原指定司機拒單
-                </div>
-                <div className="pl-6 text-orange-700/80">
-                  {order.preferred_driver_name}{" "}
-                  <span className="text-orange-900/40 text-xs ml-1 font-normal">
-                    (ID: {order.preferred_driver_id})
-                  </span>
-                </div>
-              </div>
-            ) : null}
 
-            {/* */}
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-400 bg-slate-50 px-3 py-2 rounded-lg w-fit">
-              <svg
-                className="w-4 h-4 text-slate-300"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                ></path>
-              </svg>
-              內部狀態：{order.assigned_to}
-            </div>
-            {releaseProgressText && (
-              <div className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-2 rounded-lg w-fit">
-                {releaseProgressText}
-              </div>
-            )}
-          </div>
-
-          {/* */}
-          <div className="relative shrink-0 flex flex-col justify-center lg:w-72">
-            <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 shadow-inner h-full flex flex-col justify-start space-y-5">
-              {isClaimStage && (
-                <div className="rounded-xl border border-blue-100 bg-blue-50/80 p-4 text-sm text-blue-900">
-                  <p className="font-bold">這筆訂單還沒被任何小組拿下</p>
-                  <p className="mt-1 text-blue-700">請先由組長拿單，拿下後才能決定</p>
-                  <p className="text-blue-700">分配給組員或自己接單</p>
-                </div>
-              )}
-              {/* */}
-              <div
-                className={`flex flex-col justify-center ${isClaimStage ? "" : "min-h-[220px]"
-                  }`}
-              >
-                {!isClaimStage && leaderScheduleStatus && (
-                  <div className="mb-3">
-                    <span
-                      className={`inline-flex min-h-[40px] w-full items-center justify-center rounded-xl px-3 py-2 text-[13px] font-bold whitespace-normal break-words shadow-sm ${leaderScheduleStatus.conflictRide
-                        ? "border border-orange-200 bg-orange-50 text-orange-700"
-                        : "border border-emerald-200 bg-emerald-50 text-emerald-700"
-                        }`}
-                    >
-                      {formatTime(leaderScheduleStatus.orderTimeValue)}{" "}
-                      {leaderScheduleStatus.conflictRide ? "有行程" : "無行程"}
-                    </span>
+            {/* [NEW] 下方操作按鈕列 (取代原本的右側區塊) */}
+            <div className="mt-8 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex-1">
+                {isClaimStage && (
+                  <div className="flex items-center gap-2 text-red-700 bg-red-50 px-3 py-2 rounded-lg border border-red-100 text-sm font-medium w-fit">
+                    <AlertCircle className="w-4 h-4" />
+                    這筆訂單還待領取，請先拿下後再指派
                   </div>
                 )}
-                <button
-                  onClick={() => {
-                    if (leaderHasConflict) return;
-                    const actionText = isClaimStage
-                      ? "先搶下此單"
-                      : isReassign || isReturn
-                        ? "重新指派給組員"
-                        : "我要接單";
-                    if (
-                      window.confirm(
-                        isClaimStage
-                          ? "確定要先搶下這筆訂單嗎？\n搶單成功後，之後仍可再指派給其他組員。"
-                          : `確定要執行「${actionText}」嗎？\n(司機 ID: ${currentDriverId})`,
-                      )
-                    ) {
-                      onGrab(
-                        order.id,
-                        currentDriverId,
-                        isClaimStage ? "claim" : "self_assign",
-                      );
-                    }
-                  }}
-                  disabled={isGrabbing || leaderHasConflict}
-                  className={`group relative w-full overflow-hidden rounded-xl font-bold text-white shadow-lg transition-all duration-300 ${isGrabbing || leaderHasConflict
-                    ? "bg-slate-300 shadow-none cursor-not-allowed"
-                    : isReturn
-                      ? "bg-gradient-to-r from-teal-500 to-emerald-500 hover:shadow-teal-500/30 hover:-translate-y-0.5"
-                      : isReassign
-                        ? "bg-gradient-to-r from-orange-500 to-amber-500 hover:shadow-orange-500/30 hover:-translate-y-0.5"
-                        : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-indigo-500/30 hover:-translate-y-0.5"
-                    }`}
-                >
-                  <div
-                    className={`absolute inset-0 w-full h-full bg-white/20 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0`}
-                  ></div>
-                  <div className="relative py-3.5 px-4 flex items-center justify-center gap-2">
-                    {isGrabbing ? (
-                      <>
-                        <svg
-                          className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-                          xmlns="http://www.w3.org/2000/svg"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                          ></circle>
-                          <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          ></path>
-                        </svg>
-                        處理中...
-                      </>
-                    ) : isClaimStage ? (
-                      <>
-                        <svg
-                          className="w-5 h-5 shrink-0 group-hover:animate-bounce"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2.5"
-                            d="M13 10V3L4 14h7v7l9-11h-7z"
-                          ></path>
-                        </svg>
-                        先拿下訂單
-                      </>
-                    ) : leaderHasConflict ? (
-                      <>
-                        <svg
-                          className="w-5 h-5 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2.5"
-                            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                          ></path>
-                        </svg>
-                        該時段有行程
-                      </>
-                    ) : isReassign || isReturn ? (
-                      <>
-                        <svg
-                          className="w-5 h-5 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2.5"
-                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                          ></path>
-                        </svg>
-                        我要接單
-                      </>
-                    ) : (
-                      <>
-                        <svg
-                          className="w-5 h-5 shrink-0 group-hover:animate-bounce"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2.5"
-                            d="M13 10V3L4 14h7v7l9-11h-7z"
-                          ></path>
-                        </svg>
-                        我要接單
-                      </>
-                    )}
+                {!isClaimStage && (
+                  <div className="flex items-center gap-2 text-slate-600 text-sm font-medium">
+                    <Info className="w-4 h-4 text-slate-400" />
+                    內部狀態：{order.assigned_to}
+                    {releaseProgressText && <span className="ml-2 text-slate-400">• {releaseProgressText}</span>}
                   </div>
-                </button>
+                )}
               </div>
 
-              {!isClaimStage && (
-                <>
-                  <div className="relative flex items-center py-2">
-                    <div className="flex-grow border-t border-slate-200"></div>
-                    <span className="flex-shrink-0 mx-3 text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2">
-                      OR
-                    </span>
-                    <div className="flex-grow border-t border-slate-200"></div>
-                  </div>
-
-                  {/* */}
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                      <svg
-                        className="w-4 h-4 text-slate-400"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                        ></path>
-                      </svg>
-                      重新指派給組員
-                    </label>
-
-                    <div className="relative mt-3">
-                      <button
-                        type="button"
-                        onClick={() => setIsAssignPanelOpen(true)}
-                        className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.25)] transition-all hover:bg-slate-50"
-                      >
-                        <span className="flex items-center gap-2">
-                          <Users className="h-4 w-4 text-slate-500" />
-                          指派給組員
-                        </span>
-                        <ChevronDown
-                          className={`h-4 w-4 text-slate-400 transition-transform ${isAssignPanelOpen ? "rotate-180" : ""
-                            }`}
-                        />
-                      </button>
-
-                      {!isClaimStage && (
-                        <AssignmentModal
-                          isOpen={isAssignPanelOpen}
-                          onClose={() => setIsAssignPanelOpen(false)}
-                          title={
-                            isReassign || isReturn
-                              ? "重新指派給組員"
-                              : "指派給組員"
-                          }
-                          maxWidthClass={isReturn ? "max-w-6xl" : "max-w-5xl"}
-                        >
-                          {isReturn ? (
-                            <ReturnAssignmentInlinePanel
-                              order={order}
-                              members={members}
-                              currentDriverId={currentDriverId}
-                              isGrabbing={isGrabbing}
-                              onAssign={onGrab}
-                              onClose={() => setIsAssignPanelOpen(false)}
-                            />
-                          ) : (
-                            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                              <table className="w-full table-fixed text-sm text-center">
-                                <colgroup>
-                                  <col className="w-[22%]" />
-                                  <col className="w-[10%]" />
-                                  <col className="w-[18%]" />
-                                  <col className="w-[26%]" />
-                                  <col className="w-[12%]" />
-                                  <col className="w-[12%]" />
-                                </colgroup>
-                                <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 text-[13px] text-slate-500">
-                                  <tr>
-                                    <th className="px-4 py-3 font-semibold text-left">司機</th>
-                                    <th className="px-3 py-3 font-semibold">今日趟次</th>
-                                    <th className="px-4 py-3 font-semibold">時段狀態</th>
-                                    <th className="px-4 py-3 font-semibold">備註</th>
-                                    <th className="px-3 py-3 font-semibold">爬梯機</th>
-                                    <th className="px-3 py-3 font-semibold">操作</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 bg-white align-top">
-                                  {members
-                                    .filter((m) => m.id !== currentDriverId)
-                                    .map((m) => {
-                                      const { conflictRide, orderTimeValue } =
-                                        getMemberScheduleConflict(m, order);
-                                      const tripCount = m.today_trip_count || 0;
-                                      const hasStairClimber = hasStairClimberCapability(m);
-
-                                      return (
-                                        <tr
-                                          key={m.id}
-                                          className="transition-colors hover:bg-slate-50/70"
-                                        >
-                                          <td className="px-4 py-4 text-left">
-                                            <div className="flex items-center gap-2">
-                                              <div
-                                                className={`mt-1 h-2 w-2 shrink-0 rounded-full ${m.status === "online"
-                                                  ? "bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.6)]"
-                                                  : "bg-slate-300"
-                                                  }`}
-                                              ></div>
-                                              <div className="min-w-0">
-                                                <div className="break-words font-bold text-slate-800">
-                                                  {m.name}
-                                                </div>
-                                                <div className="mt-1 text-xs text-slate-400">
-                                                  {getDriverStatusText(m.status)}
-                                                </div>
-                                              </div>
-                                            </div>
-                                          </td>
-                                          <td className="px-3 py-4">
-                                            <span className="inline-flex items-center justify-center rounded-[8px] bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
-                                              {tripCount} 趟
-                                            </span>
-                                          </td>
-                                          <td className="px-4 py-4">
-                                            <span
-                                              className={`inline-flex min-h-[44px] w-full items-center justify-center rounded-md px-3 py-2 text-[13px] font-bold whitespace-normal break-words ${conflictRide
-                                                ? "border border-orange-200 bg-orange-50 text-orange-700"
-                                                : "border border-emerald-200 bg-emerald-50 text-emerald-700"
-                                                }`}
-                                            >
-                                              {formatTime(orderTimeValue)}{" "}
-                                              {conflictRide ? "有行程" : "無行程"}
-                                            </span>
-                                          </td>
-                                          <td className="px-4 py-4 text-left">
-                                            {m.notes ? (
-                                              <div
-                                                className="text-[12px] leading-6 text-slate-600 whitespace-normal break-words"
-                                                title={m.notes}
-                                              >
-                                                {m.notes}
-                                              </div>
-                                            ) : (
-                                              <span className="text-xs text-slate-400">-</span>
-                                            )}
-                                          </td>
-                                          <td className="px-3 py-4">
-                                            <span
-                                              className={`inline-flex max-w-full items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-normal break-words ${hasStairClimber
-                                                ? order.need_stair
-                                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                                  : "border-sky-200 bg-sky-50 text-sky-700"
-                                                : order.need_stair
-                                                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                                                  : "border-slate-200 bg-slate-50 text-slate-500"
-                                                }`}
-                                            >
-                                              {hasStairClimber ? "有" : "無"}
-                                            </span>
-                                          </td>
-                                          <td className="px-3 py-4">
-                                            <button
-                                              disabled={isGrabbing || Boolean(conflictRide)}
-                                              onClick={() => {
-                                                if (conflictRide) return;
-                                                if (
-                                                  window.confirm(
-                                                    conflictRide
-                                                      ? `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？\n⚠️ 注意：這位司機目前有時間衝突。\n\n`
-                                                      : `確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？`
-                                                  )
-                                                ) {
-                                                  onGrab(order.id, m.id, "assign");
-                                                  setIsAssignPanelOpen(false);
-                                                }
-                                              }}
-                                              className={`w-full rounded-lg py-2 text-[13px] font-bold transition-colors shadow-sm disabled:opacity-50 ${conflictRide
-                                                ? "border border-slate-200 bg-slate-100 text-slate-400"
-                                                : "border border-[#1e293b] bg-[#1e293b] text-white hover:bg-[#0f172a]"
-                                                }`}
-                                            >
-                                              {conflictRide ? "無法指派" : "指派"}
-                                            </button>
-                                          </td>
-                                        </tr>
-                                      );
-                                    })}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                        </AssignmentModal>
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* */}
-              {canRelease && (
-                <div className="pt-2">
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                {isClaimStage && (
                   <button
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          "確定要釋出這筆訂單嗎？\n釋出後其他尚未取得訂單的鄰近小組可繼續接單。",
-                        )
-                      ) {
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (leaderHasConflict) return;
+                      if (window.confirm("確定要先搶下這筆訂單嗎？\n搶單成功後，之後仍可再指派給組員或自己接單。")) {
+                        onGrab(order.id, currentDriverId, "claim");
+                      }
+                    }}
+                    disabled={isGrabbing || leaderHasConflict}
+                    className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold text-white shadow-md transition-all ${isGrabbing || leaderHasConflict
+                      ? "bg-slate-300 cursor-not-allowed"
+                      : "bg-gradient-to-r from-red-600 to-rose-600 hover:shadow-red-500/30 hover:-translate-y-0.5"
+                      }`}
+                  >
+                    {isGrabbing ? (
+                      <span className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                    ) : (
+                      <Zap className="w-4 h-4" />
+                    )}
+                    拿下此單
+                  </button>
+                )}
+
+                {!isClaimStage && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsAssignPanelOpen(true);
+                    }}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl border border-slate-900 bg-slate-900 text-white font-bold shadow-md hover:bg-slate-800 transition-all hover:-translate-y-0.5"
+                  >
+                    <Users className="h-4 w-4" />
+                    指派訂單
+                  </button>
+                )}
+
+                {canRelease && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (window.confirm("確定要釋出這筆訂單嗎？\n釋出後其他尚未取得訂單的鄰近小組可繼續接單。")) {
                         onRelease(order.id);
                       }
                     }}
-                    className="w-full py-2.5 rounded-xl text-sm font-bold transition-all border border-rose-200 text-rose-600 bg-white shadow-sm hover:bg-rose-50 hover:border-rose-300 flex items-center justify-center gap-2 group"
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl border border-rose-200 text-rose-600 bg-white font-bold hover:bg-rose-50 transition-all"
                   >
-                    <svg
-                      className="w-4 h-4 transition-transform group-hover:-rotate-180 duration-500"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                      ></path>
-                    </svg>
-                    釋出訂單
+                    <RotateCcw className="w-4 h-4" />
+                    釋出
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
+
+            {/* Assignment Modal */}
+            {!isClaimStage && (
+              <AssignmentModal
+                isOpen={isAssignPanelOpen}
+                onClose={() => setIsAssignPanelOpen(false)}
+                title={isReassign || isReturn ? "重新指派給組員" : "指派給組員"}
+                maxWidthClass={isReturn ? "max-w-6xl" : "max-w-5xl"}
+              >
+                {isReturn ? (
+                  <ReturnAssignmentInlinePanel
+                    order={order}
+                    members={members}
+                    currentDriverId={currentDriverId}
+                    isGrabbing={isGrabbing}
+                    onAssign={onGrab}
+                    onClose={() => setIsAssignPanelOpen(false)}
+                  />
+                ) : (
+                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <table className="w-full table-fixed text-sm text-center">
+                      <colgroup>
+                        <col className="w-[22%]" />
+                        <col className="w-[10%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[26%]" />
+                        <col className="w-[12%]" />
+                        <col className="w-[12%]" />
+                      </colgroup>
+                      <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 text-[13px] text-slate-500">
+                        <tr>
+                          <th className="px-4 py-3 font-semibold text-left">司機</th>
+                          <th className="px-3 py-3 font-semibold">今日趟次</th>
+                          <th className="px-4 py-3 font-semibold">時段狀態</th>
+                          <th className="px-4 py-3 font-semibold">備註</th>
+                          <th className="px-3 py-3 font-semibold">爬梯機</th>
+                          <th className="px-3 py-3 font-semibold">操作</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 bg-white align-top">
+                        {members.map((m) => {
+                          const { conflictRide, orderTimeValue } = getMemberScheduleConflict(m, order);
+                          const tripCount = m.today_trip_count || 0;
+                          const hasStairClimber = hasStairClimberCapability(m);
+                          return (
+                            <tr key={m.id} className="transition-colors hover:bg-slate-50/70">
+                              <td className="px-4 py-4 text-left">
+                                <div className="flex items-center gap-2">
+                                  <div className={`mt-1 h-2 w-2 shrink-0 rounded-full ${m.status === "online" ? "bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.6)]" : "bg-slate-300"}`} />
+                                  <div className="min-w-0">
+                                    <div className="break-words font-bold text-slate-800">{m.name}</div>
+                                    <div className="mt-1 text-xs text-slate-400">{getDriverStatusText(m.status)}</div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-3 py-4">
+                                <span className="inline-flex items-center justify-center rounded-[8px] bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">{tripCount} 趟</span>
+                              </td>
+                              <td className="px-4 py-4">
+                                <span className={`inline-flex min-h-[44px] w-full items-center justify-center rounded-md px-3 py-2 text-[13px] font-bold whitespace-normal break-words ${conflictRide ? "border border-orange-200 bg-orange-50 text-orange-700" : "border border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+                                  {formatTime(orderTimeValue)} {conflictRide ? "有行程" : "無行程"}
+                                </span>
+                              </td>
+                              <td className="px-4 py-4 text-left">
+                                {m.notes ? (
+                                  <div className="text-[12px] leading-6 text-slate-600 whitespace-normal break-words" title={m.notes}>{m.notes}</div>
+                                ) : (
+                                  <span className="text-xs text-slate-400">-</span>
+                                )}
+                              </td>
+                              <td className="px-3 py-4">
+                                <span className={`inline-flex max-w-full items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-normal break-words ${hasStairClimber ? (order.need_stair ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-sky-200 bg-sky-50 text-sky-700") : (order.need_stair ? "border-rose-200 bg-rose-50 text-rose-700" : "border-slate-200 bg-slate-50 text-slate-500")}`}>
+                                  {hasStairClimber ? "有" : "無"}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4">
+                                <button
+                                  disabled={isGrabbing || Boolean(conflictRide)}
+                                  onClick={() => {
+                                    if (conflictRide) return;
+                                    if (window.confirm(`確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？`)) {
+                                      onGrab(order.id, m.id, "assign");
+                                      setIsAssignPanelOpen(false);
+                                    }
+                                  }}
+                                  className={`w-full rounded-lg py-2 text-[13px] font-bold transition-colors shadow-sm disabled:opacity-50 ${conflictRide ? "border border-slate-200 bg-slate-100 text-slate-400" : "border border-[#1e293b] bg-[#1e293b] text-white hover:bg-[#0f172a]"}`}
+                                >
+                                  {conflictRide ? "無法指派" : "指派"}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </AssignmentModal>
+            )}
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatApiDateTimeToTaipei(value) {
+  if (!value) return { date: "", time: "" };
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    const normalized = String(value).replace(" ", "T");
+    const [datePart, timePart] = normalized.split("T");
+    return { date: datePart || "", time: timePart ? timePart.slice(0, 5) : "" };
+  }
+  const formatter = new Intl.DateTimeFormat("zh-TW", {
+    timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
+  });
+  const parts = formatter.formatToParts(parsed);
+  const getPart = (type) => parts.find((part) => part.type === type)?.value || "";
+  return { date: `${getPart("year")}-${getPart("month")}-${getPart("day")}`, time: `${getPart("hour")}:${getPart("minute")}` };
+}
+
+function RegularDriverDispatchView({ currentDriverId }) {
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(null);
+
+  const fetchOrders = async () => {
+    if (!currentDriverId) return;
+    try {
+      setLoading(true);
+      const res = await axios.get(`http://127.0.0.1:8000/api/driver-orders/?driver_id=${currentDriverId}`);
+      const eventsData = Array.isArray(res.data) ? res.data : res.data.events || [];
+      const formattedData = eventsData.map((item) => {
+        const { date, time } = formatApiDateTimeToTaipei(item.start);
+        const isPendingAccept = item.status === "pending" && !item.assigned_driver_at;
+        return {
+          id: item.id,
+          date, time,
+          passengerName: item.passenger_name || (item.title ? item.title.split(" - ")[0] : "未知乘客"),
+          pickup: item.pickup, dropoff: item.dropoff,
+          isPendingAccept,
+          createdAt: item.created_at || null,
+        };
+      });
+      formattedData.sort((a, b) => {
+        if (!a.createdAt && !b.createdAt) return 0;
+        if (!a.createdAt) return 1;
+        if (!b.createdAt) return -1;
+        return new Date(a.createdAt) - new Date(b.createdAt);
+      });
+      setBookings(formattedData);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders();
+  }, [currentDriverId]);
+
+  useRidesRealtime(() => {
+    fetchOrders();
+  });
+
+  const handleAccept = async (bookingId) => {
+    if (!currentDriverId) return;
+    if (!window.confirm("確定要接受此訂單嗎？")) return;
+    setActionLoading(bookingId);
+    try {
+      await axios.post(`http://127.0.0.1:8000/api/rides/${bookingId}/accept/`, { driver_id: currentDriverId });
+      alert("✅ 接單成功");
+      fetchOrders();
+    } catch (err) {
+      console.error(err);
+      alert("❌ 接單失敗，請稍後再試");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const pendingBookings = bookings.filter(b => b.isPendingAccept);
+
+  return (
+    <div className="max-w-4xl mx-auto w-full pt-6">
+      <div className="mb-6 border-b border-slate-200 pb-5">
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+          <ClipboardList className="w-6 h-6 text-blue-600" />
+          接單確認
+        </h1>
+        <p className="text-slate-500 mt-2 text-sm">
+          您有 {pendingBookings.length} 筆待確認的訂單。若要檢視您所有的行程紀錄，請前往「行程管理」頁面。
+        </p>
+      </div>
+
+      {loading ? (
+        <div className="text-center py-10 text-slate-500 font-medium">資料同步中...</div>
+      ) : pendingBookings.length === 0 ? (
+        <div className="bg-white p-12 rounded-xl shadow-sm border border-slate-200 text-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
+            <ClipboardList className="w-8 h-8 text-slate-300" />
+          </div>
+          <h3 className="text-lg font-medium text-slate-800">目前沒有需要確認的訂單</h3>
+          <p className="text-slate-500 text-sm mt-1">組長指派新訂單後，將顯示於此處</p>
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {pendingBookings.map(b => (
+            <div key={b.id} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+              <div className="flex justify-between items-start mb-3">
+                <div className="flex items-center gap-3">
+                  <span className="bg-amber-100 text-amber-700 font-bold px-2.5 py-1 rounded-md text-xs border border-amber-200 flex items-center gap-1.5">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                    </span>
+                    待確認
+                  </span>
+                  <span className="font-bold font-mono text-slate-800">#{b.id}</span>
+                </div>
+                <div className="text-right">
+                  <div className="font-bold text-lg text-slate-900">{b.time}</div>
+                  <div className="text-xs font-bold text-slate-500">{b.date}</div>
+                </div>
+              </div>
+
+              <div className="mb-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <div className="font-bold text-slate-900 text-base mb-2">{b.passengerName}</div>
+                <div className="space-y-2 mt-1">
+                  <div className="flex items-start gap-2.5 text-sm">
+                    <MapPin className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
+                    <span className="text-slate-700 font-medium">{b.pickup || "未提供起點"}</span>
+                  </div>
+                  <div className="flex items-start gap-2.5 text-sm">
+                    <MapPin className="w-4 h-4 text-rose-500 mt-0.5 shrink-0" />
+                    <span className="text-slate-700 font-medium">{b.dropoff || "未提供終點"}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  onClick={() => handleAccept(b.id)}
+                  disabled={actionLoading === b.id}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all shadow-sm disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {actionLoading === b.id ? (
+                    <>處理中...</>
+                  ) : (
+                    <>
+                      <ClipboardList className="w-4 h-4" />
+                      確認接單
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -2333,20 +2203,28 @@ export default function Dispatch() {
   const [reassignOrders, setReassignOrders] = useState([]);
   const [returnOrders, setReturnOrders] = useState([]);
   const [members, setMembers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [grabbing, setGrabbing] = useState(null);
   const [activeTab, setActiveTab] = useState("grab");
+  const [pendingAssignId, setPendingAssignId] = useState(null); // [NEW] 用於自動開啟指派視窗
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const hasShownAlert = React.useRef(false);
 
   const { user, isLoggedIn } = useAuth();
   const CURRENT_DRIVER_ID = isLoggedIn
     ? user?.driver_id || user?.driver_profile_id
     : null;
+  const roleId = getRoleIdFromUser(isLoggedIn ? user : null);
+  const isLeader = roleId === LEADER_ROLE_ID;
 
   //
   const fetchData = async () => {
     if (!CURRENT_DRIVER_ID) {
-      setError("請先登入組長帳號。");
+      setError("請先登入帳號。");
+      setLoading(false);
+      return;
+    }
+    if (!isLeader) {
       setLoading(false);
       return;
     }
@@ -2362,6 +2240,11 @@ export default function Dispatch() {
       setReassignOrders(res.data.reassign_orders || []);
       setReturnOrders(res.data.return_orders || []);
       setMembers(res.data.members);
+
+      // 進入網站彈窗通知（組長：待接訂單）
+      if (isLeader && res.data.grab_orders?.length > 0 && !hasShownAlert.current) {
+        hasShownAlert.current = true;
+      }
     } catch (err) {
       console.error(err);
       if (err.response && err.response.status === 403) {
@@ -2399,6 +2282,10 @@ export default function Dispatch() {
       }
 
       await axios.patch("http://127.0.0.1:8000/api/team-dispatch/assign/", payload);
+      
+      if (action === "claim") {
+        setPendingAssignId(rideId);
+      }
 
       // alert("操作成功");
       fetchData();
@@ -2430,12 +2317,20 @@ export default function Dispatch() {
     }
   };
 
-  const currentOrders = activeTab === "grab" ? grabOrders : activeTab === "return" ? returnOrders : reassignOrders;
+  const currentOrders = activeTab === "grab" ? grabOrders : [...reassignOrders, ...returnOrders];
 
   //
+  if (!isLeader) {
+    return (
+      <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
+        <RegularDriverDispatchView currentDriverId={CURRENT_DRIVER_ID} />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
-      <div className="max-w-5xl mx-auto">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-8 flex flex-col gap-10">
+      <div className="max-w-5xl mx-auto w-full">
         {/* */}
         <div className="mb-6 flex items-center justify-between">
           <div>
@@ -2497,6 +2392,35 @@ export default function Dispatch() {
         </div>
 
         {/* */}
+        {/* [MODIFIED] 待解決事項：包含所有未分配的單 (媒合 + 小組 + 回程) */}
+        {(() => {
+          const totalPending = grabOrders.length + reassignOrders.length + returnOrders.length;
+          const assistCount = reassignOrders.length + returnOrders.length;
+
+          if (totalPending > 0) {
+            return (
+              <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-lg mb-6 shadow-sm flex items-start gap-4 animate-in slide-in-from-top-2">
+                <div className="bg-red-100 p-2 rounded-full shrink-0">
+                  <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-red-800 font-bold text-lg">⚠️ 待解決事項</h3>
+                  <p className="text-red-600 font-medium mt-1">
+                    您還有 <span className="text-xl font-black">{totalPending}</span> 筆訂單尚未分配
+                    <span className="text-sm ml-2 opacity-80">
+                      (媒合服務：{grabOrders.length} 筆，小組互助：{assistCount} 筆)
+                    </span>
+                    ，請儘速處理！
+                  </p>
+                </div>
+              </div>
+            );
+          }
+          return null;
+        })()}
+
         {error ? (
           <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg mb-6 flex items-start gap-3">
             <svg
@@ -2624,37 +2548,7 @@ export default function Dispatch() {
                 : "bg-slate-200 text-slate-600"
                 }`}
             >
-              {reassignOrders.length}
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("return")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "return"
-              ? "bg-teal-600 text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
-              }`}
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
-              ></path>
-            </svg>
-            回程訂單
-            <span
-              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === "return"
-                ? "bg-teal-500 text-white"
-                : "bg-slate-200 text-slate-600"
-                }`}
-            >
-              {returnOrders.length}
+              {reassignOrders.length + returnOrders.length}
             </span>
           </button>
         </div>
@@ -2669,9 +2563,7 @@ export default function Dispatch() {
             <h3 className="text-lg font-medium text-slate-800">
               {activeTab === "grab"
                 ? "目前沒有可拿單或待分配的媒合訂單"
-                : activeTab === "return"
-                  ? "目前沒有回程訂單"
-                  : "目前沒有待重新指派的訂單"}
+                : "目前沒有待重新指派的訂單"}
             </h3>
             <p className="text-slate-500 text-sm mt-1">
               請稍後再回來查看，或點擊上方同步按鈕更新列表。
@@ -2682,7 +2574,10 @@ export default function Dispatch() {
             {currentOrders.map((order, index) => (
               <OrderCard
                 key={order.id}
-                order={order}
+                order={{
+                  ...order,
+                  autoOpenAssign: order.id === pendingAssignId
+                }}
                 members={members}
                 grabbing={grabbing}
                 onGrab={handleGrab}

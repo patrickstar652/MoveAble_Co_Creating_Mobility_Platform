@@ -10,6 +10,14 @@ import {
   MapPin,
   Phone,
   ArrowRight,
+  Search,
+  X,
+  User,
+  Users,
+  Shield,
+  Stethoscope,
+  TriangleAlert,
+  ChevronDown,
 } from "lucide-react";
 import AddSchedule from "./AddSchedule";
 import AddPassengerForm from "./AddPassengerForm";
@@ -17,12 +25,7 @@ import EditSchedule from "./EditSchedule";
 import { useResponsiveView } from "../../hooks/useResponsiveView";
 import { useAuth } from "../../context/AuthContext";
 import { useRidesRealtime } from "../../hooks/useRidesRealtime";
-import {
-  getPositionStyle,
-  getCurrentTimePosition,
-  getWeekDates,
-  formatDate,
-} from "../../utils/scheduleHelpers";
+import { getWeekDates } from "../../utils/scheduleHelpers";
 
 const SERVICE_TYPES = {
   rehabilitation: {
@@ -107,7 +110,97 @@ function KpiProgressBar({ kpi }) {
   );
 }
 
-function RideCard({ booking, isHistory, onHide, variant = "default" }) {
+function DetailRideCard({ booking, onDetail }) {
+  const serviceConfig = getServiceTypeConfig(booking.serviceType);
+  const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
+
+  return (
+    <div 
+      onClick={() => onDetail?.(booking)}
+      className="cursor-pointer rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm hover:border-blue-200 transition-colors"
+    >
+      <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <span
+              className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                booking.rideType === "return"
+                  ? "bg-emerald-100 text-emerald-700 border border-emerald-200"
+                  : "bg-blue-100 text-blue-700 border border-blue-200"
+              }`}
+            >
+              {booking.rideType === "return" ? "回程" : "去程"}
+            </span>
+            <div className="text-lg font-bold text-slate-900 truncate">
+              {booking.passenger}
+            </div>
+          </div>
+          <div className="text-sm font-medium text-slate-500">
+            {booking.date} {booking.time}
+          </div>
+        </div>
+        <span
+          className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${serviceConfig.color}`}
+        >
+          {serviceConfig.name}
+        </span>
+      </div>
+
+      <div className="space-y-3">
+        <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            上車地點
+          </div>
+          <div className="mt-1 text-sm leading-6 text-slate-800">
+            {booking.pickup || "未設定"}
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            下車地點
+          </div>
+          <div className="mt-1 text-sm leading-6 text-slate-800">
+            {booking.dropoff || "未設定"}
+          </div>
+        </div>
+
+        <div className="grid gap-3 grid-cols-2">
+          <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              聯絡電話
+            </div>
+            <div className="mt-1 text-sm font-medium text-slate-800 truncate">
+              {booking.phone || "無"}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              用途
+            </div>
+            <div className="mt-1 text-sm font-medium text-slate-800">
+              {purposeConfig.name}
+            </div>
+          </div>
+        </div>
+
+        {booking.note && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              其他備註
+            </div>
+            <div className="mt-1 whitespace-pre-wrap text-sm leading-6">
+              {booking.note}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RideCard({ booking, isHistory, onHide, onDetail, variant = "default" }) {
   const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
   const now = new Date();
   const isExpired = booking.fullDateTime && booking.fullDateTime < now;
@@ -117,8 +210,15 @@ function RideCard({ booking, isHistory, onHide, variant = "default" }) {
   const isUpcomingHighlight = variant === "upcoming";
 
   if (isUpcomingHighlight) {
+    const isPendingAction =
+      booking.status === "已接受" ||
+      booking.status === "pending" ||
+      booking.status === "scheduled";
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-blue-200 hover:shadow-md">
+      <div
+        onClick={() => onDetail?.(booking)}
+        className={`cursor-pointer rounded-2xl border-2 p-4 shadow-sm transition-colors hover:shadow-md ${isPendingAction ? "border-red-500 bg-red-50/10" : "border-slate-200 bg-white"}`}
+      >
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-slate-900">
@@ -181,11 +281,11 @@ function RideCard({ booking, isHistory, onHide, variant = "default" }) {
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${
-        isHistory
+      onClick={() => onDetail?.(booking)}
+      className={`relative cursor-pointer overflow-hidden rounded-2xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${isHistory
           ? "bg-slate-50 border-slate-200"
           : "bg-white border-slate-200 hover:border-blue-200"
-      }`}
+        }`}
     >
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -208,13 +308,12 @@ function RideCard({ booking, isHistory, onHide, variant = "default" }) {
           </span>
           {isHistory && (
             <span
-              className={`px-2 py-0.5 rounded-md text-xs font-medium ${
-                booking.status === "已完成"
+              className={`px-2 py-0.5 rounded-md text-xs font-medium ${booking.status === "已完成"
                   ? "bg-emerald-100 text-emerald-700"
                   : booking.status === "已取消"
                     ? "bg-red-100 text-red-700"
                     : "bg-slate-200 text-slate-600"
-              }`}
+                }`}
             >
               {booking.status}
             </span>
@@ -305,6 +404,7 @@ const parseRideItem = (item) => {
     originalId: item.id,
     date: dateStr,
     time: timeStr,
+    rideType: item.ride_type || "go", // 新增去回程類型
     fullDateTime: dateObj,
     passenger: passengerName,
     phone: item.passenger_phone || null,
@@ -321,26 +421,224 @@ const parseRideItem = (item) => {
         : item.status === "cancelled"
           ? "已取消"
           : "已接受",
+    // -- Rich Data Fields --
+    created_at: item.created_at,
+    pickup_description: item.pickup_description,
+    dropoff_description: item.dropoff_description,
+    companion_name: item.companion_name,
+    companion_phone: item.companion_phone,
+    go_trip_driver_id: item.go_trip_driver_id,
+    go_trip_driver_name: item.go_trip_driver_name,
   };
 };
+
+const formatCreatedAt = (value) => {
+  if (!value) return "無";
+  const normalized = String(value).replace(" ", "T");
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hour = String(date.getHours()).padStart(2, "0");
+  const min = String(date.getMinutes()).padStart(2, "0");
+
+  return `${year}-${month}-${day} ${hour}:${min}`;
+};
+
+function RideDetailModal({ booking, onClose }) {
+  if (!booking) return null;
+
+  const serviceConfig = getServiceTypeConfig(booking.serviceType);
+  const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
+  const isReturn = booking.rideType === "return";
+
+  return (
+    <div 
+      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+    >
+      <div 
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-4xl rounded-[32px] border border-white/20 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[95vh] animate-in zoom-in-95 duration-300"
+      >
+        
+        {/* Header Section */}
+        <div className="relative border-b border-slate-100 bg-white px-8 py-6">
+          <div className="flex justify-between items-start gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-black text-slate-400">#{booking.originalId}</span>
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                  booking.rideType === "return" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
+                }`}>
+                  {booking.rideType === "return" ? "回程" : "去程"}
+                </span>
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black ${serviceConfig.color}`}>
+                  {serviceConfig.name}
+                </span>
+              </div>
+              <h2 className="text-3xl font-black text-slate-900 mt-2 flex items-center gap-2">
+                <User className="w-8 h-8 text-blue-600" />
+                {booking.passenger}
+              </h2>
+              <div className="flex items-center gap-4 text-sm font-bold text-slate-500 mt-2">
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4" /> {booking.date}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Clock className="w-4 h-4" /> {booking.time}
+                </div>
+              </div>
+            </div>
+            <button 
+              onClick={onClose} 
+              className="rounded-full bg-slate-100 p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-600 transition-all active:scale-90"
+            >
+              <X size={24} />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="overflow-y-auto p-8 bg-slate-50/50">
+          <div className="flex flex-col lg:flex-row gap-8">
+            <div className="flex-1 space-y-8">
+              
+              {/* Info Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5" /> 乘客姓名
+                  </div>
+                  <div className="text-lg font-black text-slate-900">{booking.passenger}</div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5" /> 乘客電話
+                  </div>
+                  <div className="text-lg font-black text-slate-900">{booking.phone || "無"}</div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <Stethoscope className="w-3.5 h-3.5" /> 乘車用途
+                  </div>
+                  <div className="text-lg font-black text-slate-900">{purposeConfig.name}</div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5" /> 訂單成立時間
+                  </div>
+                  <div className="text-lg font-black text-slate-900">{formatCreatedAt(booking.created_at)}</div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5" /> 陪同者/電話
+                  </div>
+                  <div className="text-lg font-black text-slate-900">
+                    {`${booking.companion_name || "無"} / ${booking.companion_phone || "無"}`}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <TriangleAlert className="w-3.5 h-3.5" /> 其他備註
+                  </div>
+                  <div className="text-lg font-black text-slate-900">{booking.note || "無"}</div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <ListChecks className="w-3.5 h-3.5" /> 爬梯機服務
+                  </div>
+                  <div className="text-lg font-black text-slate-900">
+                    {booking.need_stair === true ? "需要" : "不需要"}
+                  </div>
+                </div>
+
+                {isReturn && (
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5" /> 去程司機
+                    </div>
+                    <div className="text-lg font-black text-slate-900">
+                      {booking.go_trip_driver_name ? `${booking.go_trip_driver_name} (ID: ${booking.go_trip_driver_id})` : "未詳列"}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Timeline Addresses */}
+              <div className="relative pl-4 space-y-6">
+                <div className="absolute left-[31px] top-8 bottom-8 w-0.5 bg-slate-200" />
+                
+                {/* Pickup */}
+                <div className="relative flex items-start gap-6">
+                  <div className="relative z-10 w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center border-4 border-white shadow-xl mt-1 flex-shrink-0">
+                    <span className="text-white font-black text-sm">上</span>
+                  </div>
+                  <div className="flex-1 bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+                    <p className="text-xs font-black text-blue-600 mb-2 tracking-widest uppercase">上車地點</p>
+                    <p className="text-xl font-black text-slate-900 leading-snug">{booking.pickup}</p>
+                    {booking.pickup_description && (
+                      <div className="mt-3 inline-flex items-center gap-2 bg-blue-50/50 px-3 py-1.5 rounded-xl border border-blue-100 text-blue-800 text-sm font-bold">
+                        說明：{booking.pickup_description}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Dropoff */}
+                <div className="relative flex items-start gap-6">
+                  <div className="relative z-10 w-9 h-9 rounded-full bg-orange-500 flex items-center justify-center border-4 border-white shadow-xl mt-1 flex-shrink-0">
+                    <span className="text-white font-black text-sm">下</span>
+                  </div>
+                  <div className="flex-1 bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+                    <p className="text-xs font-black text-orange-600 mb-2 tracking-widest uppercase">下車地點</p>
+                    <p className="text-xl font-black text-slate-900 leading-snug">{booking.dropoff}</p>
+                    {booking.dropoff_description && (
+                      <div className="mt-3 inline-flex items-center gap-2 bg-orange-50/50 px-3 py-1.5 rounded-xl border border-orange-100 text-orange-800 text-sm font-bold">
+                        說明：{booking.dropoff_description}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Schedule() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [bookings, setBookings] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState("calendar");
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [pickerMonth, setPickerMonth] = useState(
+    new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  );
 
   const [kpi, setKpi] = useState(null);
   const [upcomingRides, setUpcomingRides] = useState([]);
   const [tabLoading, setTabLoading] = useState(false);
 
-  const [isOnline, setIsOnline] = useState(true);
-  const [statusLoading, setStatusLoading] = useState(false);
-
   const [showAddSchedule, setShowAddSchedule] = useState(false);
   const [showAddPassengerForm, setShowAddPassengerForm] = useState(false);
   const [editingBooking, setEditingBooking] = useState(null);
+  const [selectedBookingForDetail, setSelectedBookingForDetail] = useState(null);
   const { isMobile, daysToShow } = useResponsiveView();
 
   const { user, isLoggedIn } = useAuth();
@@ -349,17 +647,7 @@ export default function Schedule() {
     : 1;
   const currentDriverName = isLoggedIn && user?.name ? user.name : "司機";
 
-  const fetchDriverStatus = async () => {
-    try {
-      const response = await axios.get(
-        `http://127.0.0.1:8000/api/driver-status/${currentDriverId}/`,
-      );
-      setIsOnline(response.data.is_online ?? true);
-    } catch (err) {
-      console.error("無法取得司機狀態", err);
-      setIsOnline(true);
-    }
-  };
+
 
   const fetchDriverOrders = async () => {
     try {
@@ -416,7 +704,6 @@ export default function Schedule() {
 
   useEffect(() => {
     fetchDriverOrders();
-    fetchDriverStatus();
     fetchTabData("upcoming");
   }, []);
 
@@ -484,6 +771,20 @@ export default function Schedule() {
     return bookings.filter((b) => b.date === dateStr);
   };
 
+  const filteredSearchResults = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase();
+    return bookings
+      .filter(
+        (b) =>
+          b.passenger?.toLowerCase().includes(q) ||
+          b.pickup?.toLowerCase().includes(q) ||
+          b.dropoff?.toLowerCase().includes(q) ||
+          b.originalId?.toString().includes(q)
+      )
+      .sort((a, b) => b.fullDateTime - a.fullDateTime);
+  }, [bookings, searchQuery]);
+
   const goToPrevMonth = () =>
     setCurrentDate(
       new Date(currentDate.getFullYear(), currentDate.getMonth() - 1),
@@ -498,107 +799,57 @@ export default function Schedule() {
     ? getBookingsForDate(selectedDate)
     : [];
 
-  const datesToShow =
-    viewMode === "timeline"
-      ? isMobile
-        ? [currentDate]
-        : getWeekDates(currentDate)
-      : [];
 
-  const handleTimelinePrevious = () => {
-    const newDate = new Date(currentDate);
-    newDate.setDate(newDate.getDate() - daysToShow);
-    setCurrentDate(newDate);
-  };
 
-  const handleTimelineNext = () => {
-    const newDate = new Date(currentDate);
-    newDate.setDate(newDate.getDate() + daysToShow);
-    setCurrentDate(newDate);
-  };
-
-  const weekDayHeaders = ["日", "一", "二", "三", "四", "五", "六"];
-
-  const handleToggleOnline = async () => {
-    const newIsOnline = !isOnline;
-
-    // 上線時嘗試取得 GPS 位置
-    let locationPayload = {};
-    if (newIsOnline && navigator.geolocation) {
-      try {
-        setStatusLoading(true);
-        const position = await new Promise((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 10000,
-            maximumAge: 0,
-          });
-        });
-        locationPayload.current_location = {
-          type: "Point",
-          coordinates: [position.coords.longitude, position.coords.latitude],
-        };
-      } catch (err) {
-        console.warn("無法取得位置:", err.message);
-        // 位置取得失敗仍允許上線
-      }
-    }
-
-    try {
-      setStatusLoading(true);
-      await axios.patch(
-        `http://127.0.0.1:8000/api/driver-status/${currentDriverId}/`,
-        { is_online: newIsOnline, ...locationPayload },
-      );
-      setIsOnline(newIsOnline);
-    } catch (err) {
-      console.error("狀態更新失敗", err);
-      alert("狀態更新失敗，請稍後再試");
-    } finally {
-      setStatusLoading(false);
-    }
-  };
-
-  // 即將到來：只顯示最近日期的行程（若同日有多筆則全部顯示）
+  // 即將到來：只顯示明日或後天的行程
   const nearestUpcomingRides = useMemo(() => {
     if (upcomingRides.length === 0) return [];
-    const nearestDate = upcomingRides[0].date;
-    return upcomingRides.filter((r) => r.date === nearestDate);
+    
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const dayAfter = new Date(now);
+    dayAfter.setDate(dayAfter.getDate() + 2);
+    
+    const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const tStr = fmt(tomorrow);
+    const datStr = fmt(dayAfter);
+    
+    const tRides = upcomingRides.filter(r => r.date === tStr);
+    const datRides = upcomingRides.filter(r => r.date === datStr);
+    return [...tRides, ...datRides];
   }, [upcomingRides]);
+
+  const upcomingTitle = useMemo(() => {
+    if (nearestUpcomingRides.length === 0) return "近期無行程";
+    
+    // Group dates to show (MM/DD) concisely
+    const uniqueDates = [...new Set(nearestUpcomingRides.map(r => r.date))];
+    const formattedDates = uniqueDates.map(dateStr => {
+      const [y, m, d] = dateStr.split('-');
+      return `${m}/${d}`;
+    }).join('、');
+    
+    return `近期行程 (${formattedDates})`;
+  }, [nearestUpcomingRides]);
+
+  // 進入網站彈窗通知（司機：已被指派訂單）
+  useEffect(() => {
+    if (upcomingRides.length > 0 && !loading) {
+      const pendingCount = upcomingRides.filter(r => r.status === "已接受" || r.status === "scheduled").length;
+      if (pendingCount > 0) {
+        const timer = setTimeout(() => {
+          alert(`🔔 您好 ${currentDriverName}，您有已被指派 ${pendingCount} 筆訂單，請儘速確認！`);
+        }, 800);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [upcomingRides, loading, currentDriverName]);
 
   return (
     <div className="min-h-dvh bg-linear-to-b from-slate-50 to-white">
       <main className="mx-auto max-w-7xl px-6 py-10">
-        <div
-          className={`mb-6 rounded-2xl p-4 flex items-center justify-between ${isOnline ? "bg-emerald-50 border border-emerald-200" : "bg-slate-100 border border-slate-200"}`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-3 h-3 rounded-full ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`}
-            />
-            <div>
-              <span
-                className={`font-bold ${isOnline ? "text-emerald-700" : "text-slate-600"}`}
-              >
-                {isOnline ? "上線中" : "離線中"}
-              </span>
-              <span className="text-sm text-slate-500 ml-2">
-                {isOnline ? "可接收新訂單" : "暫停接單"}
-              </span>
-            </div>
-          </div>
-          <button
-            onClick={handleToggleOnline}
-            disabled={statusLoading}
-            className={`px-4 py-2 rounded-xl font-bold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-              isOnline
-                ? "bg-slate-600 text-white hover:bg-slate-700"
-                : "bg-emerald-600 text-white hover:bg-emerald-700"
-            }`}
-          >
-            {statusLoading ? "切換中..." : isOnline ? "切換離線" : "切換上線"}
-          </button>
-        </div>
+
 
         <KpiProgressBar kpi={kpi} />
 
@@ -614,10 +865,10 @@ export default function Schedule() {
                   </span>
                 )}
               </div>
-              <h2 className="mt-3 text-xl font-bold text-slate-900">下一批待出發行程</h2>
+              <h2 className="mt-3 text-xl font-bold text-slate-900">{upcomingTitle}</h2>
               {nearestUpcomingRides.length > 0 && (
                 <p className="mt-1 text-sm font-bold text-black">
-                  最近日期：{nearestUpcomingRides[0].date}，共 {nearestUpcomingRides.length} 筆
+                  共 {nearestUpcomingRides.length} 筆
                 </p>
               )}
             </div>
@@ -627,12 +878,6 @@ export default function Schedule() {
                 className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
               >
                 + 新增行程
-              </button>
-              <button
-                onClick={() => setShowAddPassengerForm(true)}
-                className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
-              >
-                + 新增乘客
               </button>
             </div>
           </div>
@@ -658,6 +903,7 @@ export default function Schedule() {
                     booking={booking}
                     isHistory={false}
                     onHide={handleHideBooking}
+                    onDetail={setSelectedBookingForDetail}
                     variant="upcoming"
                   />
                 ))}
@@ -666,408 +912,361 @@ export default function Schedule() {
           </div>
         </div>
 
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-              時程管理
-            </h1>
-            <p className="mt-2 text-slate-600">查看您的排班行程</p>
-          </div>
-
-          <div className="flex gap-2 bg-slate-100 p-1 rounded-lg">
-            <button
-              onClick={() => setViewMode("calendar")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
-                viewMode === "calendar"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Calendar className="w-4 h-4" />
-              <span className="hidden sm:inline">月曆</span>
-            </button>
-            <button
-              onClick={() => setViewMode("timeline")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
-                viewMode === "timeline"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Clock className="w-4 h-4" />
-              <span className="hidden sm:inline">時間軸</span>
-            </button>
-          </div>
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            時程管理
+          </h1>
+          <p className="mt-2 text-slate-600">查看您的排班行程</p>
         </div>
 
-        {viewMode === "calendar" && (
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="mb-6 flex items-center justify-between">
-                <h2 className="text-xl font-semibold text-slate-900">
-                  {monthName}
-                </h2>
-                <div className="flex gap-2">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-6 flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-slate-900">
+                {monthName}
+              </h2>
+              <div className="flex gap-2">
+                <button
+                  onClick={goToPrevMonth}
+                  className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <div className="relative">
                   <button
-                    onClick={goToPrevMonth}
-                    className="rounded-md border border-slate-300 bg-white p-2 hover:bg-slate-50"
+                    onClick={() => setShowDatePicker((prev) => !prev)}
+                    className="p-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 transition-colors shadow-sm"
+                    title="選擇日期"
                   >
-                    上個月
+                    <Calendar className="w-5 h-5" />
                   </button>
-                  <button
-                    onClick={goToNextMonth}
-                    className="rounded-md border border-slate-300 bg-white p-2 hover:bg-slate-50"
-                  >
-                    下個月
-                  </button>
-                </div>
-              </div>
 
-              <div className="mb-2 grid grid-cols-7 text-center text-sm font-medium text-slate-500">
-                {weekDayHeaders.map((day) => (
-                  <div key={day} className="py-2">
-                    {day}
-                  </div>
-                ))}
-              </div>
-
-              {loading ? (
-                <div className="py-10 text-center text-slate-500">
-                  行程載入中...
-                </div>
-              ) : (
-                <div className="grid grid-cols-7 gap-1">
-                  {calendarDays.map((day, idx) => {
-                    const dayBookings = getBookingsForDate(day);
-                    const isSelected = selectedDate === day;
-
-                    return (
-                      <button
-                        key={idx}
-                        onClick={() => setSelectedDate(day)}
-                        className={[
-                          "rounded-md p-2 text-left text-xs transition min-h-24 overflow-hidden flex flex-col",
-                          day === null ? "bg-transparent" : "",
-                          isSelected && day !== null
-                            ? "ring-2 ring-blue-500 bg-blue-50"
-                            : "",
-                          !isSelected && day !== null
-                            ? "bg-white border border-slate-200 hover:border-slate-300"
-                            : "",
-                        ].join(" ")}
-                        disabled={day === null}
-                      >
-                        {day && (
-                          <>
-                            <span className="font-semibold mb-1 text-slate-900">
-                              {day}
-                            </span>
-                            <div className="space-y-1 flex-1 overflow-y-auto">
-                              {dayBookings.map((booking) => (
-                                <div
-                                  key={booking.id}
-                                  className={`rounded px-2 py-1 text-xs font-semibold truncate ${
-                                    getServiceTypeConfig(booking.serviceType)
-                                      .color
-                                  }`}
-                                  title={`${booking.passenger} - ${booking.time}`}
-                                >
-                                  {booking.time} {booking.passenger}
-                                </div>
-                              ))}
-                            </div>
-                          </>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm h-fit">
-              <h3 className="mb-4 text-lg font-semibold text-slate-900">
-                {selectedDate
-                  ? `${currentDate.getFullYear()}-${String(
-                      currentDate.getMonth() + 1,
-                    ).padStart(2, "0")}-${String(selectedDate).padStart(
-                      2,
-                      "0",
-                    )}`
-                  : "選擇日期"}
-              </h3>
-
-              {selectedDate ? (
-                <div className="space-y-3">
-                  {selectedDateBookings.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
-                      此日無任務
-                    </div>
-                  ) : (
-                    selectedDateBookings.map((booking) => {
-                      return (
-                        <div
-                          key={booking.id}
-                          className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm"
-                        >
-                          <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                            <div>
-                              <div className="text-lg font-bold text-slate-900">
-                                {booking.passenger}
-                              </div>
-                              <div className="mt-1 text-sm font-medium text-slate-500">
-                                預約時間 {booking.time}
-                              </div>
-                            </div>
-                            <span
-                              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                                getServiceTypeConfig(booking.serviceType).color
-                              }`}
+                  {/* Date Picker Popup (Moved here) */}
+                  {showDatePicker && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setShowDatePicker(false)}
+                      />
+                      <div className="absolute right-0 top-full mt-2 z-50 bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 w-80">
+                        {/* Month / Year header with dropdowns */}
+                        <div className="flex items-center justify-between mb-4">
+                          <button
+                            onClick={() =>
+                              setPickerMonth(
+                                new Date(
+                                  pickerMonth.getFullYear(),
+                                  pickerMonth.getMonth() - 1,
+                                  1
+                                )
+                              )
+                            }
+                            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <div className="flex items-center gap-1">
+                            <select
+                              value={pickerMonth.getFullYear()}
+                              onChange={(e) =>
+                                setPickerMonth(
+                                  new Date(
+                                    Number(e.target.value),
+                                    pickerMonth.getMonth(),
+                                    1
+                                  )
+                                )
+                              }
+                              className="appearance-none bg-transparent text-sm font-bold text-slate-800 cursor-pointer hover:text-blue-600 pr-1 focus:outline-none"
                             >
-                              {getServiceTypeConfig(booking.serviceType).name}
-                            </span>
+                              {Array.from({ length: 11 }, (_, i) => new Date().getFullYear() - 5 + i).map((y) => (
+                                <option key={y} value={y}>{y}年</option>
+                              ))}
+                            </select>
+                            <select
+                              value={pickerMonth.getMonth()}
+                              onChange={(e) =>
+                                setPickerMonth(
+                                  new Date(
+                                    pickerMonth.getFullYear(),
+                                    Number(e.target.value),
+                                    1
+                                  )
+                                )
+                              }
+                              className="appearance-none bg-transparent text-sm font-bold text-slate-800 cursor-pointer hover:text-blue-600 pr-1 focus:outline-none"
+                            >
+                              {Array.from({ length: 12 }, (_, i) => (
+                                <option key={i} value={i}>{i + 1}月</option>
+                              ))}
+                            </select>
                           </div>
-
-                          <div className="space-y-3">
-                            <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
-                              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                上車地點
-                              </div>
-                              <div className="mt-1 text-sm leading-6 text-slate-800">
-                                {booking.pickup || "未設定"}
-                              </div>
-                            </div>
-
-                            <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
-                              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                下車地點
-                              </div>
-                              <div className="mt-1 text-sm leading-6 text-slate-800">
-                                {booking.dropoff || "未設定"}
-                              </div>
-                            </div>
-
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
-                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                  聯絡電話
-                                </div>
-                                <div className="mt-1 text-sm font-medium text-slate-800">
-                                  {booking.phone || "無"}
-                                </div>
-                              </div>
-
-                              <div className="rounded-xl bg-white/80 p-3 ring-1 ring-slate-200/80">
-                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                  用途
-                                </div>
-                                <div className="mt-1 text-sm font-medium text-slate-800">
-                                  {booking.ride_purpose
-                                    ? getRidePurposeConfig(booking.ride_purpose)
-                                        .name
-                                    : "未填寫"}
-                                </div>
-                              </div>
-                            </div>
-
-                            {booking.need_stair !== null &&
-                              booking.need_stair !== undefined && (
-                              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
-                                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                                  爬梯機服務
-                                </div>
-                                <div className="mt-1 text-sm font-medium">
-                                  {booking.need_stair ? "需要" : "不需要"}
-                                </div>
-                              </div>
-                            )}
-
-                            {booking.note && (
-                              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800">
-                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                  其他備註
-                                </div>
-                                <div className="mt-1 whitespace-pre-wrap text-sm leading-6">
-                                  {booking.note}
-                                </div>
-                              </div>
-                            )}
-                          </div>
+                          <button
+                            onClick={() =>
+                              setPickerMonth(
+                                new Date(
+                                  pickerMonth.getFullYear(),
+                                  pickerMonth.getMonth() + 1,
+                                  1
+                                )
+                              )
+                            }
+                            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
                         </div>
-                      );
-                    })
+
+                        {/* Weekday headers */}
+                        <div className="grid grid-cols-7 text-center text-xs font-semibold text-slate-400 mb-2">
+                          {["日", "一", "二", "三", "四", "五", "六"].map((d) => (
+                            <div key={d} className="py-1">
+                              {d}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Day cells */}
+                        <div className="grid grid-cols-7 gap-0.5">
+                          {(() => {
+                            const year = pickerMonth.getFullYear();
+                            const month = pickerMonth.getMonth();
+                            const firstDay = new Date(year, month, 1).getDay();
+                            const daysCount = new Date(year, month + 1, 0).getDate();
+                            const today = new Date();
+                            const cells = [];
+                            for (let i = 0; i < firstDay; i++)
+                              cells.push(<div key={`e-${i}`} className="h-9" />);
+                            for (let d = 1; d <= daysCount; d++) {
+                              const cellDate = new Date(year, month, d);
+                              const isToday =
+                                cellDate.getFullYear() === today.getFullYear() &&
+                                cellDate.getMonth() === today.getMonth() &&
+                                cellDate.getDate() === today.getDate();
+                              const isSelected =
+                                cellDate.getFullYear() ===
+                                  currentDate.getFullYear() &&
+                                cellDate.getMonth() === currentDate.getMonth() &&
+                                cellDate.getDate() === selectedDate;
+                              const hasBk = bookings.some(
+                                (b) =>
+                                  b.date ===
+                                  `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+                              );
+                              cells.push(
+                                <button
+                                  key={d}
+                                  onClick={() => {
+                                    setCurrentDate(
+                                      new Date(
+                                        cellDate.getFullYear(),
+                                        cellDate.getMonth(),
+                                        1,
+                                      ),
+                                    );
+                                    setSelectedDate(cellDate.getDate());
+                                    setShowDatePicker(false);
+                                  }}
+                                  className={[
+                                    "h-9 w-9 mx-auto rounded-full text-sm font-medium transition-colors relative flex items-center justify-center",
+                                    isSelected
+                                      ? "bg-blue-600 text-white font-bold ring-2 ring-blue-300"
+                                      : isToday
+                                        ? "bg-blue-100 text-blue-700 font-bold"
+                                        : "text-slate-700 hover:bg-blue-50",
+                                  ].join(" ")}
+                                >
+                                  {d}
+                                  {hasBk && !isToday && !isSelected && (
+                                    <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-500" />
+                                  )}
+                                </button>,
+                              );
+                            }
+                            return cells;
+                          })()}
+                        </div>
+
+                        {/* 快捷：回到今天 */}
+                        <button
+                          onClick={() => {
+                            const today = new Date();
+                            setCurrentDate(
+                              new Date(today.getFullYear(), today.getMonth(), 1),
+                            );
+                            setSelectedDate(today.getDate());
+                            setPickerMonth(
+                              new Date(today.getFullYear(), today.getMonth(), 1),
+                            );
+                            setShowDatePicker(false);
+                          }}
+                          className="mt-3 w-full py-2 text-sm font-bold text-blue-700 bg-blue-50 rounded-xl hover:bg-blue-100 transition-colors"
+                        >
+                          回到今天
+                        </button>
+                      </div>
+                    </>
                   )}
-
-                  <button
-                    onClick={() => setShowAddSchedule(true)}
-                    className="w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
-                  >
-                    + 新增服務行程
-                  </button>
                 </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
-                  請點擊左側日期查看行程
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {viewMode === "timeline" && (
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="bg-slate-50 border-b border-slate-200 p-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-slate-900">
-                  {isMobile
-                    ? formatDate(currentDate)
-                    : `${formatDate(datesToShow[0], true)} - ${formatDate(
-                        datesToShow[6],
-                        true,
-                      )}`}
-                </h2>
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleTimelinePrevious}
-                    className="p-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() => setCurrentDate(new Date())}
-                    className="px-4 py-2 rounded-md border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors text-sm font-medium"
-                  >
-                    今天
-                  </button>
-                  <button
-                    onClick={handleTimelineNext}
-                    className="p-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 transition-colors"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </div>
+                <button
+                  onClick={goToNextMonth}
+                  className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
               </div>
+            </div>
+
+            <div className="mb-2 grid grid-cols-7 text-center text-sm font-medium text-slate-500">
+              {["日", "一", "二", "三", "四", "五", "六"].map((day) => (
+                <div key={day} className="py-2">
+                  {day}
+                </div>
+              ))}
             </div>
 
             {loading ? (
-              <div className="py-20 text-center text-slate-500">
+              <div className="py-10 text-center text-slate-500">
                 行程載入中...
               </div>
             ) : (
-              <div
-                className="flex overflow-x-auto"
-                style={{ height: "calc(100vh - 280px)" }}
-              >
-                <div className="flex-none w-14 border-r border-slate-200 bg-slate-50">
-                  {Array.from({ length: 24 }, (_, i) => (
-                    <div
-                      key={i}
-                      className="h-16 text-xs text-slate-500 pr-2 text-right border-b border-slate-100 pt-1"
+              <div className="grid grid-cols-7 gap-1">
+                {calendarDays.map((day, idx) => {
+                  const dayBookings = getBookingsForDate(day);
+                  const isSelected = selectedDate === day;
+                  const isToday =
+                    day !== null &&
+                    new Date().getDate() === day &&
+                    new Date().getMonth() === currentDate.getMonth() &&
+                    new Date().getFullYear() === currentDate.getFullYear();
+
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => setSelectedDate(day)}
+                      className={[
+                        "rounded-md p-2 text-left text-xs transition min-h-24 overflow-hidden flex flex-col",
+                        day === null ? "bg-transparent" : "",
+                        isSelected && day !== null
+                          ? "ring-2 ring-blue-500 bg-blue-50"
+                          : "",
+                        !isSelected && day !== null
+                          ? "bg-white border border-slate-200 hover:border-slate-300"
+                          : "",
+                      ].join(" ")}
+                      disabled={day === null}
                     >
-                      {String(i).padStart(2, "0")}:00
-                    </div>
-                  ))}
-                </div>
-
-                <div
-                  className={`flex-1 grid ${
-                    isMobile ? "grid-cols-1" : "grid-cols-7"
-                  } border-l border-slate-200`}
-                >
-                  {datesToShow.map((date, index) => {
-                    const isToday =
-                      new Date().toDateString() === date.toDateString();
-                    const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-                    const dayBookings = bookings.filter(
-                      (b) => b.date === dateStr,
-                    );
-
-                    return (
-                      <div
-                        key={index}
-                        className="border-r border-slate-200 last:border-r-0"
-                      >
-                        <div
-                          className={`h-14 flex flex-col items-center justify-center border-b border-slate-200 sticky top-0 z-10 ${
-                            isToday ? "bg-blue-50" : "bg-slate-50"
-                          }`}
-                        >
-                          <div className="text-xs text-slate-500">
-                            {date.toLocaleDateString("zh-TW", {
-                              weekday: "short",
-                            })}
-                          </div>
-                          <div
-                            className={`text-sm font-semibold ${
-                              isToday ? "text-blue-600" : "text-slate-700"
-                            }`}
+                      {day && (
+                        <>
+                          <span
+                            className={[
+                              "font-semibold mb-1",
+                              isToday
+                                ? "bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-[11px]"
+                                : "text-slate-900",
+                            ].join(" ")}
                           >
-                            {date.getDate()}
-                          </div>
-                        </div>
-
-                        <div className="relative" style={{ height: "1536px" }}>
-                          {Array.from({ length: 24 }, (_, i) => (
-                            <div
-                              key={i}
-                              className="absolute left-0 right-0 h-16 border-b border-slate-100"
-                              style={{ top: `${i * 64}px` }}
-                            />
-                          ))}
-
-                          {isToday && (
-                            <div
-                              className="absolute left-0 right-0 h-0.5 bg-red-500 z-20"
-                              style={{ top: getCurrentTimePosition() }}
-                            >
-                              <div className="absolute -left-2 -top-1.5 w-3 h-3 bg-red-500 rounded-full" />
-                            </div>
-                          )}
-
-                          {dayBookings.map((booking) => {
-                            const style = getPositionStyle(
-                              booking.time,
-                              booking.time.split(":")[0] +
-                                ":" +
-                                (parseInt(booking.time.split(":")[1]) + 30)
-                                  .toString()
-                                  .padStart(2, "0"),
-                            );
-                            const serviceConfig = getServiceTypeConfig(
-                              booking.serviceType,
-                            );
-
-                            return (
+                            {day}
+                          </span>
+                          <div className="space-y-1 flex-1 overflow-y-auto">
+                            {dayBookings.map((booking) => (
                               <div
                                 key={booking.id}
-                                className={`absolute left-1 right-1 ${serviceConfig.color} border rounded-md p-2 cursor-pointer hover:shadow-lg transition-shadow z-10 overflow-hidden`}
-                                style={style}
-                                onClick={() => setEditingBooking(booking)}
+                                className={`rounded px-2 py-1 text-xs font-semibold truncate ${
+                                  getServiceTypeConfig(booking.serviceType).color
+                                }`}
+                                title={`${booking.passenger} - ${booking.time}`}
                               >
-                                <div className="text-xs font-semibold truncate">
-                                  {booking.time}
-                                </div>
-                                <div className="text-xs font-medium truncate">
-                                  {booking.passenger}
-                                </div>
-                                <div className="text-xs truncate opacity-80">
-                                  {booking.pickup}
-                                </div>
-                                <div className="text-xs truncate opacity-80">
-                                  → {booking.dropoff}
-                                </div>
+                                {booking.rideType === "return" ? "(回)" : "(去)"}{" "}
+                                {booking.time} {booking.passenger}
                               </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
-        )}
+
+          {/* 右側搜尋與詳情面板 */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm h-fit">
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-slate-900 mb-4">行程查詢與詳情</h3>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="搜尋乘客姓名或地點..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {searchQuery.trim() ? (
+                /* 搜尋模式 */
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    <span>搜尋結果 ({filteredSearchResults.length})</span>
+                    <button 
+                      onClick={() => setSearchQuery("")}
+                      className="text-blue-600 hover:text-blue-700"
+                    >
+                      清除
+                    </button>
+                  </div>
+                  {filteredSearchResults.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
+                      找不到符合「{searchQuery}」的行程
+                    </div>
+                  ) : (
+                    filteredSearchResults.map((booking) => (
+                      <DetailRideCard 
+                        key={booking.id} 
+                        booking={booking} 
+                        onDetail={setSelectedBookingForDetail}
+                      />
+                    ))
+                  )}
+                </div>
+              ) : selectedDate ? (
+                /* 日期詳情模式 */
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    <span>
+                      {currentDate.getFullYear()}-{String(currentDate.getMonth() + 1).padStart(2, "0")}-{String(selectedDate).padStart(2, "0")} 行程
+                    </span>
+                  </div>
+                  {selectedDateBookings.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
+                      此日無任務
+                    </div>
+                  ) : (
+                    selectedDateBookings.map((booking) => (
+                      <DetailRideCard 
+                        key={booking.id} 
+                        booking={booking} 
+                        onDetail={setSelectedBookingForDetail}
+                      />
+                    ))
+                  )}
+                  
+
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-10 text-center text-sm text-slate-500">
+                  <Calendar className="w-8 h-8 mx-auto mb-3 text-slate-300" />
+                  請點擊左側日期查看詳情，或使用搜尋功能。
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </main>
 
       {showAddSchedule && (
@@ -1093,6 +1292,12 @@ export default function Schedule() {
           booking={editingBooking}
           onClose={() => setEditingBooking(null)}
           onSuccess={handleRefreshAll}
+        />
+      )}
+      {selectedBookingForDetail && (
+        <RideDetailModal
+          booking={selectedBookingForDetail}
+          onClose={() => setSelectedBookingForDetail(null)}
         />
       )}
     </div>

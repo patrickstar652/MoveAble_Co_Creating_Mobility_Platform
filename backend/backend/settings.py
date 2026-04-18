@@ -163,7 +163,7 @@ REST_FRAMEWORK = {
 
 # GIS Library Configuration for Mac/Windows
 if os.name == 'nt':  # Windows
-    GDAL_LIBRARY_PATH = r'C:\OSGeo4W\bin\gdal311.dll'
+    GDAL_LIBRARY_PATH = r'C:\OSGeo4W\bin\gdal312.dll'
     GEOS_LIBRARY_PATH = r'C:\OSGeo4W\bin\geos_c.dll'
 elif sys.platform == 'darwin':  # Mac
     import subprocess

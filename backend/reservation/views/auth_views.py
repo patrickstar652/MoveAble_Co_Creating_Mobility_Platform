@@ -8,7 +8,7 @@ import jwt
 import datetime
 from django.conf import settings
 
-from ..models import Users, Drivers, Passengers
+from reservation.models import Users, Drivers, Passengers
 
 
 class UserUpdateView(APIView):

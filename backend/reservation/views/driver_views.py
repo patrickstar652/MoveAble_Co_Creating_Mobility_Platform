@@ -11,8 +11,8 @@ from datetime import timedelta
 import re
 from datetime import datetime
 
-from ..models import Drivers, Rides, Notifications, DriverStatus, RideAssignments, Teams, Districts, Passengers, RideCompanions
-from ..serializers import DriverStatusSerializer, RideAssignmentSerializer
+from reservation.models import Drivers, Rides, Notifications, DriverStatus, RideAssignments, Teams, Districts, Passengers, RideCompanions, Users
+from reservation.serializers import DriverStatusSerializer, RideAssignmentSerializer
 
 
 def normalize_identifier_text(value):
@@ -315,7 +315,8 @@ class DriverOrdersView(APIView):
             Rides.objects.filter(
                 driver_id=driver_id,
             ).select_related(
-                'passenger', 'passenger__user'
+                'passenger', 'passenger__user', 
+                'parent_ride', 'parent_ride__driver'
             ).defer(
                 'pickup_location', 'dropoff_location'
             )
@@ -374,6 +375,9 @@ class DriverOrdersView(APIView):
                 'passenger_home_address': ride.passenger.home_address if ride.passenger else None,
                 'passenger_health_condition': None,
                 'created_at': ride.created_at,
+                # -- Return trip outbound driver info --
+                'go_trip_driver_id': ride.parent_ride.driver.driver_id if (ride.ride_type == 'return' and ride.parent_ride and ride.parent_ride.driver) else None,
+                'go_trip_driver_name': ride.parent_ride.driver.driver_name if (ride.ride_type == 'return' and ride.parent_ride and ride.parent_ride.driver) else None,
             })
 
         # ---- KPI 統計 (§3.5 — 400×13 趟 KPI) ----
@@ -491,6 +495,12 @@ class TeamDispatchView(APIView):
                     .defer('pickup_location', 'dropoff_location')
                 )
 
+                # ----- [MODIFIED] 分流核心邏輯 -----
+                # 1. 屬於本組的單 (直接派)：已在小組名下 OR 指定司機是本組組員
+                from django.db.models import Q
+                is_team_targeted_q = Q(team_id=leader.team_id) | Q(passenger__preferred_driver__team_id=leader.team_id)
+
+                # 2. 媒合單 (需拿單)：排除掉屬於本組的單，且符合行政區
                 grab_rides = [
                     ride
                     for ride in candidate_grab_rides
@@ -499,9 +509,9 @@ class TeamDispatchView(APIView):
                         ride.passenger.home_address,
                         district_name,
                     )
-                    and (
-                        ride.passenger.preferred_driver_id is None
-                        or ride.has_matching_release
+                    and not (
+                        (ride.team_id == leader.team_id) or 
+                        (ride.passenger.preferred_driver and ride.passenger.preferred_driver.team_id == leader.team_id)
                     )
                 ]
                 debug_team_dispatch_context(
@@ -517,27 +527,7 @@ class TeamDispatchView(APIView):
                     f"leader_id={leader.driver_id} no_leader_district_found"
                 )
 
-            claimed_grab_rides_qs = with_ride_companions(
-                Rides.objects.filter(
-                    status='pending',
-                    team_id=leader.team_id,
-                )
-                .exclude(ride_type='return')
-                .filter(Exists(current_team_claim_sub))
-                .exclude(Exists(active_driver_assignment_sub))
-                .annotate(has_matching_release=Exists(released_to_matching_sub))
-                .select_related(*common_select)
-                .defer('pickup_location', 'dropoff_location')
-            )
-            claimed_grab_rides = [
-                ride
-                for ride in claimed_grab_rides_qs
-                if ride.passenger
-                and (
-                    ride.passenger.preferred_driver_id is None
-                    or ride.has_matching_release
-                )
-            ]
+            claimed_grab_rides = [] # 這裡保持空，因為 Grab 的單我們會直接放在 Grab 清單中處理
 
             if leader.team_id:
                 return_rides = with_ride_companions(
@@ -557,15 +547,16 @@ class TeamDispatchView(APIView):
                 ride=OuterRef('pk'),
                 status='rejected',
             )
+            # 2. 待重新指派/小組訂單（team_assist）：
+            # 包括：(1) 已在組下但被拒絕 (2) 指定給組員但尚未處理的單
             reassign_rides = with_ride_companions(
                 Rides.objects.filter(
-                    status='pending',
-                    team_id=leader.team_id,
-                    passenger__preferred_driver__isnull=False,
+                    status='pending'
+                ).filter(
+                    Q(team_id=leader.team_id) | 
+                    Q(passenger__preferred_driver__team_id=leader.team_id)
                 )
-                .exclude(Exists(any_team_claim_history_sub))
-                .exclude(Exists(active_driver_assignment_sub))
-                .filter(Exists(rejected_sub))
+                .exclude(Exists(active_driver_assignment_sub)) # 排除已經派出去且有司機正在處理的
                 .select_related(*common_select)
                 .defer('pickup_location', 'dropoff_location')
             )
@@ -809,7 +800,13 @@ class TeamDispatchView(APIView):
                 active_driver_assignment_exists = active_driver_assignment is not None
 
                 if not action:
-                    if assign_type == 'new_match' and not active_claim:
+                    # 如果這筆單已經指定給本組成員，則視同已拿下，可以直接指派
+                    is_natively_ours = (
+                        ride.team_id == leader.team_id or 
+                        (ride.passenger and ride.passenger.preferred_driver and ride.passenger.preferred_driver.team_id == leader.team_id)
+                    )
+
+                    if assign_type == 'new_match' and not active_claim and not is_natively_ours:
                         action = 'claim'
                     else:
                         action = (
@@ -872,8 +869,16 @@ class TeamDispatchView(APIView):
                 if target_driver_error:
                     return Response({'error': target_driver_error}, status=403)
 
+                # 設備驗證：需要爬梯機的乘客 -> 沒有爬梯機的司機 (阻擋)
+                if ride.need_stair and not target_driver.has_stair_climber:
+                    return Response({'error': '指派失敗：乘客需要爬梯機，但該司機未配備爬梯機設備'}, status=400)
+
                 if assign_type == 'new_match':
-                    if not active_claim or ride.team_id != leader.team_id:
+                    is_natively_ours = (
+                        ride.team_id == leader.team_id or 
+                        (ride.passenger and ride.passenger.preferred_driver and ride.passenger.preferred_driver.team_id == leader.team_id)
+                    )
+                    if not is_natively_ours and (not active_claim or ride.team_id != leader.team_id):
                         return Response({'error': '請先由組長拿下這筆訂單'}, status=409)
 
                 if is_duplicate_pending_return_trip_assignment(
@@ -1188,73 +1193,10 @@ class RideRejectView(APIView):
     """POST /api/rides/<ride_id>/reject/ — 司機不接，通知組長"""
 
     def post(self, request, ride_id):
-        driver_id = request.data.get('driver_id')
-        rejection_reason = request.data.get('rejection_reason', '').strip()
-        if not driver_id:
-            return Response({'error': '缺少 driver_id'}, status=400)
-
-        try:
-            ride = Rides.objects.get(ride_id=ride_id)
-            driver = Drivers.objects.get(driver_id=driver_id)
-        except Rides.DoesNotExist:
-            return Response({'error': '行程不存在'}, status=404)
-        except Drivers.DoesNotExist:
-            return Response({'error': '司機不存在'}, status=404)
-
-        # 更新或建立拒單記錄
-        updated_count = RideAssignments.objects.filter(
-            ride=ride,
-            driver=driver,
-        ).exclude(status='rejected').update(
-            status='rejected',
-            rejection_reason=rejection_reason or None,
-            responded_at=timezone.now()
-        )
-
-        if updated_count == 0:
-            RideAssignments.objects.create(
-                ride=ride,
-                driver=driver,
-                team_id=driver.team_id,
-                assignment_type='reject',
-                status='rejected',
-                rejection_reason=rejection_reason or None,
-                created_at=timezone.now(),
-                responded_at=timezone.now(),
-            )
-
-        # 通知組長重新分配（通知失敗不影響拒單結果）
-        try:
-            if driver.team_id:
-                leaders = Drivers.objects.filter(
-                    team_id=driver.team_id, is_team_leader=True
-                )
-                for leader in leaders:
-                    if leader.user:
-                        passenger_name = (
-                            ride.passenger.passenger_name
-                            if ride.passenger else '未知乘客'
-                        )
-                        Notifications.objects.create(
-                            user=leader.user,
-                            type='ride_rejected',
-                            title=f'司機 {driver.driver_name} 拒絕了行程',
-                            message=f'行程 #{ride.ride_id}（乘客：{passenger_name}）需要重新指派司機',
-                            is_read=False,
-                            created_at=timezone.now(),
-                        )
-                        print(f"🔔 已通知組長 {leader.driver_name}：司機拒單")
-        except Exception as e:
-            print(f'⚠️ 通知建立失敗（不影響拒單）: {e}')
-
-        # 清除行程的司機指派（讓組長可重新分配）
-        ride.driver = None
-        ride.status = 'pending'
-        ride.assigned_driver_at = None
-        ride.save(update_fields=['driver', 'status', 'assigned_driver_at'])
-
-        print(f"❌ 司機 {driver.driver_name} (ID:{driver.driver_id}) 拒單：行程 #{ride.ride_id}")
-        return Response({'status': 'success', 'message': '已拒絕接單，已通知組長'})
+        return Response({
+            'error': '司機目前不允許自行拒絕訂單。',
+            'detail': '全部訂單改由組長統一指派與取消。若有接單困難，請聯繫您的組長。'
+        }, status=403)
 
 # ==========================================
 # 10. 組長釋出訂單 (§3.1)
@@ -1350,6 +1292,27 @@ class TeamDispatchReleaseView(APIView):
                 ride.status = 'abandoned' if all_teams_released else 'pending'
                 ride.save(update_fields=['driver', 'team', 'assigned_driver_at', 'status'])
 
+                # --- 新增連動處理：如果是去程(go)，則自動解除其對應回程(return)的司機/小組指派 ---
+                if ride.ride_type == 'go':
+                    return_rides = ride.return_rides.all()
+                    for r_ride in return_rides:
+                        r_ride.driver = None
+                        r_ride.team = None
+                        r_ride.assigned_driver_at = None
+                        r_ride.status = 'pending' # 回程不鎖 abandoned，保留給其他組接
+                        r_ride.save(update_fields=['driver', 'team', 'assigned_driver_at', 'status'])
+                        
+                        # 同步更新回程的 RideAssignments 狀態
+                        RideAssignments.objects.filter(
+                            ride=r_ride,
+                            status='accepted'
+                        ).update(
+                            status='rejected',
+                            rejection_reason='因去程被釋出而自動解除',
+                            responded_at=timezone.now()
+                        )
+                        print(f"🔄 已連動解除回程行程 #{r_ride.ride_id} 的指派 (釋出流程)")
+
                 if all_teams_released:
                     print(f"🔄 訂單 #{ride.ride_id} 已被該行政區所有小組釋出，標記為 abandoned")
                     return Response({
@@ -1394,7 +1357,7 @@ class DriverSelfRideCreateView(APIView):
 
         passenger = None
         if phone:
-            from ..models import Users
+            from reservation.models import Users
             user = Users.objects.filter(phone_number=phone).first()
             if user:
                 passenger = Passengers.objects.filter(user=user).first()
@@ -1868,7 +1831,7 @@ class DistrictListView(APIView):
           - city_id (必填)
           - district_name (必填)
         """
-        from ..models import Cities
+        from reservation.models import Cities
 
         city_id = request.data.get('city_id')
         district_name = request.data.get('district_name', '').strip()
@@ -1956,7 +1919,7 @@ class TeamSplitListCreateView(APIView):
 
     def get(self, request):
         """查詢拆組申請，支援 ?team_id=, ?status=, ?applicant_user_id= 篩選"""
-        from ..models import TeamSplitRequests, Users
+        from reservation.models import TeamSplitRequests, Users
 
         qs = TeamSplitRequests.objects.select_related('team', 'applicant_user', 'reviewed_by').all()
 
@@ -2037,7 +2000,7 @@ class TeamSplitListCreateView(APIView):
           - 組員 < 3 → add_driver（新增司機）
           - 組員 = 3 且乘客 > 150 → split_team（拆分小組）
         """
-        from ..models import TeamSplitRequests
+        from reservation.models import TeamSplitRequests
 
         team_id = request.data.get('team_id')
         applicant_user_id = request.data.get('applicant_user_id')
@@ -2092,7 +2055,7 @@ class TeamSplitListCreateView(APIView):
 
         # 通知管理者
         try:
-            from ..models import Users
+            from reservation.models import Users
             admins = Users.objects.filter(user_role='admin')
             for admin in admins:
                 Notifications.objects.create(
@@ -2127,7 +2090,7 @@ class TeamSplitReviewView(APIView):
           - reviewer_user_id (必填，管理者的 user_id)
           - rejection_reason (action=rejected 時必填)
         """
-        from ..models import TeamSplitRequests, Users
+        from reservation.models import TeamSplitRequests, Users
 
         action = request.data.get('action')
         reviewer_user_id = request.data.get('reviewer_user_id')
@@ -2202,7 +2165,7 @@ class DriverLookupView(APIView):
             return Response({'status': 'error', 'message': 'Missing phone_number'}, status=400)
             
         try:
-            from ..models import Drivers
+            from reservation.models import Drivers
             driver = Drivers.objects.select_related('user').filter(user__phone_number=phone).first()
             if driver:
                 return Response({

@@ -13,8 +13,8 @@ const API_BASE = 'http://127.0.0.1:8000/api';
 const STATUS_MAP = {
   scheduled: { label: '待接單', color: 'bg-blue-100 text-blue-700 border-blue-300' },
   confirmed: { label: '預約成功', color: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
-  heading: { label: '前往載客中', color: 'bg-cyan-100 text-cyan-700 border-cyan-300' },
-  arrived: { label: '已抵達', color: 'bg-teal-100 text-teal-700 border-teal-300' },
+  en_route: { label: '已出發', color: 'bg-yellow-100 text-yellow-700 border-yellow-300' },
+  arrived: { label: '已抵達', color: 'bg-purple-100 text-purple-700 border-purple-300' },
   onboard: { label: '行程進行中', color: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
   ongoing: { label: '進行中', color: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
   completed: { label: '已完成', color: 'bg-slate-100 text-slate-600 border-slate-300' },

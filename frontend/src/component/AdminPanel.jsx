@@ -97,7 +97,7 @@ const moduleGroups = [
       },
       {
         title: "司機熱力分析",
-        desc: "透過圖卡查看司機營運熱區、趟次分佈與上線時段。",
+        desc: "透過圖卡查看司機營運熱區、趟次分佈。",
         icon: Activity,
         color: "from-orange-500 to-orange-600",
         badges: ["載客時效", "服務熱區"],
