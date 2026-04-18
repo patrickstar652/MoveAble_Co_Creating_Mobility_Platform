@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
@@ -2242,7 +2243,9 @@ export default function Dispatch() {
   const [members, setMembers] = useState([]);
   const [grabbing, setGrabbing] = useState(null);
   const [activeTab, setActiveTab] = useState("grab");
-  const [pendingAssignId, setPendingAssignId] = useState(null); // [NEW] 用於自動開啟指派視窗
+  const [searchParams] = useSearchParams();
+  const rideIdFromUrl = searchParams.get("ride_id");
+  const [pendingAssignId, setPendingAssignId] = useState(rideIdFromUrl ? Number(rideIdFromUrl) : null); // [NEW] 用於自動開啟指派視窗
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const hasShownAlert = React.useRef(false);
@@ -2301,6 +2304,21 @@ export default function Dispatch() {
   useEffect(() => {
     fetchData();
   }, [CURRENT_DRIVER_ID]);
+
+  // [NEW] 當 URL 中的 ride_id 改變時，自動更新 pendingAssignId 並切換到正確的分頁
+  useEffect(() => {
+    if (rideIdFromUrl) {
+      const rid = Number(rideIdFromUrl);
+      setPendingAssignId(rid);
+      
+      // 嘗試判斷該訂單在哪個分頁
+      const inGrab = grabOrders.some(o => o.id === rid);
+      const inAssist = [...reassignOrders, ...returnOrders].some(o => o.id === rid);
+      
+      if (inGrab) setActiveTab("grab");
+      else if (inAssist) setActiveTab("reassign");
+    }
+  }, [rideIdFromUrl, grabOrders, reassignOrders, returnOrders]);
 
   // Auto-refresh when rides table changes in Supabase Realtime
   useRidesRealtime(fetchData);

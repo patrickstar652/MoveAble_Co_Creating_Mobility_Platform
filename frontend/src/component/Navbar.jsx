@@ -114,7 +114,20 @@ const getHomePath = (roleId, isLoggedIn) => {
   }
 };
 
-const getNotificationTargetPath = (roleId) => {
+const getNotificationTargetPath = (roleId, type) => {
+  // 決定此類通知該去哪個頁面
+  const isExecutionType = ["dr_assigned", "driver_assigned", "ride_modified"].includes(type);
+  const isDispatchType = ["dr_return_req", "team_assist", "new_match"].includes(type);
+
+  if (isExecutionType) {
+    return "/driver/schedule";
+  }
+
+  if (isDispatchType) {
+    return roleId === LEADER_ROLE_ID ? "/leader/dispatch" : "/driver/dispatch";
+  }
+
+  // 預設根據角色
   switch (roleId) {
     case MANAGER_ROLE_ID:
       return "/manager/dispatch";
@@ -227,7 +240,17 @@ const Navbar = () => {
       }
 
       setShowNotifDropdown(false);
-      navigate(getNotificationTargetPath(roleId));
+      const targetPath = getNotificationTargetPath(roleId, notification.type);
+      
+      // 提取 metadata 中的 ride_id 或 order_id
+      const meta = notification.metadata || {};
+      const rideId = meta.ride_id || meta.order_id;
+      
+      if (rideId) {
+        navigate(`${targetPath}?ride_id=${rideId}`);
+      } else {
+        navigate(targetPath);
+      }
     } catch (error) {
       console.error("[Navbar] Failed to handle notification click:", error);
     }

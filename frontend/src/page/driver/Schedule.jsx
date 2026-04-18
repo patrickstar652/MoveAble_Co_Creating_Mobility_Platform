@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
   Calendar,
@@ -18,6 +19,8 @@ import {
   Stethoscope,
   TriangleAlert,
   ChevronDown,
+  ShieldCheck,
+  Car,
 } from "lucide-react";
 import AddSchedule from "./AddSchedule";
 import AddPassengerForm from "./AddPassengerForm";
@@ -429,6 +432,8 @@ const parseRideItem = (item) => {
     companion_phone: item.companion_phone,
     go_trip_driver_id: item.go_trip_driver_id,
     go_trip_driver_name: item.go_trip_driver_name,
+    verificationCode: item.verification_code,
+    driverPlate: item.driver_plate,
   };
 };
 
@@ -573,6 +578,25 @@ function RideDetailModal({ booking, onClose }) {
                     </div>
                   </div>
                 )}
+
+                {/* Ride Authentication Details */}
+                <div className="space-y-1.5 bg-red-50 p-4 rounded-2xl border border-red-100">
+                  <div className="text-[11px] font-black text-red-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5" /> 行程認證碼
+                  </div>
+                  <div className="text-2xl font-black text-red-600 tracking-[0.2em] animate-pulse">
+                    {booking.verificationCode || "生成中..."}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 bg-slate-100 p-4 rounded-2xl border border-slate-200">
+                  <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <Car className="w-3.5 h-3.5" /> 執行車牌
+                  </div>
+                  <div className="text-xl font-black text-slate-900">
+                    {booking.driverPlate || "未設定"}
+                  </div>
+                </div>
               </div>
 
               {/* Timeline Addresses */}
@@ -622,6 +646,8 @@ function RideDetailModal({ booking, onClose }) {
 
 export default function Schedule() {
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [searchParams] = useSearchParams();
+  const rideIdFromUrl = searchParams.get("ride_id");
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(null);
@@ -646,6 +672,27 @@ export default function Schedule() {
     ? user?.driver_id || user?.driver_profile_id || 1
     : 1;
   const currentDriverName = isLoggedIn && user?.name ? user.name : "司機";
+
+  // [NEW] 當 URL 中的 ride_id 改變時，自動尋找並開啟行程面板
+  useEffect(() => {
+    if (rideIdFromUrl && (bookings.length > 0 || upcomingRides.length > 0)) {
+      const rid = `ORD-${rideIdFromUrl}`;
+      const found = [...bookings, ...upcomingRides].find(b => b.id === rid || b.originalId === Number(rideIdFromUrl));
+      if (found) {
+        setSelectedBookingForDetail(found);
+        
+        // 如果行程在特定日期，也選中該日期
+        if (found.date) {
+          const [y, m, d] = found.date.split("-").map(Number);
+          // 如果月份不同，切換到該月份
+          if (m - 1 !== currentDate.getMonth() || y !== currentDate.getFullYear()) {
+            setCurrentDate(new Date(y, m - 1, 1));
+          }
+          setSelectedDate(d);
+        }
+      }
+    }
+  }, [rideIdFromUrl, bookings, upcomingRides]);
 
 
 
