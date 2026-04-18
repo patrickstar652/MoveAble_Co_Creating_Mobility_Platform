@@ -24,6 +24,8 @@ import {
   Zap,
   RotateCcw,
   Info,
+  Car,
+  ShieldCheck,
 } from "lucide-react";
 
 
@@ -191,6 +193,16 @@ const hasStairClimberCapability = (driver) => {
   return false;
 };
 
+const orderNeedsStairClimber = (order) => {
+  const value = order?.need_stair;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value === 1;
+  if (typeof value === "string") {
+    return ["1", "true", "t", "yes", "y"].includes(value.trim().toLowerCase());
+  }
+  return false;
+};
+
 const getOrderTimeValue = (order) => {
   const orderTime = order?.time ? order.time.substring(0, 5) : "12:00";
   return parseTime(orderTime);
@@ -226,7 +238,7 @@ const getMemberScheduleConflict = (member, order) => {
 const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const needsStair = order.need_stair === true;
+  const needsStair = orderNeedsStairClimber(order);
   const driverHasStair = hasStairClimberCapability(driver);
   const stairMismatch = needsStair && !driverHasStair;
 
@@ -531,7 +543,7 @@ function ReturnDriverCard({
     }`
     : `${formatTime(getOrderTimeValue(order))} 無行程`;
 
-  const needsStair = order.need_stair === true;
+  const needsStair = orderNeedsStairClimber(order);
   const driverHasStair = hasStairClimberCapability(driver);
   const stairMismatch = needsStair && !driverHasStair;
 
@@ -642,7 +654,7 @@ function ReturnDriverTableRow({
     }`
     : `${formatTime(getOrderTimeValue(order))} 無行程`;
 
-  const needsStair = order.need_stair === true;
+  const needsStair = orderNeedsStairClimber(order);
   const driverHasStair = hasStairClimberCapability(driver);
   const stairMismatch = needsStair && !driverHasStair;
 
@@ -1730,6 +1742,28 @@ function OrderCard({
                 </div>
               </div>
 
+              {order.status === 'scheduled' && (
+                <>
+                  <div className="space-y-1">
+                    <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                      <Car className="w-3.5 h-3.5" /> 指定車牌
+                    </div>
+                    <div className="text-base font-black text-blue-600">
+                      {order.driver_plate || "尚未提供"}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                      <ShieldCheck className="w-3.5 h-3.5" /> 行程認證碼
+                    </div>
+                    <div className="text-base font-black text-red-600 tracking-widest">
+                      {order.verification_code || "產生中..."}
+                    </div>
+                  </div>
+                </>
+              )}
+
               <div className="space-y-1">
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
                   <Stethoscope className="w-3.5 h-3.5" /> 乘車用途
@@ -1975,6 +2009,9 @@ function OrderCard({
                           const { conflictRide, orderTimeValue } = getMemberScheduleConflict(m, order);
                           const tripCount = m.today_trip_count || 0;
                           const hasStairClimber = hasStairClimberCapability(m);
+                          const needsStair = orderNeedsStairClimber(order);
+                          const stairMismatch = needsStair && !hasStairClimber;
+
                           return (
                             <tr key={m.id} className="transition-colors hover:bg-slate-50/70">
                               <td className="px-4 py-4 text-left">
@@ -2002,23 +2039,23 @@ function OrderCard({
                                 )}
                               </td>
                               <td className="px-3 py-4">
-                                <span className={`inline-flex max-w-full items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-normal break-words ${hasStairClimber ? (order.need_stair ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-sky-200 bg-sky-50 text-sky-700") : (order.need_stair ? "border-rose-200 bg-rose-50 text-rose-700" : "border-slate-200 bg-slate-50 text-slate-500")}`}>
+                                <span className={`inline-flex max-w-full items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-normal break-words ${hasStairClimber ? (needsStair ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-sky-200 bg-sky-50 text-sky-700") : (needsStair ? "border-rose-200 bg-rose-50 text-rose-700" : "border-slate-200 bg-slate-50 text-slate-500")}`}>
                                   {hasStairClimber ? "有" : "無"}
                                 </span>
                               </td>
                               <td className="px-3 py-4">
                                 <button
-                                  disabled={isGrabbing || Boolean(conflictRide)}
+                                  disabled={isGrabbing || Boolean(conflictRide) || stairMismatch}
                                   onClick={() => {
-                                    if (conflictRide) return;
+                                    if (conflictRide || stairMismatch) return;
                                     if (window.confirm(`確定要將這筆訂單指派給【${m.raw_name || m.name}】嗎？`)) {
                                       onGrab(order.id, m.id, "assign");
                                       setIsAssignPanelOpen(false);
                                     }
                                   }}
-                                  className={`w-full rounded-lg py-2 text-[13px] font-bold transition-colors shadow-sm disabled:opacity-50 ${conflictRide ? "border border-slate-200 bg-slate-100 text-slate-400" : "border border-[#1e293b] bg-[#1e293b] text-white hover:bg-[#0f172a]"}`}
+                                  className={`w-full rounded-lg py-2 text-[13px] font-bold transition-colors shadow-sm disabled:opacity-50 ${conflictRide || stairMismatch ? "border border-slate-200 bg-slate-100 text-slate-400" : "border border-[#1e293b] bg-[#1e293b] text-white hover:bg-[#0f172a]"}`}
                                 >
-                                  {conflictRide ? "無法指派" : "指派"}
+                                  {stairMismatch ? "設備不符" : (conflictRide ? "無法指派" : "指派")}
                                 </button>
                               </td>
                             </tr>

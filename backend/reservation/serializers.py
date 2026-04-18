@@ -466,6 +466,7 @@ class RideSerializer(serializers.ModelSerializer):
             "need_stair",
             "status",
             "ride_type",
+            "verification_code",
             "parent_ride",
             "team",
             "assigned_driver_at",

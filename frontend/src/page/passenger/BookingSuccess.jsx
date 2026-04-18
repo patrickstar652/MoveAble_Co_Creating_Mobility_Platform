@@ -16,7 +16,8 @@ import {
     Clock,
     Users,
     Edit3,
-    Package
+    Package,
+    ShieldCheck
 } from "lucide-react";
 
 export default function BookingSuccess() {
@@ -64,6 +65,12 @@ export default function BookingSuccess() {
                             <div className="flex-1">
                                 <h2 className="text-xl font-black text-slate-800">{ride.driver_name || "未知司機"}</h2>
                                 <p className="text-sm font-bold text-slate-500 mt-0.5">{ride.driver_plate || "車牌尚未提供"}</p>
+                                {ride.verification_code && (
+                                    <div className="mt-2 inline-flex items-center gap-2 bg-red-50 text-red-700 px-3 py-1 rounded-xl border border-red-100 animate-pulse">
+                                        <ShieldCheck size={14} className="text-red-500" />
+                                        <span className="text-xs font-black tracking-widest">認證碼：{ride.verification_code}</span>
+                                    </div>
+                                )}
                             </div>
                         </div>
 

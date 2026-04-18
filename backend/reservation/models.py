@@ -252,6 +252,8 @@ class Rides(models.Model):
     )
     ride_type = models.CharField(max_length=10, blank=True, null=True)  # 'go' / 'return'
     parent_ride = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='return_rides', verbose_name="關聯去程行程")
+    verification_code = models.CharField(max_length=10, blank=True, null=True, verbose_name="驗證碼")
+
 
     team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
     assigned_driver_at = models.DateTimeField(blank=True, null=True)

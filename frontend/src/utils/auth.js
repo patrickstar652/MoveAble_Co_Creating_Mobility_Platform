@@ -52,11 +52,11 @@ export const getRoleIdFromUser = (user) => {
 export const getHomePathFromRoleId = (roleId) => {
   switch (roleId) {
     case DRIVER_ROLE_ID:
-      return "/driver/schedule";
+      return "/driver/dispatch";
     case MANAGER_ROLE_ID:
       return "/admin";
     case LEADER_ROLE_ID:
-      return "/driver/schedule";
+      return "/driver/dispatch";
     default:
       return "/booking";
   }

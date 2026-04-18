@@ -94,6 +94,8 @@ export function useReservationHistory(user, initialTab = 'all') {
                     driver: item.driver_name || "待指派",
                     passengerName: item.passenger_details?.passenger_name || item.passenger_name || "本人",
                     rawStatus: mappedStatus,
+                    verificationCode: item.verification_code,
+                    driverPlate: item.driver_plate || item.driver?.plate_number,
                     rawData: item,
                 };
             });

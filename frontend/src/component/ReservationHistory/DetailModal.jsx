@@ -68,12 +68,21 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
             </div>
             <div className="space-y-4">
               <div>
-                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">指派司機</div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">指派司機 / 車牌</div>
                 <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
                   <Car size={14} className="text-slate-400" />
-                  {booking.driver}
+                  {booking.driver} 
+                  {booking.driverPlate && <span className="text-blue-600">({booking.driverPlate})</span>}
                 </div>
               </div>
+              {booking.verificationCode && (
+                <div className="bg-red-50 p-3 rounded-2xl border border-red-100 mt-2">
+                  <div className="text-[10px] font-black text-red-400 uppercase tracking-widest mb-1">行程認證碼 (請告知司機)</div>
+                  <div className="text-lg font-black text-red-600 tracking-[0.2em]">
+                    {booking.verificationCode}
+                  </div>
+                </div>
+              )}
               <div>
                 <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">乘車時間</div>
                 <div className="text-sm font-bold text-slate-800 flex items-center gap-2">

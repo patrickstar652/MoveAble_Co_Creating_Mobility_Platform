@@ -9,14 +9,19 @@ from django.db import transaction
 from django.db.models import Q, Exists, OuterRef, Prefetch
 from datetime import timedelta
 import re
+import random
 from datetime import datetime
-
 from reservation.models import Drivers, Rides, Notifications, DriverStatus, RideAssignments, Teams, Districts, Passengers, RideCompanions, Users
 from reservation.serializers import DriverStatusSerializer, RideAssignmentSerializer
 
 
 def normalize_identifier_text(value):
     return re.sub(r'\s+', '', str(value or '')).strip()
+
+
+def generate_verification_code():
+    """生成 4 位數驗證碼"""
+    return "".join([str(random.randint(0, 9)) for _ in range(4)])
 
 
 def get_district_code_prefix(district):
@@ -182,7 +187,12 @@ def apply_team_dispatch_assignment_to_ride(ride, target_driver, leader, assignme
     ride.team = target_driver.team or leader.team
     ride.status = 'scheduled' if assignment_status == 'accepted' else 'pending'
     ride.assigned_driver_at = timezone.now() if assignment_status == 'accepted' else None
-    ride.save(update_fields=['driver', 'team', 'status', 'assigned_driver_at'])
+    
+    # 指派成功時生成驗證碼
+    if ride.status == 'scheduled' and not ride.verification_code:
+        ride.verification_code = generate_verification_code()
+        
+    ride.save(update_fields=['driver', 'team', 'status', 'assigned_driver_at', 'verification_code'])
 
 
 def normalize_bool(value):
@@ -372,6 +382,8 @@ class DriverOrdersView(APIView):
                 'completed_at': ride.completed_at,
                 'ride_type': ride.ride_type,
                 'team_id': ride.team_id,
+                'verification_code': ride.verification_code,
+                'driver_plate': ride.driver.plate_number if ride.driver else None,
                 'passenger_home_address': ride.passenger.home_address if ride.passenger else None,
                 'passenger_health_condition': None,
                 'created_at': ride.created_at,
@@ -639,6 +651,8 @@ class TeamDispatchView(APIView):
                         'dispatch_stage': (
                             'claimed' if is_claimed_by_current_team else 'available'
                         ),
+                        'verification_code': ride.verification_code,
+                        'driver_plate': ride.driver.plate_number if ride.driver else None,
                         'is_claimed_by_current_team': is_claimed_by_current_team,
                         'can_claim': order_type == 'new_match' and not is_claimed_by_current_team,
                         'can_assign': order_type != 'new_match' or is_claimed_by_current_team,

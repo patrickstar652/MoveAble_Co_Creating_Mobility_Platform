@@ -81,7 +81,14 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-50 text-slate-500 border border-slate-100">
               <Car size={14} />
               {booking.driver}
+              {booking.driverPlate && <span className="text-blue-600 ml-1">({booking.driverPlate})</span>}
             </span>
+            {booking.verificationCode && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black bg-rose-50 text-rose-600 border border-rose-100 shadow-sm animate-pulse">
+                <ShieldCheck size={14} />
+                認證碼：{booking.verificationCode}
+              </span>
+            )}
             {booking.rawData?.need_stair && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black bg-amber-50 text-amber-600 border border-amber-100 animate-pulse shadow-sm">
                 <Zap size={14} fill="currentColor" />
