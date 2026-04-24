@@ -25,6 +25,7 @@ import {
 import AddSchedule from "./AddSchedule";
 import AddPassengerForm from "./AddPassengerForm";
 import EditSchedule from "./EditSchedule";
+import DriverRouteMap from "../../component/DriverRouteMap";
 import { useResponsiveView } from "../../hooks/useResponsiveView";
 import { useAuth } from "../../context/AuthContext";
 import { useRidesRealtime } from "../../hooks/useRidesRealtime";
@@ -665,6 +666,7 @@ export default function Schedule() {
   const [showAddPassengerForm, setShowAddPassengerForm] = useState(false);
   const [editingBooking, setEditingBooking] = useState(null);
   const [selectedBookingForDetail, setSelectedBookingForDetail] = useState(null);
+  const [showRouteMap, setShowRouteMap] = useState(false);
   const { isMobile, daysToShow } = useResponsiveView();
 
   const { user, isLoggedIn } = useAuth();
@@ -846,9 +848,15 @@ export default function Schedule() {
     ? getBookingsForDate(selectedDate)
     : [];
 
-
-
-  // 即將到來：只顯示明日或後天的行程
+  const todayBookings = useMemo(() => {
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(
+      today.getMonth() + 1,
+    ).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    return bookings
+      .filter((b) => b.date === dateStr)
+      .sort((a, b) => a.time.localeCompare(b.time));
+  }, [bookings]);  // 即將到來：只顯示明日或後天的行程
   const nearestUpcomingRides = useMemo(() => {
     if (upcomingRides.length === 0) return [];
     
@@ -920,6 +928,12 @@ export default function Schedule() {
               )}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <button
+                onClick={() => setShowRouteMap(true)}
+                className="rounded-xl border border-blue-600 bg-white px-4 py-2.5 text-sm font-semibold text-blue-600 shadow-sm transition-colors hover:bg-blue-50"
+              >
+                📍 本日行車路徑
+              </button>
               <button
                 onClick={() => setShowAddSchedule(true)}
                 className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
@@ -1345,6 +1359,13 @@ export default function Schedule() {
         <RideDetailModal
           booking={selectedBookingForDetail}
           onClose={() => setSelectedBookingForDetail(null)}
+        />
+      )}
+      {showRouteMap && (
+        <DriverRouteMap
+          rides={todayBookings}
+          driverName={currentDriverName}
+          onClose={() => setShowRouteMap(false)}
         />
       )}
     </div>

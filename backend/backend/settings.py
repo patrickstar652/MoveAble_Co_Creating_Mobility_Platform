@@ -94,7 +94,7 @@ DATABASES = {
         'PASSWORD': env('DB_PASSWORD'),
         'HOST': env('DB_HOST'),
         'PORT': env('DB_PORT'),
-        'CONN_MAX_AGE': 600,   # 優化 Supabase 遠端連接穩定性
+        'CONN_MAX_AGE': 0,     # 開發環境下設為 0 以釋放 Supabase 連線配額
         # 'pool_mode':'session'  # 非標準參數已移除
     }
 }

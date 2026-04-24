@@ -151,7 +151,7 @@ class LoginView(APIView):
         payload = {
             'user_id': user.user_id,
             'user_role': user.user_role,
-            'exp': datetime.datetime.utcnow() + datetime.timedelta(days=1),
+            'exp': datetime.datetime.utcnow() + datetime.timedelta(days=7),
             'iat': datetime.datetime.utcnow(),
         }
         token = jwt.encode(payload, settings.SECRET_KEY, algorithm='HS256')

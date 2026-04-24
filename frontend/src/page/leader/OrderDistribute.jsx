@@ -27,6 +27,7 @@ import {
   Info,
   Car,
   ShieldCheck,
+  ChevronRight,
 } from "lucide-react";
 
 
@@ -2235,6 +2236,63 @@ function RegularDriverDispatchView({ currentDriverId }) {
   );
 }
 
+function PendingSummaryModal({ grabCount, assistCount, onClose }) {
+  const total = grabCount + assistCount;
+  return (
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-6 bg-slate-900/60 backdrop-blur-md animate-in fade-in duration-300">
+      <div className="bg-white rounded-[2.5rem] w-full max-w-md shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-500 border border-slate-100">
+        {/* 背景裝飾 */}
+        <div className="absolute top-0 right-0 w-32 h-32 bg-red-50 rounded-full blur-3xl -mr-16 -mt-16"></div>
+        <div className="absolute bottom-0 left-0 w-24 h-24 bg-blue-50 rounded-full blur-2xl -ml-12 -mb-12"></div>
+
+        <div className="p-8 space-y-6 relative z-10">
+          <div className="flex flex-col items-center text-center space-y-4">
+            <div className="w-20 h-20 bg-red-50 rounded-[2rem] flex items-center justify-center relative mb-2">
+              <div className="absolute inset-0 bg-red-100 rounded-[2rem] animate-ping opacity-20"></div>
+              <svg className="w-10 h-10 text-red-600 drop-shadow-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+
+            <div>
+              <h2 className="text-3xl font-black text-slate-900 tracking-tight">任務中心提醒</h2>
+              <p className="text-slate-500 font-bold mt-1 uppercase tracking-widest text-xs">Pending Tasks Summary</p>
+            </div>
+
+            <div className="w-full bg-slate-50 rounded-3xl p-6 border border-slate-100 space-y-4 shadow-inner">
+              <div className="flex justify-between items-center text-slate-600 font-bold">
+                <span>媒合服務 (待分配)</span>
+                <span className="bg-white px-3 py-1 rounded-full border border-slate-100 text-blue-600 shadow-sm">{grabCount} 筆</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-600 font-bold">
+                <span>小組互助 / 回程</span>
+                <span className="bg-white px-3 py-1 rounded-full border border-slate-100 text-indigo-600 shadow-sm">{assistCount} 筆</span>
+              </div>
+              <div className="pt-3 border-t border-slate-200 flex justify-between items-center">
+                <span className="text-slate-900 font-black">合計總數</span>
+                <span className="text-2xl font-black text-red-600">{total} 筆</span>
+              </div>
+            </div>
+
+            <p className="text-slate-400 text-sm font-medium leading-relaxed px-4">
+              目前有多筆訂單等待指派，請點擊下方按鈕開始處理以維持團隊效率。
+            </p>
+          </div>
+
+          <div className="flex gap-4 pt-2">
+            <button
+              onClick={onClose}
+              className="flex-1 bg-slate-900 hover:bg-slate-800 text-white py-5 rounded-[1.5rem] font-bold text-lg transition-all active:scale-[0.98] shadow-xl shadow-slate-200"
+            >
+              立即前往處理
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 //
 export default function Dispatch() {
   const [grabOrders, setGrabOrders] = useState([]);
@@ -2248,6 +2306,7 @@ export default function Dispatch() {
   const [pendingAssignId, setPendingAssignId] = useState(rideIdFromUrl ? Number(rideIdFromUrl) : null); // [NEW] 用於自動開啟指派視窗
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false); // [NEW] 待處理訂單摘要彈窗
   const hasShownAlert = React.useRef(false);
 
   const { user, isLoggedIn } = useAuth();
@@ -2281,8 +2340,13 @@ export default function Dispatch() {
       setReturnOrders(res.data.return_orders || []);
       setMembers(res.data.members);
 
-      // 進入網站彈窗通知（組長：待接訂單）
-      if (isLeader && res.data.grab_orders?.length > 0 && !hasShownAlert.current) {
+      // 進入網站彈窗通知（組長：待接訂單摘要）
+      const totalPending = (res.data.grab_orders?.length || 0) +
+        (res.data.reassign_orders?.length || 0) +
+        (res.data.return_orders?.length || 0);
+
+      if (isLeader && totalPending > 0 && !hasShownAlert.current) {
+        setIsSummaryModalOpen(true);
         hasShownAlert.current = true;
       }
     } catch (err) {
@@ -2310,11 +2374,11 @@ export default function Dispatch() {
     if (rideIdFromUrl) {
       const rid = Number(rideIdFromUrl);
       setPendingAssignId(rid);
-      
+
       // 嘗試判斷該訂單在哪個分頁
       const inGrab = grabOrders.some(o => o.id === rid);
       const inAssist = [...reassignOrders, ...returnOrders].some(o => o.id === rid);
-      
+
       if (inGrab) setActiveTab("grab");
       else if (inAssist) setActiveTab("reassign");
     }
@@ -2337,7 +2401,7 @@ export default function Dispatch() {
       }
 
       await axios.patch("http://127.0.0.1:8000/api/team-dispatch/assign/", payload);
-      
+
       if (action === "claim") {
         setPendingAssignId(rideId);
       }
@@ -2384,14 +2448,62 @@ export default function Dispatch() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-8 flex flex-col gap-10">
-      <div className="max-w-5xl mx-auto w-full">
-        {/* */}
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+    <>
+      {/* [NEW] 待處理摘要彈窗 (一進入頁面提示) */}
+      {isSummaryModalOpen && (
+        <PendingSummaryModal
+          grabCount={grabOrders.length}
+          assistCount={reassignOrders.length + returnOrders.length}
+          onClose={() => setIsSummaryModalOpen(false)}
+        />
+      )}
+      <div className="min-h-screen bg-slate-50 p-4 sm:p-8 flex flex-col gap-10">
+        <div className="max-w-5xl mx-auto w-full">
+          {/* */}
+          <div className="mb-6 flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                <svg
+                  className="w-6 h-6 text-blue-600"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2.5"
+                    d="M13 10V3L4 14h7v7l9-11h-7z"
+                  ></path>
+                </svg>
+                接單管理
+              </h1>
+              <p className="text-slate-600 text-sm mt-1.5 flex items-center gap-1.5">
+                <svg
+                  className="w-4 h-4 text-slate-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                  ></path>
+                </svg>
+                目前身分：
+                <span className="font-mono bg-white text-slate-600 border border-slate-200 px-2 py-0.5 rounded shadow-sm font-medium">
+                  Driver ID: {CURRENT_DRIVER_ID} (組長)
+                </span>
+              </p>
+            </div>
+            <button
+              onClick={fetchData}
+              className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm"
+            >
               <svg
-                className="w-6 h-6 text-blue-600"
+                className="w-4 h-4"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -2399,108 +2511,166 @@ export default function Dispatch() {
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeWidth="2.5"
+                  strokeWidth="2"
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                ></path>
+              </svg>
+              同步資料
+            </button>
+          </div>
+
+          {/* */}
+          {/* [MODIFIED] 待解決事項：更強勢的警告樣式 */}
+          {(() => {
+            const totalPending = grabOrders.length + reassignOrders.length + returnOrders.length;
+            const assistCount = reassignOrders.length + returnOrders.length;
+
+            if (totalPending > 0) {
+              return (
+                <div className="bg-red-600 border-l-[6px] border-red-800 p-4 rounded-r-2xl mb-8 shadow-xl shadow-red-200/50 flex items-center gap-5 animate-in slide-in-from-top-4 duration-500 relative overflow-hidden group">
+                  {/* 背景裝飾：讓它看起來更有急迫感 */}
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-red-500 rounded-full blur-3xl opacity-20 -mr-16 -mt-16 animate-pulse"></div>
+
+                  <div className="bg-white/20 backdrop-blur-sm p-3 rounded-2xl shrink-0 shadow-inner">
+                    <svg className="w-8 h-8 text-white animate-bounce-slow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-1">
+                      <h3 className="text-white font-black text-xl tracking-tight">⚠️ 待解決事項：</h3>
+
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <p className="text-red-50 font-black text-lg">
+                        您還有 <span className="text-3xl font-black text-white inline-block hover:scale-110 transition-transform cursor-default px-1 drop-shadow-md">{totalPending}</span> 筆訂單待處理
+                      </p>
+                      <div className="flex items-center gap-2 bg-red-700/50 px-3 py-1 rounded-full border border-red-400/30">
+                        <span className="text-[11px] font-black text-red-200 uppercase tracking-widest">任務細目</span>
+                        <span className="text-white font-bold text-sm">
+                          媒合：{grabOrders.length} | 互助：{assistCount}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+
+                </div>
+              );
+            }
+            return null;
+          })()}
+
+          {error ? (
+            <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg mb-6 flex items-start gap-3">
+              <svg
+                className="w-5 h-5 shrink-0 mt-0.5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                ></path>
+              </svg>
+              <div className="font-medium text-sm">{error}</div>
+            </div>
+          ) : null}
+
+          {/* */}
+          {!loading && members.length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-[11px] font-bold text-slate-500 mb-3 uppercase tracking-wider flex items-center gap-1.5">
+                <svg
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+                  ></path>
+                </svg>
+                團隊狀態
+              </h3>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {members.map((member) => (
+                  <div
+                    key={member.id}
+                    className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex flex-col gap-2"
+                  >
+                    <div className="flex justify-between items-start">
+                      <div className="font-semibold text-slate-800 text-sm truncate pr-2">
+                        {member.name}
+                      </div>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium shrink-0 flex items-center gap-1 ${getDriverStatusColor(
+                          member.status,
+                        )}`}
+                      >
+                        {member.status === "online" && (
+                          <span className="w-1 h-1 rounded-full bg-emerald-500"></span>
+                        )}
+                        {getDriverStatusText(member.status)}
+                      </span>
+                    </div>
+                    <div className="text-xs font-mono text-slate-500 bg-slate-50 px-1.5 py-0.5 rounded w-fit">
+                      ID: {member.id}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* */}
+          <div className="flex items-center gap-1 mb-6 bg-white p-1 rounded-lg border border-slate-200 w-fit">
+            <button
+              onClick={() => setActiveTab("grab")}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "grab"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-100"
+                }`}
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
                   d="M13 10V3L4 14h7v7l9-11h-7z"
                 ></path>
               </svg>
-              接單管理
-            </h1>
-            <p className="text-slate-600 text-sm mt-1.5 flex items-center gap-1.5">
-              <svg
-                className="w-4 h-4 text-slate-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+              媒合服務(無指定司機)
+              <span
+                className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === "grab"
+                  ? "bg-blue-500 text-white"
+                  : "bg-slate-200 text-slate-600"
+                  }`}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                ></path>
-              </svg>
-              目前身分：
-              <span className="font-mono bg-white text-slate-600 border border-slate-200 px-2 py-0.5 rounded shadow-sm font-medium">
-                Driver ID: {CURRENT_DRIVER_ID} (組長)
+                {grabOrders.length}
               </span>
-            </p>
-          </div>
-          <button
-            onClick={fetchData}
-            className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+            </button>
+            <button
+              onClick={() => setActiveTab("reassign")}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "reassign"
+                ? "bg-orange-500 text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-100"
+                }`}
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              ></path>
-            </svg>
-            同步資料
-          </button>
-        </div>
-
-        {/* */}
-        {/* [MODIFIED] 待解決事項：包含所有未分配的單 (媒合 + 小組 + 回程) */}
-        {(() => {
-          const totalPending = grabOrders.length + reassignOrders.length + returnOrders.length;
-          const assistCount = reassignOrders.length + returnOrders.length;
-
-          if (totalPending > 0) {
-            return (
-              <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-lg mb-6 shadow-sm flex items-start gap-4 animate-in slide-in-from-top-2">
-                <div className="bg-red-100 p-2 rounded-full shrink-0">
-                  <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="text-red-800 font-bold text-lg">⚠️ 待解決事項</h3>
-                  <p className="text-red-600 font-medium mt-1">
-                    您還有 <span className="text-xl font-black">{totalPending}</span> 筆訂單尚未分配
-                    <span className="text-sm ml-2 opacity-80">
-                      (媒合服務：{grabOrders.length} 筆，小組互助：{assistCount} 筆)
-                    </span>
-                    ，請儘速處理！
-                  </p>
-                </div>
-              </div>
-            );
-          }
-          return null;
-        })()}
-
-        {error ? (
-          <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg mb-6 flex items-start gap-3">
-            <svg
-              className="w-5 h-5 shrink-0 mt-0.5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              ></path>
-            </svg>
-            <div className="font-medium text-sm">{error}</div>
-          </div>
-        ) : null}
-
-        {/* */}
-        {!loading && members.length > 0 && (
-          <div className="mb-6">
-            <h3 className="text-[11px] font-bold text-slate-500 mb-3 uppercase tracking-wider flex items-center gap-1.5">
               <svg
-                className="w-3.5 h-3.5"
+                className="w-4 h-4"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -2509,142 +2679,59 @@ export default function Dispatch() {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth="2"
-                  d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                 ></path>
               </svg>
-              團隊狀態
-            </h3>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {members.map((member) => (
-                <div
-                  key={member.id}
-                  className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex flex-col gap-2"
-                >
-                  <div className="flex justify-between items-start">
-                    <div className="font-semibold text-slate-800 text-sm truncate pr-2">
-                      {member.name}
-                    </div>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full font-medium shrink-0 flex items-center gap-1 ${getDriverStatusColor(
-                        member.status,
-                      )}`}
-                    >
-                      {member.status === "online" && (
-                        <span className="w-1 h-1 rounded-full bg-emerald-500"></span>
-                      )}
-                      {getDriverStatusText(member.status)}
-                    </span>
-                  </div>
-                  <div className="text-xs font-mono text-slate-500 bg-slate-50 px-1.5 py-0.5 rounded w-fit">
-                    ID: {member.id}
-                  </div>
-                </div>
+              小組互助(指定司機)
+              <span
+                className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === "reassign"
+                  ? "bg-orange-400 text-white"
+                  : "bg-slate-200 text-slate-600"
+                  }`}
+              >
+                {reassignOrders.length + returnOrders.length}
+              </span>
+            </button>
+          </div>
+
+          {/* */}
+          {loading ? (
+            <div className="text-center py-10 text-slate-500 text-sm font-medium">
+              同步資料中...
+            </div>
+          ) : currentOrders.length === 0 ? (
+            <div className="bg-white p-12 rounded-xl shadow-sm border border-slate-200 text-center">
+              <h3 className="text-lg font-medium text-slate-800">
+                {activeTab === "grab"
+                  ? "目前沒有可拿單或待分配的媒合訂單"
+                  : "目前沒有待重新指派的訂單"}
+              </h3>
+              <p className="text-slate-500 text-sm mt-1">
+                請稍後再回來查看，或點擊上方同步按鈕更新列表。
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-6">
+              {currentOrders.map((order, index) => (
+                <OrderCard
+                  key={order.id}
+                  order={{
+                    ...order,
+                    autoOpenAssign: order.id === pendingAssignId
+                  }}
+                  members={members}
+                  grabbing={grabbing}
+                  onGrab={handleGrab}
+                  onRelease={handleRelease}
+                  currentDriverId={CURRENT_DRIVER_ID}
+                  zIndex={100 - index}
+                />
               ))}
             </div>
-          </div>
-        )}
-
-        {/* */}
-        <div className="flex items-center gap-1 mb-6 bg-white p-1 rounded-lg border border-slate-200 w-fit">
-          <button
-            onClick={() => setActiveTab("grab")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "grab"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
-              }`}
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              ></path>
-            </svg>
-            媒合服務(無指定司機)
-            <span
-              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === "grab"
-                ? "bg-blue-500 text-white"
-                : "bg-slate-200 text-slate-600"
-                }`}
-            >
-              {grabOrders.length}
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("reassign")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "reassign"
-              ? "bg-orange-500 text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
-              }`}
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              ></path>
-            </svg>
-            小組互助(指定司機)
-            <span
-              className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === "reassign"
-                ? "bg-orange-400 text-white"
-                : "bg-slate-200 text-slate-600"
-                }`}
-            >
-              {reassignOrders.length + returnOrders.length}
-            </span>
-          </button>
+          )}
         </div>
-
-        {/* */}
-        {loading ? (
-          <div className="text-center py-10 text-slate-500 text-sm font-medium">
-            同步資料中...
-          </div>
-        ) : currentOrders.length === 0 ? (
-          <div className="bg-white p-12 rounded-xl shadow-sm border border-slate-200 text-center">
-            <h3 className="text-lg font-medium text-slate-800">
-              {activeTab === "grab"
-                ? "目前沒有可拿單或待分配的媒合訂單"
-                : "目前沒有待重新指派的訂單"}
-            </h3>
-            <p className="text-slate-500 text-sm mt-1">
-              請稍後再回來查看，或點擊上方同步按鈕更新列表。
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-6">
-            {currentOrders.map((order, index) => (
-              <OrderCard
-                key={order.id}
-                order={{
-                  ...order,
-                  autoOpenAssign: order.id === pendingAssignId
-                }}
-                members={members}
-                grabbing={grabbing}
-                onGrab={handleGrab}
-                onRelease={handleRelease}
-                currentDriverId={CURRENT_DRIVER_ID}
-                zIndex={100 - index}
-              />
-            ))}
-          </div>
-        )}
       </div>
-    </div>
+    </>
   );
 }
 
