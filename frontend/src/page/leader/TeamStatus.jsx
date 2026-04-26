@@ -59,6 +59,11 @@ export default function TeamSettings() {
   const [formLeaderId, setFormLeaderId] = useState("");
   const [formMemberIds, setFormMemberIds] = useState([]);
 
+  const unassignedDrivers = useMemo(
+    () => allDrivers.filter((driver) => driver.team_id == null),
+    [allDrivers],
+  );
+
   // --- Data Fetching ---
   const fetchTeams = async () => {
     try {
@@ -641,7 +646,7 @@ export default function TeamSettings() {
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                 >
                   <option value="">請選擇組長</option>
-                  {allDrivers.map((d) => (
+                  {unassignedDrivers.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.username} (ID: {d.id})
                     </option>
@@ -655,7 +660,7 @@ export default function TeamSettings() {
                   組員（最多 3 人含組長）
                 </label>
                 <div className="border border-slate-200 rounded-lg max-h-48 overflow-y-auto">
-                  {allDrivers.map((d) => (
+                  {unassignedDrivers.map((d) => (
                     <label
                       key={d.id}
                       className={`flex items-center gap-3 px-3 py-2 hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-0 ${

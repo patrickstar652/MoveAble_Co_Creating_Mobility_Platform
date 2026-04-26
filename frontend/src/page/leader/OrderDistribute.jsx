@@ -843,14 +843,29 @@ function ReturnAssignmentPanel({
           goDriverRecord = data;
         }
 
-        const { data: rideLocation, error: rideLocationError } = await supabase
-          .from("rides")
-          .select("dropoff_lng, dropoff_lat")
-          .eq("ride_id", order.id)
-          .maybeSingle();
+        let rideLocation = null;
+        const orderPickupLng = Number(order.pickup_lng);
+        const orderPickupLat = Number(order.pickup_lat);
+        const hasOrderPickupCoordinates =
+          Number.isFinite(orderPickupLng) && Number.isFinite(orderPickupLat);
 
-        if (rideLocationError) {
-          throw rideLocationError;
+        if (hasOrderPickupCoordinates) {
+          rideLocation = {
+            pickup_lng: orderPickupLng,
+            pickup_lat: orderPickupLat,
+          };
+        } else {
+          const { data: fetchedRideLocation, error: rideLocationError } = await supabase
+            .from("rides")
+            .select("pickup_lng, pickup_lat")
+            .eq("ride_id", order.id)
+            .maybeSingle();
+
+          if (rideLocationError) {
+            throw rideLocationError;
+          }
+
+          rideLocation = fetchedRideLocation;
         }
 
         let sameTeamRows = [];
@@ -867,25 +882,31 @@ function ReturnAssignmentPanel({
           sameTeamRows = sameTeamData || [];
         }
 
-        const dropoffLng = Number(rideLocation?.dropoff_lng);
-        const dropoffLat = Number(rideLocation?.dropoff_lat);
-        const hasDropoffCoordinates =
-          Number.isFinite(dropoffLng) && Number.isFinite(dropoffLat);
+        const pickupLng = Number(rideLocation?.pickup_lng);
+        const pickupLat = Number(rideLocation?.pickup_lat);
+        const hasPickupCoordinates =
+          Number.isFinite(pickupLng) && Number.isFinite(pickupLat);
 
         const nearbyTeamMeta = new Map();
         const nearbyTeamIds = new Set();
         let nextNearbyMessage = "";
         let nearbyRows = [];
-        if (hasDropoffCoordinates) {
+        if (hasPickupCoordinates) {
           const { data: nearbyTeams, error: nearbyTeamsError } = await supabase.rpc(
             "get_teams_in_donut_radius",
             {
-              dropoff_lng: dropoffLng,
-              dropoff_lat: dropoffLat,
+              pickup_lng: pickupLng,
+              pickup_lat: pickupLat,
             },
           );
 
           if (nearbyTeamsError) {
+            console.error("[ReturnAssignmentPanel] nearby RPC failed", {
+              orderId: order.id,
+              pickupLng,
+              pickupLat,
+              error: nearbyTeamsError,
+            });
             nextNearbyMessage = "尚未偵測到可支援的跨區司機。";
           } else {
             (nearbyTeams || []).forEach((team) => {
@@ -920,7 +941,7 @@ function ReturnAssignmentPanel({
             }
           }
         } else {
-          nextNearbyMessage = "缺少下車地點座標，無法搜尋附近小組。";
+          nextNearbyMessage = "缺少上車地點座標，無法搜尋附近小組。";
         }
 
         const driverIds = Array.from(
@@ -1142,7 +1163,7 @@ function ReturnAssignmentPanel({
               <span>跨行政區鄰近車隊（約 300-500m）</span>
             </div>
           }
-          description="依回程下車地點附近隊伍排序，協助快速找到可支援司機。"
+          description="依上車地點附近隊伍排序，協助快速找到可支援司機。"
           emptyText={nearbyMessage || "目前沒有附近司機可指派。"}
         >
           {nearbyDrivers.map((driver) => (
@@ -1225,12 +1246,26 @@ function ReturnAssignmentInlinePanel({
           goDriverRecord = data;
         }
 
-        const { data: rideLocation, error: rideLocationError } = await supabase
-          .from("rides")
-          .select("dropoff_lng, dropoff_lat")
-          .eq("ride_id", order.id)
-          .maybeSingle();
-        if (rideLocationError) throw rideLocationError;
+        let rideLocation = null;
+        const orderPickupLng = Number(order.pickup_lng);
+        const orderPickupLat = Number(order.pickup_lat);
+        const hasOrderPickupCoordinates =
+          Number.isFinite(orderPickupLng) && Number.isFinite(orderPickupLat);
+
+        if (hasOrderPickupCoordinates) {
+          rideLocation = {
+            pickup_lng: orderPickupLng,
+            pickup_lat: orderPickupLat,
+          };
+        } else {
+          const { data: fetchedRideLocation, error: rideLocationError } = await supabase
+            .from("rides")
+            .select("pickup_lng, pickup_lat")
+            .eq("ride_id", order.id)
+            .maybeSingle();
+          if (rideLocationError) throw rideLocationError;
+          rideLocation = fetchedRideLocation;
+        }
 
         let sameTeamRows = [];
         if (goDriverRecord?.team_id) {
@@ -1242,23 +1277,29 @@ function ReturnAssignmentInlinePanel({
           sameTeamRows = sameTeamData || [];
         }
 
-        const dropoffLng = Number(rideLocation?.dropoff_lng);
-        const dropoffLat = Number(rideLocation?.dropoff_lat);
-        const hasDropoffCoordinates =
-          Number.isFinite(dropoffLng) && Number.isFinite(dropoffLat);
+        const pickupLng = Number(rideLocation?.pickup_lng);
+        const pickupLat = Number(rideLocation?.pickup_lat);
+        const hasPickupCoordinates =
+          Number.isFinite(pickupLng) && Number.isFinite(pickupLat);
 
         const nearbyTeamMeta = new Map();
         const nearbyTeamIds = new Set();
         let nextNearbyMessage = "";
         let nearbyRows = [];
 
-        if (hasDropoffCoordinates) {
+        if (hasPickupCoordinates) {
           const { data: nearbyTeams, error: nearbyTeamsError } = await supabase.rpc(
             "get_teams_in_donut_radius",
-            { dropoff_lng: dropoffLng, dropoff_lat: dropoffLat },
+            { pickup_lng: pickupLng, pickup_lat: pickupLat },
           );
 
           if (nearbyTeamsError) {
+            console.error("[ReturnAssignmentInlinePanel] nearby RPC failed", {
+              orderId: order.id,
+              pickupLng,
+              pickupLat,
+              error: nearbyTeamsError,
+            });
             nextNearbyMessage = "目前沒有同隊司機可指派。";
           } else {
             (nearbyTeams || []).forEach((team) => {
@@ -1292,7 +1333,7 @@ function ReturnAssignmentInlinePanel({
             }
           }
         } else {
-          nextNearbyMessage = "缺少回程地點座標，無法計算附近組員。";
+          nextNearbyMessage = "缺少上車地點座標，無法計算附近組員。";
         }
 
         const driverIds = Array.from(
@@ -1499,7 +1540,7 @@ function ReturnAssignmentInlinePanel({
             <span>附近組員</span>
           </div>
         }
-        description="依回程下車地點周邊隊伍排序，補位時可快速查看。"
+        description="依上車地點周邊隊伍排序，補位時可快速查看。"
         emptyText={nearbyMessage || "目前沒有附近組員可指派"}
       >
         {nearbyDrivers.length ? (

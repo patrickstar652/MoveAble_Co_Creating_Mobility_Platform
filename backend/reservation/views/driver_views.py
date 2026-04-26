@@ -6,13 +6,17 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import Q, Exists, OuterRef, Prefetch
+from django.db.models import Q, Exists, OuterRef, Prefetch, Max
 from datetime import timedelta
 import re
 import random
 from datetime import datetime
 from reservation.models import Drivers, Rides, Notifications, DriverStatus, RideAssignments, Teams, Districts, Passengers, RideCompanions, Users
-from reservation.serializers import DriverStatusSerializer, RideAssignmentSerializer
+from reservation.serializers import (
+    DriverStatusSerializer,
+    RideAssignmentSerializer,
+    point_to_coords,
+)
 
 
 def normalize_identifier_text(value):
@@ -27,9 +31,7 @@ def generate_verification_code():
 def get_district_code_prefix(district):
     if not district:
         return ''
-    return normalize_identifier_text(
-        getattr(district, 'district_code', '') or district.district_name
-    )
+    return normalize_identifier_text(district.district_name)
 
 
 def normalize_location_text(value):
@@ -578,6 +580,7 @@ class TeamDispatchView(APIView):
 
                 for ride in rides:
                     companion_data = get_primary_companion_data(ride)
+                    pickup_lat, pickup_lng = point_to_coords(ride.pickup_location)
                     district_team_ids = (
                         get_candidate_team_ids_for_ride(ride, leader.team)
                         if order_type == 'new_match'
@@ -628,6 +631,8 @@ class TeamDispatchView(APIView):
                         'time': ride.ride_date.time() if ride.ride_date else None,
                         'created_at': ride.created_at,
                         'pickup': ride.pickup_address,
+                        'pickup_lat': pickup_lat,
+                        'pickup_lng': pickup_lng,
                         'dropoff': ride.dropoff_address,
                         'passenger': p_name,
                         'passenger_phone': p_phone,
@@ -1630,6 +1635,14 @@ class TeamListCreateView(APIView):
             return Response({'error': '缺少必填欄位（district_id, leader_id）'}, status=400)
 
         # 確保 leader 在 member_ids 中
+        try:
+            leader_id = int(leader_id)
+            member_ids = [int(member_id) for member_id in member_ids]
+        except (TypeError, ValueError):
+            return Response({'error': 'leader_id / member_ids 格式錯誤'}, status=400)
+
+        member_ids = list(dict.fromkeys(member_ids))
+
         if leader_id not in member_ids:
             member_ids.insert(0, leader_id)
 
@@ -1653,6 +1666,29 @@ class TeamListCreateView(APIView):
             return Response({'error': '組長司機不存在'}, status=404)
 
         # 自動產生 team_code：行政區名 + A/B/C…
+        if leader.team_id is not None:
+            return Response({'error': '組長必須為尚未分組的司機'}, status=400)
+
+        drivers = list(Drivers.objects.filter(driver_id__in=member_ids))
+        found_driver_ids = {driver.driver_id for driver in drivers}
+        missing_driver_ids = [
+            driver_id for driver_id in member_ids if driver_id not in found_driver_ids
+        ]
+        if missing_driver_ids:
+            return Response(
+                {'error': f'部分司機不存在：{", ".join(map(str, missing_driver_ids))}'},
+                status=404,
+            )
+
+        assigned_drivers = [
+            driver.driver_name for driver in drivers if driver.team_id is not None
+        ]
+        if assigned_drivers:
+            return Response(
+                {'error': f'以下司機已有小組，無法加入新小組：{", ".join(assigned_drivers)}'},
+                status=400,
+            )
+
         existing_teams = Teams.objects.filter(district_id=district_id).order_by('team_code')
         existing_count = existing_teams.count()
         # 用 A, B, C… 排列
@@ -1661,7 +1697,9 @@ class TeamListCreateView(APIView):
         team_code = f"{district_prefix}{suffix}"
 
         # 建立小組
+        next_team_id = (Teams.objects.aggregate(max_team_id=Max('team_id'))['max_team_id'] or 0) + 1
         team = Teams.objects.create(
+            team_id=next_team_id,
             team_code=team_code,
             district=district,
             status='active',
