@@ -968,9 +968,9 @@ class TeamDispatchView(APIView):
                     ride.passenger.save(update_fields=['preferred_driver'])
 
                 try:
-                    if not is_self_assign and target_driver.user:
+                    if not is_self_assign and target_driver.user_id:
                         Notifications.objects.create(
-                            user=target_driver.user,
+                            user_id=target_driver.user_id,
                             type='dr_assigned',
                             title='您有一筆新的回程行程' if assign_type == 'return_trip' else '您有一筆新的行程 (組長指派)',
                             message=f"請確認行程：{ride.ride_date}",
@@ -980,7 +980,23 @@ class TeamDispatchView(APIView):
                         )
                         print(f"🔔 已發送派單通知給司機 (Driver ID: {target_driver.driver_id})")
                 except Exception as e:
-                    print(f'⚠️ 通知建立失敗（不影響搶單）: {e}')
+                    print(f'⚠️ 司機通知建立失敗: {e}')
+
+                # --- 新增：發送通知給乘客 ---
+                try:
+                    if ride.passenger and ride.passenger.user_id:
+                        Notifications.objects.create(
+                            user_id=ride.passenger.user_id,
+                            type='driver_assigned',
+                            title='已為您指派司機',
+                            message=f'組長已為您的行程 #{ride.ride_id} 指派司機：{target_driver.driver_name}',
+                            metadata={'ride_id': ride.ride_id},
+                            is_read=False,
+                            created_at=timezone.now(),
+                        )
+                        print(f"🔔 已發送指派通知給乘客 (User ID: {ride.passenger.user_id})")
+                except Exception as e:
+                    print(f'⚠️ 乘客通知建立失敗: {e}')
 
                 return Response({
                     'status': 'success',
@@ -1187,19 +1203,21 @@ class RideAcceptView(APIView):
             ride.passenger.preferred_driver = driver
             ride.passenger.save(update_fields=['preferred_driver'])
 
-        # 發送通知給乘客（通知失敗不影響接單結果）
+        # 發送通知給乘客帳號 (User 帳號)
         try:
-            if ride.passenger and ride.passenger.user:
+            if ride.passenger and ride.passenger.user_id:
                 Notifications.objects.create(
-                    user=ride.passenger.user,
+                    user_id=ride.passenger.user_id,
                     type='driver_assigned',
                     title='司機已接單',
                     message=f'司機 {driver.driver_name} 已接受您的行程，車牌：{driver.plate_number}',
+                    metadata={'ride_id': ride.ride_id},
                     is_read=False,
                     created_at=timezone.now(),
                 )
+                print(f"🔔 已發送接單通知給乘客帳號 (User ID: {ride.passenger.user_id})")
         except Exception as e:
-            print(f'⚠️ 通知建立失敗（不影響接單）: {e}')
+            print(f'⚠️ 乘客通知建立失敗: {e}')
 
         print(f"✅ 司機 {driver.driver_name} (ID:{driver.driver_id}) 接單：行程 #{ride.ride_id}")
         return Response({'status': 'success', 'message': '接單成功'})

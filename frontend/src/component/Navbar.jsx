@@ -33,7 +33,7 @@ import {
 const getRoleName = (roleId) => {
   switch (roleId) {
     case PASSENGER_ROLE_ID:
-      return "乘客";
+      return "會員";
     case DRIVER_ROLE_ID:
       return "司機";
     case MANAGER_ROLE_ID:
@@ -115,7 +115,12 @@ const getHomePath = (roleId, isLoggedIn) => {
 };
 
 const getNotificationTargetPath = (roleId, type) => {
-  // 決定此類通知該去哪個頁面
+  // 如果是乘客身分，導向行程紀錄頁
+  if (roleId === PASSENGER_ROLE_ID) {
+    return "/history";
+  }
+
+  // 司機、隊長、管理員的跳轉邏輯
   const isExecutionType = ["dr_assigned", "driver_assigned", "ride_modified"].includes(type);
   const isDispatchType = ["dr_return_req", "team_assist", "new_match"].includes(type);
 
@@ -165,7 +170,7 @@ const Navbar = () => {
   const fetchNotifications = async () => {
     if (
       !isLoggedIn ||
-      ![DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID].includes(roleId) ||
+      ![DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID, PASSENGER_ROLE_ID].includes(roleId) ||
       !currentUserId
     ) {
       return;
@@ -182,7 +187,7 @@ const Navbar = () => {
   };
 
   useEffect(() => {
-    if (isLoggedIn && [DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID].includes(roleId)) {
+    if (isLoggedIn && [DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID, PASSENGER_ROLE_ID].includes(roleId)) {
       fetchNotifications();
       const intervalId = setInterval(fetchNotifications, 30000);
       return () => clearInterval(intervalId);
@@ -193,7 +198,7 @@ const Navbar = () => {
   }, [roleId, isLoggedIn, currentUserId]);
 
   useRidesRealtime(() => {
-    if (isLoggedIn && [DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID].includes(roleId)) {
+    if (isLoggedIn && [DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID, PASSENGER_ROLE_ID].includes(roleId)) {
       fetchNotifications();
     }
   });
@@ -246,6 +251,12 @@ const Navbar = () => {
       const meta = notification.metadata || {};
       const rideId = meta.ride_id || meta.order_id;
       
+      console.log("[Navbar Debug] Notification clicked:", { 
+        title: notification.title, 
+        metadata: notification.metadata, 
+        extractedRideId: rideId 
+      });
+      
       if (rideId) {
         navigate(`${targetPath}?ride_id=${rideId}`);
       } else {
@@ -267,7 +278,7 @@ const Navbar = () => {
   };
 
   const showNotificationBell =
-    isLoggedIn && [DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID].includes(roleId);
+    isLoggedIn && [DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID, PASSENGER_ROLE_ID].includes(roleId);
   const showDriverProfileAction =
     isLoggedIn && [DRIVER_ROLE_ID, LEADER_ROLE_ID].includes(roleId);
   const showMemberCenterAction = isLoggedIn && roleId === PASSENGER_ROLE_ID;

@@ -44,6 +44,48 @@ export default function ReservationHistory() {
   const [cancelModalState, setCancelModalState] = useState({ isOpen: false, id: null, displayId: null });
   const [detailModalState, setDetailModalState] = useState({ isOpen: false, data: null });
 
+  // 自動偵測 URL 中的 ride_id 並開啟詳情
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const rideId = params.get('ride_id');
+    
+    console.log("[Debug] useEffect triggered", { rideId, loading, bookingsCount: bookings.length, activeTab });
+
+    if (rideId) {
+      // 1. 如果不在 "全部" 標籤，先切換到全部
+      if (activeTab !== "all") {
+        console.log("[Debug] Switching tab to 'all' because ride_id is present");
+        setActiveTab("all");
+        return;
+      }
+
+      // 2. 如果資料載入完成
+      if (!loading) {
+        if (bookings.length > 0) {
+          console.log("[Debug] Searching for ride_id in bookings...");
+        
+          // 嘗試多種比對方式 (純數字、含前綴、模糊比對)
+          const target = bookings.find(b => 
+            String(b.originalId) === String(rideId) || 
+            String(b.id) === String(rideId) ||
+            String(b.id).includes(String(rideId))
+          );
+
+          if (target) {
+            console.log("[Debug] Found matching ride, opening modal:", target);
+            setDetailModalState({ isOpen: true, data: target });
+            
+            // 3. 打開後清除 URL 中的參數，避免重新整理時重複彈出或干擾
+            const newPath = location.pathname;
+            window.history.replaceState({}, '', newPath);
+          } else {
+            console.warn("[Debug] Could not find ride_id in current bookings page.");
+          }
+        }
+      }
+    }
+  }, [location.search, loading, bookings, activeTab, setActiveTab]);
+
   // ========== 動作處理 ==========
   const handleOpenCancel = (originalId, displayId) => {
     setCancelModalState({ isOpen: true, id: originalId, displayId });

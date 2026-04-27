@@ -30,8 +30,6 @@ export default function ValueAddedHeader({
           />
         </div>
       </div>
-
-      <NotificationCenter notifications={notifications} onQuickBuy={onQuickBuy} />
     </div>
   );
 }

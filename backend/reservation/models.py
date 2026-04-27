@@ -7,7 +7,7 @@ from django.db import models
 # ============================================================
 
 class UserRoleEnum(models.TextChoices):
-    PASSENGER = 'passenger', '乘客'
+    PASSENGER = 'passenger', '會員'
     DRIVER = 'driver', '司機'
     ADMIN = 'admin', '管理員'
 

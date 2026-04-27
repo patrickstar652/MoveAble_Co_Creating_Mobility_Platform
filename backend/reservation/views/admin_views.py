@@ -719,11 +719,11 @@ class AdminRideAssignView(APIView):
         ride.updated_at = timezone.now()
         ride.save()
 
-        # 通知司機接單
-        if driver.user:
+        # 1. 通知司機接單
+        if driver.user_id:
             try:
                 Notifications.objects.create(
-                    user=driver.user,
+                    user_id=driver.user_id,
                     type='dr_assigned',
                     title='管理者指派了一筆新行程',
                     message=f'行程 #{ride.ride_id}，請確認是否接單。',
@@ -731,8 +731,33 @@ class AdminRideAssignView(APIView):
                     is_read=False,
                     created_at=timezone.now(),
                 )
-            except Exception:
-                pass
+                print(f"🔔 已發送指派通知給司機 (User ID: {driver.user_id})")
+            except Exception as e:
+                print(f"⚠️ 司機通知建立失敗: {e}")
+
+        # 診斷訊息 (幫我們找出為什麼沒通知)
+        print(f"🔍 [Diagnostic] Ride ID: {ride.ride_id}")
+        print(f"🔍 [Diagnostic] Passenger Object: {ride.passenger}")
+        if ride.passenger:
+            print(f"🔍 [Diagnostic] Passenger User ID: {ride.passenger.user_id}")
+        else:
+            print(f"🔍 [Diagnostic] This ride has NO passenger assigned!")
+
+        # 2. 通知乘客 (發送給該乘客帳號)
+        if ride.passenger and ride.passenger.user_id:
+            try:
+                Notifications.objects.create(
+                    user_id=ride.passenger.user_id,
+                    type='driver_assigned',
+                    title='已為您指派司機',
+                    message=f'管理者已為您的行程 #{ride.ride_id} 指派司機：{driver.driver_name}',
+                    metadata={'ride_id': ride.ride_id},
+                    is_read=False,
+                    created_at=timezone.now(),
+                )
+                print(f"🔔 已發送指派通知給乘客 (User ID: {ride.passenger.user_id})")
+            except Exception as e:
+                print(f"⚠️ 乘客通知建立失敗: {e}")
 
         return Response({
             'status': 'success',
