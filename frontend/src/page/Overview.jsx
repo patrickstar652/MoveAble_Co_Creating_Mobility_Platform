@@ -73,7 +73,7 @@ export default function Overview() {
             <div className="rounded-2xl bg-slate-50 p-5">
               <p className="text-sm font-semibold text-slate-500">分析面</p>
               <p className="mt-2 text-slate-700">
-                可整合目的地分析、區域訂單分析、司機分析與乘客分析入口。
+                可整合目的地分析、小組訂單分析、司機分析與乘客分析入口。
               </p>
             </div>
             <div className="rounded-2xl bg-slate-50 p-5">

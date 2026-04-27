@@ -119,7 +119,7 @@ function DetailRideCard({ booking, onDetail }) {
   const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
 
   return (
-    <div 
+    <div
       onClick={() => onDetail?.(booking)}
       className="cursor-pointer rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm hover:border-blue-200 transition-colors"
     >
@@ -127,11 +127,10 @@ function DetailRideCard({ booking, onDetail }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <span
-              className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
-                booking.rideType === "return"
-                  ? "bg-emerald-100 text-emerald-700 border border-emerald-200"
-                  : "bg-blue-100 text-blue-700 border border-blue-200"
-              }`}
+              className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${booking.rideType === "return"
+                ? "bg-emerald-100 text-emerald-700 border border-emerald-200"
+                : "bg-blue-100 text-blue-700 border border-blue-200"
+                }`}
             >
               {booking.rideType === "return" ? "回程" : "去程"}
             </span>
@@ -287,8 +286,8 @@ function RideCard({ booking, isHistory, onHide, onDetail, variant = "default" })
     <div
       onClick={() => onDetail?.(booking)}
       className={`relative cursor-pointer overflow-hidden rounded-2xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${isHistory
-          ? "bg-slate-50 border-slate-200"
-          : "bg-white border-slate-200 hover:border-blue-200"
+        ? "bg-slate-50 border-slate-200"
+        : "bg-white border-slate-200 hover:border-blue-200"
         }`}
     >
       <div className="mb-3 flex items-center justify-between">
@@ -313,10 +312,10 @@ function RideCard({ booking, isHistory, onHide, onDetail, variant = "default" })
           {isHistory && (
             <span
               className={`px-2 py-0.5 rounded-md text-xs font-medium ${booking.status === "已完成"
-                  ? "bg-emerald-100 text-emerald-700"
-                  : booking.status === "已取消"
-                    ? "bg-red-100 text-red-700"
-                    : "bg-slate-200 text-slate-600"
+                ? "bg-emerald-100 text-emerald-700"
+                : booking.status === "已取消"
+                  ? "bg-red-100 text-red-700"
+                  : "bg-slate-200 text-slate-600"
                 }`}
             >
               {booking.status}
@@ -463,24 +462,23 @@ function RideDetailModal({ booking, onClose }) {
   const isReturn = booking.rideType === "return";
 
   return (
-    <div 
+    <div
       onClick={onClose}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
     >
-      <div 
+      <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-4xl rounded-[32px] border border-white/20 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[95vh] animate-in zoom-in-95 duration-300"
       >
-        
+
         {/* Header Section */}
         <div className="relative border-b border-slate-100 bg-white px-8 py-6">
           <div className="flex justify-between items-start gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-3">
                 <span className="text-sm font-black text-slate-400">#{booking.originalId}</span>
-                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                  booking.rideType === "return" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
-                }`}>
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${booking.rideType === "return" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
+                  }`}>
                   {booking.rideType === "return" ? "回程" : "去程"}
                 </span>
                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-black ${serviceConfig.color}`}>
@@ -500,8 +498,8 @@ function RideDetailModal({ booking, onClose }) {
                 </div>
               </div>
             </div>
-            <button 
-              onClick={onClose} 
+            <button
+              onClick={onClose}
               className="rounded-full bg-slate-100 p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-600 transition-all active:scale-90"
             >
               <X size={24} />
@@ -513,7 +511,7 @@ function RideDetailModal({ booking, onClose }) {
         <div className="overflow-y-auto p-8 bg-slate-50/50">
           <div className="flex flex-col lg:flex-row gap-8">
             <div className="flex-1 space-y-8">
-              
+
               {/* Info Grid */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-1.5">
@@ -603,7 +601,7 @@ function RideDetailModal({ booking, onClose }) {
               {/* Timeline Addresses */}
               <div className="relative pl-4 space-y-6">
                 <div className="absolute left-[31px] top-8 bottom-8 w-0.5 bg-slate-200" />
-                
+
                 {/* Pickup */}
                 <div className="relative flex items-start gap-6">
                   <div className="relative z-10 w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center border-4 border-white shadow-xl mt-1 flex-shrink-0">
@@ -682,7 +680,7 @@ export default function Schedule() {
       const found = [...bookings, ...upcomingRides].find(b => b.id === rid || b.originalId === Number(rideIdFromUrl));
       if (found) {
         setSelectedBookingForDetail(found);
-        
+
         // 如果行程在特定日期，也選中該日期
         if (found.date) {
           const [y, m, d] = found.date.split("-").map(Number);
@@ -859,17 +857,17 @@ export default function Schedule() {
   }, [bookings]);  // 即將到來：只顯示明日或後天的行程
   const nearestUpcomingRides = useMemo(() => {
     if (upcomingRides.length === 0) return [];
-    
+
     const now = new Date();
     const tomorrow = new Date(now);
     tomorrow.setDate(tomorrow.getDate() + 1);
     const dayAfter = new Date(now);
     dayAfter.setDate(dayAfter.getDate() + 2);
-    
+
     const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const tStr = fmt(tomorrow);
     const datStr = fmt(dayAfter);
-    
+
     const tRides = upcomingRides.filter(r => r.date === tStr);
     const datRides = upcomingRides.filter(r => r.date === datStr);
     return [...tRides, ...datRides];
@@ -877,14 +875,14 @@ export default function Schedule() {
 
   const upcomingTitle = useMemo(() => {
     if (nearestUpcomingRides.length === 0) return "近期無行程";
-    
+
     // Group dates to show (MM/DD) concisely
     const uniqueDates = [...new Set(nearestUpcomingRides.map(r => r.date))];
     const formattedDates = uniqueDates.map(dateStr => {
       const [y, m, d] = dateStr.split('-');
       return `${m}/${d}`;
     }).join('、');
-    
+
     return `近期行程 (${formattedDates})`;
   }, [nearestUpcomingRides]);
 
@@ -934,12 +932,7 @@ export default function Schedule() {
               >
                 📍 本日行車路徑
               </button>
-              <button
-                onClick={() => setShowAddSchedule(true)}
-                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
-              >
-                + 新增行程
-              </button>
+
             </div>
           </div>
 
@@ -974,9 +967,7 @@ export default function Schedule() {
         </div>
 
         <div className="mb-6">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            時程管理
-          </h1>
+
           <p className="mt-2 text-slate-600">查看您的排班行程</p>
         </div>
 
@@ -1106,7 +1097,7 @@ export default function Schedule() {
                                 cellDate.getDate() === today.getDate();
                               const isSelected =
                                 cellDate.getFullYear() ===
-                                  currentDate.getFullYear() &&
+                                currentDate.getFullYear() &&
                                 cellDate.getMonth() === currentDate.getMonth() &&
                                 cellDate.getDate() === selectedDate;
                               const hasBk = bookings.some(
@@ -1233,9 +1224,8 @@ export default function Schedule() {
                             {dayBookings.map((booking) => (
                               <div
                                 key={booking.id}
-                                className={`rounded px-2 py-1 text-xs font-semibold truncate ${
-                                  getServiceTypeConfig(booking.serviceType).color
-                                }`}
+                                className={`rounded px-2 py-1 text-xs font-semibold truncate ${getServiceTypeConfig(booking.serviceType).color
+                                  }`}
                                 title={`${booking.passenger} - ${booking.time}`}
                               >
                                 {booking.rideType === "return" ? "(回)" : "(去)"}{" "}
@@ -1274,7 +1264,7 @@ export default function Schedule() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
                     <span>搜尋結果 ({filteredSearchResults.length})</span>
-                    <button 
+                    <button
                       onClick={() => setSearchQuery("")}
                       className="text-blue-600 hover:text-blue-700"
                     >
@@ -1287,9 +1277,9 @@ export default function Schedule() {
                     </div>
                   ) : (
                     filteredSearchResults.map((booking) => (
-                      <DetailRideCard 
-                        key={booking.id} 
-                        booking={booking} 
+                      <DetailRideCard
+                        key={booking.id}
+                        booking={booking}
                         onDetail={setSelectedBookingForDetail}
                       />
                     ))
@@ -1309,14 +1299,14 @@ export default function Schedule() {
                     </div>
                   ) : (
                     selectedDateBookings.map((booking) => (
-                      <DetailRideCard 
-                        key={booking.id} 
-                        booking={booking} 
+                      <DetailRideCard
+                        key={booking.id}
+                        booking={booking}
                         onDetail={setSelectedBookingForDetail}
                       />
                     ))
                   )}
-                  
+
 
                 </div>
               ) : (

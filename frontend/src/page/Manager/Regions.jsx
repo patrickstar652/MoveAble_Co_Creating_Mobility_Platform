@@ -120,10 +120,10 @@ export default function Regions() {
     const avgRate =
       districtCount > 0
         ? Math.round(
-            (analyzedRows.reduce((sum, row) => sum + row.completionRate, 0) /
-              districtCount) *
-              10,
-          ) / 10
+          (analyzedRows.reduce((sum, row) => sum + row.completionRate, 0) /
+            districtCount) *
+          10,
+        ) / 10
         : 0;
 
     return {
@@ -134,7 +134,7 @@ export default function Regions() {
   }, [analyzedRows]);
 
   return (
-    <AdminLayout title="區域訂單分析">
+    <AdminLayout title="小組訂單分析">
       <div className="space-y-6">
         <section className="grid gap-4 xl:grid-cols-3">
           <SummaryCard
@@ -167,11 +167,10 @@ export default function Regions() {
                   key={tab.key}
                   type="button"
                   onClick={() => setSortBy(tab.key)}
-                  className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-                    active
+                  className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${active
                       ? "border-blue-100 bg-blue-50 text-blue-600 shadow-sm"
                       : "border-transparent bg-transparent text-slate-500 hover:border-slate-200 hover:bg-white hover:text-slate-700"
-                  }`}
+                    }`}
                 >
                   {tab.label}
                 </button>
