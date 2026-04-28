@@ -1,12 +1,17 @@
 import React from "react";
-import { X, User, Calendar, Car, HeartPulse, Edit3, ShieldCheck } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { X, User, Calendar, Car, HeartPulse, Edit3, ShieldCheck, Navigation, RotateCcw } from "lucide-react";
 import { getStatusConfig, getServiceLabel, parseLocationStr } from "../../utils/reservationUtils";
 
 export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
+  const navigate = useNavigate();
   if (!isOpen || !booking) return null;
 
   const statusCfg = getStatusConfig(booking.rawStatus);
   const serviceCfg = getServiceLabel(booking.serviceType);
+  const isEnRoute = booking.rawStatus === "en_route";
+  const isCompletedGo = booking.rawStatus === "completed" && booking.rawData?.ride_type === "go";
+  const isCompleted = booking.rawStatus === "completed";
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center px-6">
@@ -49,6 +54,31 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
               </span>
             </div>
           </div>
+
+          {/* 司機出發資訊 (en_route) */}
+          {isEnRoute && booking.rawData?.departure_at && (
+            <div className="rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50 to-emerald-100/50 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-emerald-700 font-black text-sm">
+                <Navigation size={18} className="animate-bounce" /> 司機已出發前往您的上車地點
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">出發時間</div>
+                  <div className="text-lg font-black text-emerald-800 mt-1">
+                    {new Date(booking.rawData.departure_at).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })}
+                  </div>
+                </div>
+                {booking.rawData?.estimated_arrival_at && (
+                  <div>
+                    <div className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">預計到達</div>
+                    <div className="text-lg font-black text-emerald-800 mt-1">
+                      {new Date(booking.rawData.estimated_arrival_at).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-4">
@@ -199,7 +229,28 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
         </div>
 
         {/* Footer */}
-        <div className="p-6 border-t border-slate-50 mt-auto">
+        <div className="p-6 border-t border-slate-50 mt-auto space-y-3">
+          {/* 回程預約按鈕 (去程完成時顯示) */}
+          {isCompletedGo && (
+            <button
+              onClick={() => {
+                onClose();
+                navigate("/booking/form", {
+                  state: {
+                    returnTrip: true,
+                    parentRideId: booking.originalId,
+                    pickup_address: booking.rawData?.dropoff_address || booking.dropoff,
+                    dropoff_address: booking.rawData?.pickup_address || booking.pickup,
+                    ride_purpose: booking.rawData?.ride_purpose,
+                  },
+                });
+              }}
+              className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-black py-4 rounded-2xl shadow-lg shadow-emerald-200 hover:from-emerald-600 hover:to-emerald-700 transition-all active:scale-[0.98]"
+            >
+              <RotateCcw size={18} />
+              🚗 我要預約回程
+            </button>
+          )}
           <button
             onClick={onClose}
             className="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-4 rounded-2xl transition-all active:scale-[0.98]"

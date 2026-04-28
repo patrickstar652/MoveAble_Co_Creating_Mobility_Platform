@@ -6,7 +6,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import (
+from reservation.models import (
     BuyRecord,
     Cities,
     Companions,
@@ -20,6 +20,8 @@ from .models import (
     Products,
     RideAssignments,
     RideCompanions,
+    RidePurposeEnum,
+    RideStatusEnum,
     Rides,
     TeamSplitRequests,
     Teams,
@@ -346,6 +348,31 @@ class RideSerializer(serializers.ModelSerializer):
         companion = self._get_primary_companion(obj)
         return companion.relationship if companion else None
 
+    driver_location_lat = serializers.SerializerMethodField()
+    driver_location_lng = serializers.SerializerMethodField()
+
+    def get_ride_purpose_label(self, obj):
+        return dict(RidePurposeEnum.choices).get(obj.ride_purpose, obj.ride_purpose)
+
+    def get_status_label(self, obj):
+        return dict(RideStatusEnum.choices).get(obj.status, obj.status)
+
+    def get_driver_location_lat(self, obj):
+        if obj.driver:
+            from reservation.models import DriverStatus
+            status_obj = DriverStatus.objects.filter(driver=obj.driver).order_by('-updated_at').first()
+            if status_obj and status_obj.current_location:
+                return status_obj.current_location.y
+        return None
+
+    def get_driver_location_lng(self, obj):
+        if obj.driver:
+            from reservation.models import DriverStatus
+            status_obj = DriverStatus.objects.filter(driver=obj.driver).order_by('-updated_at').first()
+            if status_obj and status_obj.current_location:
+                return status_obj.current_location.x
+        return None
+
     def get_pickup_lat(self, obj):
         return point_to_coords(obj.pickup_location)[0]
 
@@ -466,10 +493,14 @@ class RideSerializer(serializers.ModelSerializer):
             "need_stair",
             "status",
             "ride_type",
+            "driver_location_lat",
+            "driver_location_lng",
             "verification_code",
             "parent_ride",
             "team",
             "assigned_driver_at",
+            "departure_at",
+            "estimated_arrival_at",
             "completed_at",
             "created_at",
             "updated_at",

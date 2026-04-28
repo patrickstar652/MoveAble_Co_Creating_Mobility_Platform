@@ -1,27 +1,56 @@
 import React from "react";
-import { User, Calendar, Clock, Zap, ShieldCheck, Car } from "lucide-react";
+import { User, Calendar, Clock, Zap, ShieldCheck, Car, Navigation, RotateCcw } from "lucide-react";
 import { getStatusConfig, getServiceLabel, parseLocationStr } from "../../utils/reservationUtils";
 
 export default function ReservationCard({ booking, onClick, onCancel }) {
   const statusCfg = getStatusConfig(booking.rawStatus);
   const serviceCfg = getServiceLabel(booking.serviceType);
+  const isEnRoute = booking.rawStatus === "en_route";
+  const isCompletedGo = booking.rawStatus === "completed" && booking.rawData?.ride_type === "go";
 
   return (
     <div
       onClick={() => onClick(booking)}
-      className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-shadow cursor-pointer"
+      className={`bg-white rounded-2xl shadow-sm border overflow-hidden hover:shadow-md transition-shadow cursor-pointer ${
+        isEnRoute ? "border-emerald-300 ring-2 ring-emerald-100" : "border-slate-100"
+      }`}
     >
+      {/* en_route banner */}
+      {isEnRoute && (
+        <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 px-5 py-2.5 flex items-center gap-2 text-white text-sm font-bold">
+          <Navigation size={14} className="animate-bounce" />
+          <span>司機已出發前往您的上車地點</span>
+          {booking.rawData?.departure_at && (
+            <span className="ml-auto text-emerald-100 text-xs">
+              出發於 {new Date(booking.rawData.departure_at).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          )}
+          {booking.rawData?.estimated_arrival_at && (
+            <span className="text-emerald-100 text-xs">
+              · 預計 {new Date(booking.rawData.estimated_arrival_at).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })} 到達
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Mobile: status badge */}
       <div className="md:hidden px-5 pt-4 flex items-center justify-between">
         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${statusCfg.color}`}>
           <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`}></span>
           {statusCfg.label}
         </span>
-        {booking.rawData?.ride_type === "return" && (
-          <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-600 text-[10px] font-black rounded border border-indigo-100 tracking-tighter uppercase">
-            回程
-          </span>
-        )}
+        <div className="flex items-center gap-1.5">
+          {booking.rawData?.ride_type === "return" && (
+            <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-600 text-[10px] font-black rounded border border-indigo-100 tracking-tighter uppercase">
+              回程
+            </span>
+          )}
+          {isCompletedGo && (
+            <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-600 text-[10px] font-black rounded border border-emerald-100 flex items-center gap-1">
+              <RotateCcw size={10} /> 可預約回程
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col md:flex-row">
@@ -104,6 +133,13 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
               <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`}></span>
               {statusCfg.label}
             </span>
+            {isCompletedGo && (
+              <div className="mt-2">
+                <span className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-50 text-emerald-600 text-[10px] font-black rounded-lg border border-emerald-100">
+                  <RotateCcw size={10} /> 可預約回程
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="w-full space-y-2">
@@ -119,9 +155,10 @@ export default function ReservationCard({ booking, onClick, onCancel }) {
               </button>
             )}
             {(booking.rawStatus === "en_route" || booking.rawStatus === "arrived" || booking.rawStatus === "in_progress") && (
-              <div className="w-full p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-center">
-                <div className="text-xs font-bold text-indigo-600">
-                  {booking.rawStatus === "arrived" ? "🚗 抵達上車地點" : "🚗 行程進行中"}
+              <div className="w-full p-3 rounded-xl bg-emerald-50 border border-emerald-100 text-center">
+                <div className="text-xs font-bold text-emerald-600 flex items-center justify-center gap-1">
+                  <Navigation size={12} className="animate-bounce" />
+                  {booking.rawStatus === "en_route" ? "司機前往中" : booking.rawStatus === "arrived" ? "抵達上車地點" : "行程進行中"}
                 </div>
               </div>
             )}

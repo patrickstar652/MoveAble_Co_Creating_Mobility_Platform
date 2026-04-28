@@ -257,6 +257,8 @@ class Rides(models.Model):
 
     team = models.ForeignKey(Teams, models.DO_NOTHING, blank=True, null=True)
     assigned_driver_at = models.DateTimeField(blank=True, null=True)
+    departure_at = models.DateTimeField(blank=True, null=True, verbose_name="司機出發時間")
+    estimated_arrival_at = models.DateTimeField(blank=True, null=True, verbose_name="預計到達時間")
     completed_at = models.DateTimeField(blank=True, null=True)
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)

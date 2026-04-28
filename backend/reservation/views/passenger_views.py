@@ -6,11 +6,11 @@ from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 from django.utils import timezone
 
-from ..models import (
+from reservation.models import (
     Rides, Passengers, Drivers, Notifications, FrequentLocations, 
     Products, Companions, BuyRecord, WishItems, RideStatusEnum
 )
-from ..serializers import (
+from reservation.serializers import (
     RideSerializer, FrequentLocationSerializer, PassengerSerializer,
     ProductSerializer, CompanionSerializer, BuyRecordSerializer, WishItemSerializer,NotificationSerializer
 )

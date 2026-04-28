@@ -34,6 +34,10 @@ export function useRideStatus(rideId, form) {
                     // 媒合成功 -> 去成功頁面
                     stopAll();
                     navigate('/booking/success', { replace: true, state: { ride: data, form } });
+                } else if (data.status === 'en_route') {
+                    // 司機已出發 -> 跳到成功頁面並帶上出發資訊
+                    stopAll();
+                    navigate('/booking/success', { replace: true, state: { ride: data, form } });
                 } else if (data.status === 'cancelled') {
                     // 被取消 -> 回表單
                     stopAll();

@@ -10,7 +10,7 @@ from reservation.views.passenger_views import (
     CompanionListView, CompanionDetailView,
     BuyRecordListCreateView, BuyRecordDetailView, WishItemListCreateView
 )
-from reservation.views.driver_views import DriverOrdersView, TeamDispatchView, TeamDispatchReleaseView, DriverStatusUpdateView, DriverListView, RideAcceptView, RideRejectView, RideAssignmentListCreateView, DriverSelfRideCreateView, DriverProfileView, TeamListCreateView, TeamDetailView, DistrictListView, TeamSplitListCreateView, TeamSplitReviewView, DriverLookupView
+from reservation.views.driver_views import DriverOrdersView, TeamDispatchView, TeamDispatchReleaseView, DriverStatusUpdateView, DriverListView, RideAcceptView, RideRejectView, RideAssignmentListCreateView, DriverSelfRideCreateView, DriverProfileView, TeamListCreateView, TeamDetailView, DistrictListView, TeamSplitListCreateView, TeamSplitReviewView, DriverLookupView, RideStartView, RideCompleteView
 from reservation.views.admin_views import (
     NotificationListView,
     NotificationViewSet,

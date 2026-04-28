@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Clock, User as UserIcon, ArrowRight, Map, RefreshCw, ChevronRight, ShieldCheck } from "lucide-react";
 import { parseLocationStr } from "../../utils/reservationUtils";
 
@@ -32,6 +32,27 @@ const translateStatus = (status) => {
 };
 
 const RideStatusCard = ({ latestReservation, navigate }) => {
+    const [driverAddress, setDriverAddress] = useState("");
+
+    // 若有司機經緯度，解析為地址以顯示司機目前位置
+    useEffect(() => {
+        if (latestReservation?.status === 'en_route' && latestReservation?.driver_location_lat && latestReservation?.driver_location_lng) {
+            const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+            if (!apiKey) return;
+            fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${latestReservation.driver_location_lat},${latestReservation.driver_location_lng}&language=zh-TW&key=${apiKey}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === "OK" && data.results[0]) {
+                        let addr = data.results[0].formatted_address;
+                        addr = addr.replace("台灣", "").replace(/^\d{3,5}\s*/, "").trim();
+                        setDriverAddress(addr || data.results[0].formatted_address);
+                    }
+                })
+                .catch(err => console.log('Geocoding error:', err));
+        } else {
+            setDriverAddress("");
+        }
+    }, [latestReservation?.driver_location_lat, latestReservation?.driver_location_lng, latestReservation?.status]);
     if (!latestReservation) {
         return (
             <div className={`rounded-[2rem] shadow-xl border p-8 h-full flex flex-col relative overflow-hidden transition-all duration-500 bg-white border-slate-100 shadow-slate-200/60`}>
@@ -183,9 +204,31 @@ const RideStatusCard = ({ latestReservation, navigate }) => {
                             
                             {latestReservation.driver_name && (
                                 <p className="px-2 text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                    司機：{latestReservation.driver_name} {latestReservation.driver_phone && `(${latestReservation.driver_phone})`}
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                    <span className="truncate">司機：{latestReservation.driver_name} {latestReservation.driver_phone && `(${latestReservation.driver_phone})`}</span>
                                 </p>
+                            )}
+
+                            {status === 'en_route' && (
+                                <div className="mt-4 pt-4 border-t border-blue-100/50">
+                                    <div className="flex items-center justify-between mb-3 gap-2">
+                                        {driverAddress && (
+                                            <p className="px-1 text-[11px] font-bold text-amber-600 flex items-start gap-1.5 flex-1">
+                                                <Map size={12} className="shrink-0 mt-0.5" />
+                                                <span className="line-clamp-2">目前位置：{driverAddress}</span>
+                                            </p>
+                                        )}
+                                        {latestReservation.estimated_arrival_at && (
+                                            <div className="text-right shrink-0 bg-amber-100 px-2 py-1 rounded-lg">
+                                                <div className="text-[9px] font-black text-amber-600 mb-0.5 whitespace-nowrap">預計抵達時間</div>
+                                                <div className="text-sm font-black text-amber-900 leading-none">
+                                                    {formatTime(latestReservation.estimated_arrival_at)}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                </div>
                             )}
                         </div>
                     )}

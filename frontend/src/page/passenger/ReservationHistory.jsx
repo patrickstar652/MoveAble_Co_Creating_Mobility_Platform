@@ -129,9 +129,9 @@ export default function ReservationHistory() {
         {/* 列表渲染 */}
         {!loading && filteredBookings.length > 0 && (
           <div className="space-y-4">
-            {filteredBookings.map((b) => (
+            {filteredBookings.map((b, idx) => (
               <ReservationCard 
-                key={b.id} 
+                key={`${b.id}-${idx}`} 
                 booking={b} 
                 onClick={(data) => setDetailModalState({ isOpen: true, data })}
                 onCancel={handleOpenCancel}

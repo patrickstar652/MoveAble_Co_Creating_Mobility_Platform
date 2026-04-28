@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
@@ -21,6 +21,9 @@ import {
   ChevronDown,
   ShieldCheck,
   Car,
+  Play,
+  CheckCircle,
+  Navigation,
 } from "lucide-react";
 import AddSchedule from "./AddSchedule";
 import AddPassengerForm from "./AddPassengerForm";
@@ -204,7 +207,8 @@ function DetailRideCard({ booking, onDetail }) {
   );
 }
 
-function RideCard({ booking, isHistory, onHide, onDetail, variant = "default" }) {
+function RideCard({ booking, isHistory, onHide, onDetail, onStartTrip, variant = "default" }) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
   const now = new Date();
   const isExpired = booking.fullDateTime && booking.fullDateTime < now;
@@ -214,71 +218,159 @@ function RideCard({ booking, isHistory, onHide, onDetail, variant = "default" })
   const isUpcomingHighlight = variant === "upcoming";
 
   if (isUpcomingHighlight) {
-    const isPendingAction =
-      booking.status === "已接受" ||
-      booking.status === "pending" ||
-      booking.status === "scheduled";
+    const canStart = booking.rawStatus === "scheduled" || booking.rawStatus === "pending";
+    const isEnRoute = booking.rawStatus === "en_route";
     return (
       <div
-        onClick={() => onDetail?.(booking)}
-        className={`cursor-pointer rounded-2xl border-2 p-4 shadow-sm transition-colors hover:shadow-md ${isPendingAction ? "border-red-500 bg-red-50/10" : "border-slate-200 bg-white"}`}
+        className={`group relative bg-white rounded-2xl shadow-sm border transition-all duration-300 hover:shadow-md ${
+          isEnRoute
+            ? "border-emerald-300 ring-1 ring-emerald-400/20 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-emerald-400 before:to-emerald-500 overflow-hidden"
+            : canStart
+              ? "border-blue-200 hover:border-blue-300 before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-b before:from-blue-400 before:to-blue-500 overflow-hidden"
+              : "border-slate-200 overflow-hidden"
+        }`}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-slate-900">
-              <Clock className="h-4 w-4 text-blue-500" />
-              <span className="text-xl font-bold">{booking.time}</span>
-              <span className="text-sm font-bold text-black">{booking.date}</span>
+        {/* Header - Collapsed View */}
+        <div
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="flex justify-between items-center gap-4 p-4 pl-6 cursor-pointer hover:bg-slate-50/50 transition-colors"
+        >
+          <div className="flex items-center gap-4 flex-nowrap flex-1 min-w-0 overflow-x-auto">
+            <span className="text-slate-900 font-bold font-mono text-sm">
+              {booking.id}
+            </span>
+            {isEnRoute ? (
+              <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-emerald-200 bg-emerald-100 text-emerald-800 flex items-center gap-1.5 whitespace-nowrap">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
+                </span>
+                前往中
+              </span>
+            ) : canStart ? (
+              <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-blue-200 bg-blue-100 text-blue-800 flex items-center gap-1.5 whitespace-nowrap">
+                待出發
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-slate-200 bg-slate-100 text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+                已接受
+              </span>
+            )}
+
+            <div className="flex items-center gap-1.5 text-sm whitespace-nowrap">
+              <User className="w-4 h-4 text-slate-500 shrink-0" />
+              <span className="text-slate-900 font-bold">
+                {booking.passenger}
+              </span>
             </div>
-            <div className="mt-3 text-lg font-semibold text-slate-900">
-              {booking.passenger}
+
+            <div className="flex items-center gap-1.5 text-sm whitespace-nowrap">
+              <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
+              <span className="font-bold text-slate-800">{booking.date}</span>
             </div>
-            <div className="mt-1 flex items-center gap-2 text-sm font-bold text-black">
-              <Phone className="h-4 w-4 text-slate-500" />
-              <span>{booking.phone || "未提供電話"}</span>
+
+            <div className="flex items-center gap-1.5 text-sm whitespace-nowrap">
+              <Clock className="w-4 h-4 text-slate-500 shrink-0" />
+              <span className="font-bold text-slate-800">{booking.time}</span>
             </div>
+
+            {booking.verificationCode && (
+              <span className="px-2.5 py-1 rounded border shadow-sm text-[11px] font-black border-rose-200 bg-rose-50 text-rose-700 flex items-center gap-1.5 whitespace-nowrap animate-pulse shrink-0">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                認證碼：{booking.verificationCode}
+              </span>
+            )}
           </div>
-          <div
-            className={`rounded-full px-2.5 py-1 text-xs font-medium ${purposeConfig.color}`}
-          >
-            {purposeConfig.name}
+
+          <div className="flex items-center gap-4 shrink-0 pl-2 border-l border-slate-100">
+            {canStart && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onStartTrip?.(booking);
+                }}
+                className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-white shadow-md shadow-blue-200 transition-all hover:bg-blue-700 active:scale-95"
+              >
+                <Play className="h-4 w-4" fill="white" />
+                <span className="text-xs font-black">出發</span>
+              </button>
+            )}
+            {isEnRoute && (
+              <div className="flex items-center gap-1.5 text-emerald-600">
+                <Navigation className="h-4 w-4 animate-bounce" />
+                <span className="text-xs font-black">前往中</span>
+              </div>
+            )}
+            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border shadow-sm whitespace-nowrap ${purposeConfig.color}`}>
+              {purposeConfig.name}
+            </span>
+            <ChevronDown
+              className={`w-5 h-5 text-slate-400 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+            />
           </div>
         </div>
 
-        <div className="mt-4 grid gap-2">
-          <div className="flex items-start gap-2 rounded-xl bg-slate-100 px-3 py-2.5">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-black">上車地點</div>
-              <div className="truncate text-sm font-bold text-black" title={booking.pickup}>
-                {booking.pickup || "未設定"}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-start gap-2 rounded-xl bg-slate-100 px-3 py-2.5">
-            <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-black">下車地點</div>
-              <div className="truncate text-sm font-bold text-black" title={booking.dropoff}>
-                {booking.dropoff || "未設定"}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {canRemove && (
-          <div className="mt-4 border-t border-slate-100 pt-3">
-            <button
+        {/* Expanded View */}
+        <div
+          className={`transition-all duration-300 ease-in-out ${
+            isExpanded ? "max-h-[800px] opacity-100" : "max-h-0 opacity-0"
+          }`}
+        >
+          <div className="border-t border-slate-100 flex items-stretch bg-slate-50/30">
+            {/* 左側內容 — 點擊展開詳情大 Modal */}
+            <div
               onClick={(e) => {
                 e.stopPropagation();
-                onHide(booking.originalId);
+                onDetail?.(booking);
               }}
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 text-sm font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              className="flex-1 cursor-pointer p-5 pl-6 hover:bg-slate-50/50 transition-colors"
             >
-              移除
-            </button>
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-600 mb-3">
+                <Phone className="h-4 w-4" />
+                <span>乘客電話：{booking.phone || "未提供電話"}</span>
+              </div>
+
+              <div className="grid gap-2">
+                <div className="flex items-start gap-3 rounded-xl bg-white border border-slate-100 px-4 py-3 shadow-sm">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-400 mb-0.5">上車地點</div>
+                    <div className="truncate text-sm font-black text-slate-800" title={booking.pickup}>
+                      {booking.pickup || "未設定"}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 rounded-xl bg-white border border-slate-100 px-4 py-3 shadow-sm">
+                  <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-400 mb-0.5">下車地點</div>
+                    <div className="truncate text-sm font-black text-slate-800" title={booking.dropoff}>
+                      {booking.dropoff || "未設定"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-4 text-xs font-bold text-blue-500 flex items-center gap-1">
+                <span>點擊查看完整訂單詳情</span>
+                <ArrowRight className="w-3 h-3" />
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-center items-center gap-3 border-l border-slate-100 bg-white px-5 py-4 min-w-[120px]">
+              {canRemove && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onHide(booking.originalId);
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                >
+                  移除
+                </button>
+              )}
+            </div>
           </div>
-        )}
+        </div>
       </div>
     );
   }
@@ -408,7 +500,7 @@ const parseRideItem = (item) => {
     originalId: item.id,
     date: dateStr,
     time: timeStr,
-    rideType: item.ride_type || "go", // 新增去回程類型
+    rideType: item.ride_type || "go",
     fullDateTime: dateObj,
     passenger: passengerName,
     phone: item.passenger_phone || null,
@@ -419,14 +511,21 @@ const parseRideItem = (item) => {
     need_stair: item.need_stair,
     ride_purpose: item.ride_purpose,
     is_subsidized: item.is_subsidized,
+    rawStatus: item.status,
     status:
       item.status === "completed"
         ? "已完成"
         : item.status === "cancelled"
           ? "已取消"
-          : "已接受",
+          : item.status === "en_route"
+            ? "前往中"
+            : item.status === "in_progress"
+              ? "進行中"
+              : "已接受",
     // -- Rich Data Fields --
     created_at: item.created_at,
+    departure_at: item.departure_at,
+    estimated_arrival_at: item.estimated_arrival_at,
     pickup_description: item.pickup_description,
     dropoff_description: item.dropoff_description,
     companion_name: item.companion_name,
@@ -455,12 +554,17 @@ const formatCreatedAt = (value) => {
   return `${year}-${month}-${day} ${hour}:${min}`;
 };
 
-function RideDetailModal({ booking, onClose }) {
+function RideDetailModal({ booking, onClose, onStartTrip, onCompleteTrip }) {
   if (!booking) return null;
 
   const serviceConfig = getServiceTypeConfig(booking.serviceType);
   const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
   const isReturn = booking.rideType === "return";
+  const canStart = booking.rawStatus === "scheduled" || booking.rawStatus === "pending";
+  const isEnRoute = booking.rawStatus === "en_route";
+  const isInProgress = booking.rawStatus === "in_progress";
+  const canComplete = isEnRoute || isInProgress || booking.rawStatus === "scheduled";
+  const isCompleted = booking.rawStatus === "completed";
 
   return (
     <div 
@@ -486,6 +590,11 @@ function RideDetailModal({ booking, onClose }) {
                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-black ${serviceConfig.color}`}>
                   {serviceConfig.name}
                 </span>
+                {isEnRoute && (
+                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 border border-emerald-200 animate-pulse">
+                    <Navigation className="w-3 h-3" /> 前往中
+                  </span>
+                )}
               </div>
               <h2 className="text-3xl font-black text-slate-900 mt-2 flex items-center gap-2">
                 <User className="w-8 h-8 text-blue-600" />
@@ -513,6 +622,27 @@ function RideDetailModal({ booking, onClose }) {
         <div className="overflow-y-auto p-8 bg-slate-50/50">
           <div className="flex flex-col lg:flex-row gap-8">
             <div className="flex-1 space-y-8">
+
+              {/* Departure Info (if en_route) */}
+              {isEnRoute && booking.departure_at && (
+                <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5 space-y-2">
+                  <div className="flex items-center gap-2 text-emerald-700 font-black text-sm">
+                    <Navigation className="w-5 h-5" /> 司機已出發
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <div className="text-[10px] font-bold text-emerald-500 uppercase">出發時間</div>
+                      <div className="font-black text-emerald-800">{formatCreatedAt(booking.departure_at)}</div>
+                    </div>
+                    {booking.estimated_arrival_at && (
+                      <div>
+                        <div className="text-[10px] font-bold text-emerald-500 uppercase">預計到達</div>
+                        <div className="font-black text-emerald-800">{formatCreatedAt(booking.estimated_arrival_at)}</div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
               
               {/* Info Grid */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -640,6 +770,30 @@ function RideDetailModal({ booking, onClose }) {
             </div>
           </div>
         </div>
+
+        {/* Action Buttons Footer */}
+        {!isCompleted && (
+          <div className="border-t border-slate-100 px-8 py-5 bg-white flex flex-wrap gap-3 justify-end">
+            {canStart && (
+              <button
+                onClick={() => { onStartTrip?.(booking); onClose(); }}
+                className="flex items-center gap-2 rounded-2xl bg-blue-600 px-6 py-3 text-white font-black text-sm shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all active:scale-95"
+              >
+                <Play className="w-5 h-5" fill="white" />
+                出發前往
+              </button>
+            )}
+            {canComplete && (
+              <button
+                onClick={() => { onCompleteTrip?.(booking); onClose(); }}
+                className="flex items-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3 text-white font-black text-sm shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition-all active:scale-95"
+              >
+                <CheckCircle className="w-5 h-5" />
+                行程完成
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -785,6 +939,78 @@ export default function Schedule() {
     fetchTabData("upcoming");
   };
 
+  // ========== 出發/完成行程操作 ==========
+  const handleStartTrip = useCallback(async (booking) => {
+    if (!window.confirm(`確定要出發前往 ${booking.passenger} 的上車地點嗎？`)) return;
+
+    try {
+      // Try Google Maps ETA calculation
+      let estimatedMinutes = 30; // default fallback
+      let driverLat = null;
+      let driverLng = null;
+      try {
+        const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+        if (apiKey && booking.pickup) {
+          const destination = encodeURIComponent(booking.pickup);
+          
+          if (navigator.geolocation) {
+            const position = await new Promise((resolve, reject) => {
+              navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000 });
+            }).catch(() => null);
+            
+            if (position) {
+              const { latitude, longitude } = position.coords;
+              driverLat = latitude;
+              driverLng = longitude;
+              const response = await fetch(
+                `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${latitude},${longitude}&destinations=${destination}&mode=driving&language=zh-TW&key=${apiKey}`
+              ).catch(() => null);
+              
+              if (response?.ok) {
+                const data = await response.json();
+                if (data.rows?.[0]?.elements?.[0]?.duration?.value) {
+                  estimatedMinutes = Math.ceil(data.rows[0].elements[0].duration.value / 60);
+                }
+              }
+            }
+          }
+        }
+      } catch (geoErr) {
+        console.log('[handleStartTrip] Geolocation/ETA calculation skipped:', geoErr.message);
+      }
+
+      await axios.post(`http://127.0.0.1:8000/api/rides/${booking.originalId}/start/`, {
+        estimated_minutes: estimatedMinutes,
+        latitude: driverLat,
+        longitude: driverLng,
+      });
+      
+      alert(`✅ 已成功出發！預計 ${estimatedMinutes} 分鐘後到達。`);
+      handleRefreshAll();
+    } catch (err) {
+      console.error('[handleStartTrip] Error:', err);
+      alert('出發操作失敗：' + (err.response?.data?.error || err.message));
+    }
+  }, [handleRefreshAll]);
+
+  const handleCompleteTrip = useCallback(async (booking) => {
+    if (!window.confirm(`確定要完成 ${booking.passenger} 的行程嗎？`)) return;
+
+    try {
+      const res = await axios.post(`http://127.0.0.1:8000/api/rides/${booking.originalId}/complete/`);
+      
+      if (res.data.is_go_trip) {
+        alert('✅ 去程行程已完成！乘客端將收到回程預約提示。');
+      } else {
+        alert('✅ 行程已完成！');
+      }
+      handleRefreshAll();
+    } catch (err) {
+      console.error('[handleCompleteTrip] Error:', err);
+      alert('完成操作失敗：' + (err.response?.data?.error || err.message));
+    }
+  }, [handleRefreshAll]);
+
   // Auto-refresh when rides table changes in Supabase Realtime
   useRidesRealtime(handleRefreshAll);
 
@@ -872,7 +1098,10 @@ export default function Schedule() {
     
     const tRides = upcomingRides.filter(r => r.date === tStr);
     const datRides = upcomingRides.filter(r => r.date === datStr);
-    return [...tRides, ...datRides];
+    const combinedRides = [...tRides, ...datRides];
+    
+    // Sort vertically by fullDateTime so rides are ordered chronologically
+    return combinedRides.sort((a, b) => a.fullDateTime - b.fullDateTime);
   }, [upcomingRides]);
 
   const upcomingTitle = useMemo(() => {
@@ -957,7 +1186,7 @@ export default function Schedule() {
                 </p>
               </div>
             ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="flex flex-col gap-3">
                 {nearestUpcomingRides.map((booking) => (
                   <RideCard
                     key={booking.id}
@@ -965,6 +1194,7 @@ export default function Schedule() {
                     isHistory={false}
                     onHide={handleHideBooking}
                     onDetail={setSelectedBookingForDetail}
+                    onStartTrip={handleStartTrip}
                     variant="upcoming"
                   />
                 ))}
@@ -1359,6 +1589,8 @@ export default function Schedule() {
         <RideDetailModal
           booking={selectedBookingForDetail}
           onClose={() => setSelectedBookingForDetail(null)}
+          onStartTrip={handleStartTrip}
+          onCompleteTrip={handleCompleteTrip}
         />
       )}
       {showRouteMap && (

@@ -28,6 +28,8 @@ from reservation.views import (
     RideDetailView,
     RideListCreateView,
     RideRejectView,
+    RideStartView,
+    RideCompleteView,
     TeamDetailView,
     TeamDispatchReleaseView,
     TeamDispatchView,
@@ -138,6 +140,8 @@ urlpatterns = [
     ),
     path("rides/<int:ride_id>/accept/", RideAcceptView.as_view(), name="ride-accept"),
     path("rides/<int:ride_id>/reject/", RideRejectView.as_view(), name="ride-reject"),
+    path("rides/<int:ride_id>/start/", RideStartView.as_view(), name="ride-start"),
+    path("rides/<int:ride_id>/complete/", RideCompleteView.as_view(), name="ride-complete"),
     path(
         "ride-assignments/",
         RideAssignmentListCreateView.as_view(),

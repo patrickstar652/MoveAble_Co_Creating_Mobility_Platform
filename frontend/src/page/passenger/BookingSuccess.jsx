@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import dayjs from 'dayjs';
 import {
@@ -17,7 +17,8 @@ import {
     Users,
     Edit3,
     Package,
-    ShieldCheck
+    ShieldCheck,
+    Navigation
 } from "lucide-react";
 
 export default function BookingSuccess() {
@@ -27,30 +28,96 @@ export default function BookingSuccess() {
 
     // 控制折疊面板
     const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
+    
+    // 司機出發地地址
+    const [driverAddress, setDriverAddress] = useState("");
+
+    // 若有司機經緯度，反向解析為地址
+    useEffect(() => {
+        if (ride?.driver_location_lat && ride?.driver_location_lng) {
+            const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+            if (!apiKey) return;
+            fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${ride.driver_location_lat},${ride.driver_location_lng}&language=zh-TW&key=${apiKey}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === "OK" && data.results[0]) {
+                        let addr = data.results[0].formatted_address;
+                        // 稍微清理台灣郵遞區號
+                        addr = addr.replace("台灣", "").replace(/^\d{3,5}\s*/, "").trim();
+                        setDriverAddress(addr || data.results[0].formatted_address);
+                    }
+                })
+                .catch(err => console.log('Geocoding error:', err));
+        }
+    }, [ride?.driver_location_lat, ride?.driver_location_lng]);
 
     // 回滾保護
     if (!ride) {
         return <Navigate to="/booking/form" replace />;
     }
 
+    const isEnRoute = ride.status === 'en_route';
+
     return (
         <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex items-center justify-center p-5 pb-20">
             <div className="max-w-md w-full text-center space-y-6 pt-10">
-                {/* 成功圖示 */}
+                {/* 成功/前往中 圖示 */}
                 <div className="relative mx-auto w-24 h-24 mb-2">
-                    <div className="absolute inset-0 bg-emerald-200 rounded-full animate-ping opacity-20"></div>
-                    <div className="relative w-24 h-24 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center shadow-2xl shadow-emerald-200">
-                        <CheckCircle size={50} className="text-white" strokeWidth={2.5} />
+                    <div className={`absolute inset-0 rounded-full animate-ping opacity-20 ${isEnRoute ? 'bg-indigo-300' : 'bg-emerald-200'}`}></div>
+                    <div className={`relative w-24 h-24 rounded-full flex items-center justify-center shadow-2xl ${isEnRoute ? 'bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-indigo-200' : 'bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-emerald-200'}`}>
+                        {isEnRoute ? (
+                            <Navigation size={40} className="text-white animate-bounce" />
+                        ) : (
+                            <CheckCircle size={50} className="text-white" strokeWidth={2.5} />
+                        )}
                     </div>
                 </div>
 
                 {/* 標題 */}
                 <div>
-                    <h1 className="text-2xl font-black text-slate-900 tracking-tight">司機已確認派車！</h1>
+                    <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                        {isEnRoute ? "司機已出發前往上車地點！" : "司機已確認派車！"}
+                    </h1>
                     <p className="text-slate-500 font-bold mt-1">
                         訂單編號: {`RES-${String(ride.ride_id || ride.id).padStart(6, "0")}`}
                     </p>
                 </div>
+
+                {isEnRoute && (ride.departure_at || ride.estimated_arrival_at) && (
+                    <div className="bg-gradient-to-r from-indigo-50 to-indigo-100/50 rounded-3xl p-5 border-2 border-indigo-100 text-left relative overflow-hidden flex flex-col gap-4 shadow-sm">
+                        <div className="absolute top-0 right-0 p-4 opacity-10">
+                            <Navigation size={64} />
+                        </div>
+                        
+                        <div className="flex justify-between items-end">
+                            {ride.departure_at && (
+                                <div>
+                                    <div className="text-[10px] font-black uppercase text-indigo-400 tracking-widest mb-0.5 flex items-center gap-1.5"><Clock size={12}/> 司機出發時間</div>
+                                    <div className="text-lg font-black text-indigo-900">
+                                        {new Date(ride.departure_at).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })}
+                                    </div>
+                                </div>
+                            )}
+                            {ride.estimated_arrival_at && (
+                                <div className="text-right">
+                                    <div className="text-[10px] font-black uppercase text-indigo-400 tracking-widest mb-0.5 justify-end flex items-center gap-1.5"><MapPin size={12}/> 預計到達時間</div>
+                                    <div className="text-lg font-black text-indigo-900">
+                                        {new Date(ride.estimated_arrival_at).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" })}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {driverAddress && (
+                            <div className="pt-3 border-t border-indigo-200/50">
+                                <div className="text-[10px] font-black uppercase text-indigo-400 tracking-widest mb-1 flex items-center gap-1.5"><Car size={12}/> 目前位置</div>
+                                <div className="text-sm font-bold text-indigo-800 line-clamp-2">
+                                    {driverAddress}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* 司機資訊卡片 (重點突出) */}
                 <div className="bg-white rounded-3xl shadow-xl shadow-blue-100/50 border border-blue-50 overflow-hidden text-left relative">

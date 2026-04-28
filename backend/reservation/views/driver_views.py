@@ -389,6 +389,8 @@ class DriverOrdersView(APIView):
                 'passenger_home_address': ride.passenger.home_address if ride.passenger else None,
                 'passenger_health_condition': None,
                 'created_at': ride.created_at,
+                'departure_at': ride.departure_at,
+                'estimated_arrival_at': ride.estimated_arrival_at,
                 # -- Return trip outbound driver info --
                 'go_trip_driver_id': ride.parent_ride.driver.driver_id if (ride.ride_type == 'return' and ride.parent_ride and ride.parent_ride.driver) else None,
                 'go_trip_driver_name': ride.parent_ride.driver.driver_name if (ride.ride_type == 'return' and ride.parent_ride and ride.parent_ride.driver) else None,
@@ -425,6 +427,161 @@ class DriverOrdersView(APIView):
         return Response({
             'events': events,
             'kpi': kpi,
+        })
+
+
+# ==========================================
+# 3.1 司機出發 (行程開始)
+# ==========================================
+class RideStartView(APIView):
+    """POST /api/rides/<ride_id>/start/
+    司機按下出發按鈕，將狀態更新為 en_route，記錄出發時間。
+    可選接收 estimated_minutes 來計算預計到達時間。
+    """
+
+    def post(self, request, ride_id):
+        try:
+            ride = Rides.objects.select_related('passenger', 'passenger__user', 'driver', 'driver__user').get(ride_id=ride_id)
+        except Rides.DoesNotExist:
+            return Response({'error': '找不到此行程'}, status=404)
+
+        if ride.status not in ('scheduled', 'pending'):
+            return Response(
+                {'error': f'行程狀態為 {ride.status}，無法執行出發操作'},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+        ride.status = 'en_route'
+        ride.departure_at = now
+        ride.updated_at = now
+
+        # 計算預計到達時間（前端可傳入 estimated_minutes，否則預設 30 分鐘）
+        estimated_minutes = request.data.get('estimated_minutes')
+        if estimated_minutes:
+            try:
+                ride.estimated_arrival_at = now + timedelta(minutes=int(estimated_minutes))
+            except (TypeError, ValueError):
+                ride.estimated_arrival_at = now + timedelta(minutes=30)
+        else:
+            ride.estimated_arrival_at = now + timedelta(minutes=30)
+
+        ride.save(update_fields=['status', 'departure_at', 'estimated_arrival_at', 'updated_at'])
+
+        # Store Driver's location
+        lat = request.data.get('latitude')
+        lng = request.data.get('longitude')
+        if lat and lng and ride.driver:
+            from django.contrib.gis.geos import Point
+            try:
+                point = Point(float(lng), float(lat), srid=4326)
+                DriverStatus.objects.update_or_create(
+                    driver=ride.driver,
+                    defaults={
+                        'current_location': point,
+                        'is_online': True,
+                        'updated_at': now
+                    }
+                )
+            except (ValueError, TypeError) as e:
+                pass
+
+        # 發送通知給乘客
+        if ride.passenger and ride.passenger.user:
+            try:
+                driver_name = ride.driver.driver_name if ride.driver else '司機'
+                eta_str = ride.estimated_arrival_at.strftime('%H:%M') if ride.estimated_arrival_at else '約30分鐘後'
+                Notifications.objects.create(
+                    user=ride.passenger.user,
+                    type='driver_departed',
+                    title='🚗 司機已出發',
+                    message=f'{driver_name} 已於 {now.strftime("%H:%M")} 出發前往您的上車地點，預計 {eta_str} 抵達。',
+                    metadata={
+                        'ride_id': ride.ride_id,
+                        'departure_at': now.isoformat(),
+                        'estimated_arrival_at': ride.estimated_arrival_at.isoformat() if ride.estimated_arrival_at else None,
+                    },
+                    is_read=False,
+                    created_at=now,
+                )
+            except Exception as e:
+                print(f'[RideStartView] Notification error: {e}')
+
+        return Response({
+            'ride_id': ride.ride_id,
+            'status': ride.status,
+            'departure_at': ride.departure_at,
+            'estimated_arrival_at': ride.estimated_arrival_at,
+            'message': '已成功出發',
+        })
+
+
+# ==========================================
+# 3.2 司機行程完成
+# ==========================================
+class RideCompleteView(APIView):
+    """POST /api/rides/<ride_id>/complete/
+    司機按下行程完成按鈕。
+    如果是去程，會通知乘客可以預約回程。
+    """
+
+    def post(self, request, ride_id):
+        try:
+            ride = Rides.objects.select_related('passenger', 'passenger__user', 'driver').get(ride_id=ride_id)
+        except Rides.DoesNotExist:
+            return Response({'error': '找不到此行程'}, status=404)
+
+        if ride.status in ('completed', 'cancelled', 'abandoned'):
+            return Response(
+                {'error': f'行程狀態為 {ride.status}，無法完成'},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+        ride.status = 'completed'
+        ride.completed_at = now
+        ride.updated_at = now
+        ride.save(update_fields=['status', 'completed_at', 'updated_at'])
+
+        # 發送通知給乘客
+        if ride.passenger and ride.passenger.user:
+            try:
+                is_go_trip = ride.ride_type == 'go'
+                if is_go_trip:
+                    Notifications.objects.create(
+                        user=ride.passenger.user,
+                        type='ride_completed_return_available',
+                        title='✅ 去程已完成，是否需要回程？',
+                        message='您的去程行程已順利完成。如果需要回程服務，請點擊預約回程。',
+                        metadata={
+                            'ride_id': ride.ride_id,
+                            'ride_type': 'go',
+                            'can_book_return': True,
+                            'pickup_address': ride.dropoff_address,
+                            'dropoff_address': ride.pickup_address,
+                        },
+                        is_read=False,
+                        created_at=now,
+                    )
+                else:
+                    Notifications.objects.create(
+                        user=ride.passenger.user,
+                        type='ride_completed',
+                        title='✅ 行程已完成',
+                        message='您的行程已順利完成，感謝您的搭乘！',
+                        metadata={'ride_id': ride.ride_id},
+                        is_read=False,
+                        created_at=now,
+                    )
+            except Exception as e:
+                print(f'[RideCompleteView] Notification error: {e}')
+
+        return Response({
+            'ride_id': ride.ride_id,
+            'status': ride.status,
+            'completed_at': ride.completed_at,
+            'message': '行程已完成',
+            'is_go_trip': ride.ride_type == 'go',
         })
 
 
