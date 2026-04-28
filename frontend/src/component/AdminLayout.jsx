@@ -53,7 +53,7 @@ const AdminLayout = ({ children, title = "後台管理" }) => {
       label: "營運數據管理",
       items: [
         { label: "目的地分析", path: "/admin/analytics/destinations", icon: MapPin },
-        { label: "區域訂單分析", path: "/admin/analytics/regions", icon: BarChart3 },
+        { label: "小組訂單分析", path: "/admin/analytics/regions", icon: BarChart3 },
         { label: "乘客客群分析", path: "/admin/analytics/passengers", icon: PieChart },
         { label: "司機趟次分析", path: "/admin/analytics/drivers", icon: Activity },
       ],
@@ -76,9 +76,9 @@ const AdminLayout = ({ children, title = "後台管理" }) => {
       <nav className="sticky top-0 flex h-screen w-64 flex-col overflow-y-auto bg-slate-900 text-white shadow-xl">
         <div className="border-b border-slate-700 p-5">
           <div className="flex items-center gap-2">
-            <Shield size={24} className="text-blue-400" />
+
             <h2 className="text-lg font-black tracking-wide text-blue-400">
-              安心搭車行
+              無障礙行動服務共創平台
             </h2>
           </div>
           <p className="mt-1 text-xs text-slate-500">後台管理系統</p>
@@ -99,11 +99,10 @@ const AdminLayout = ({ children, title = "後台管理" }) => {
                     <button
                       key={item.path}
                       onClick={() => navigate(item.path)}
-                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-all ${
-                        active
-                          ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20"
-                          : "text-slate-400 hover:bg-slate-800 hover:text-white"
-                      }`}
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-all ${active
+                        ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20"
+                        : "text-slate-400 hover:bg-slate-800 hover:text-white"
+                        }`}
                     >
                       <Icon size={18} />
                       <span className="font-medium">{item.label}</span>

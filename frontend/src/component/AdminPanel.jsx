@@ -80,7 +80,7 @@ const moduleGroups = [
         path: "/admin/analytics/destinations",
       },
       {
-        title: "區域訂單分析",
+        title: "小組訂單分析",
         desc: "查看各行政區的訂單數量變化與營收趨勢。",
         icon: BarChart3,
         color: "from-slate-500 to-slate-600",

@@ -7,6 +7,7 @@ import {
     MapPin, UserPlus, AlertCircle, ChevronRight, UserCircle
 } from 'lucide-react';
 import PassengerModal from '../component/PassengerModal';
+import PrivacyPolicyModal from '../component/PrivacyPolicyModal';
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
 
@@ -40,6 +41,7 @@ export default function Register() {
     const [passengers, setPassengers] = useState([]);
     const [editingPassenger, setEditingPassenger] = useState(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
 
 
     const [touched, setTouched] = useState({
@@ -314,7 +316,7 @@ export default function Register() {
                                     onChange={(e) => updateContact('privacyAgreed', e.target.checked)}
                                 />
                                 <span className="text-sm font-bold text-slate-600 select-none">
-                                    我已詳閱並同意 <a href="#" className="text-blue-600 hover:underline">個資保護聲明</a> 與服務條款
+                                    我已詳閱並同意 <button type="button" onClick={(e) => { e.preventDefault(); setIsPrivacyModalOpen(true); }} className="text-blue-600 hover:underline">個資保護聲明</button> 與服務條款
                                 </span>
                             </label>
                         </div>
@@ -417,6 +419,12 @@ export default function Register() {
                 onSave={handleAddPassenger}
                 initialData={editingPassenger}
                 contactInfo={{ name: contact.name, phone: contact.phone }}
+            />
+
+            {/* Modal: Privacy Policy */}
+            <PrivacyPolicyModal
+                isOpen={isPrivacyModalOpen}
+                onClose={() => setIsPrivacyModalOpen(false)}
             />
         </div>
     );

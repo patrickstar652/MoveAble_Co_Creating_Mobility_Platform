@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-    Car, Briefcase, RefreshCcw, ArrowRight, Star, Shield, 
+import {
+    Car, Briefcase, RefreshCcw, ArrowRight, Star, Shield,
     Clock, User, ChevronRight, Users, BarChart3, Settings
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -57,7 +57,7 @@ export default function PlatformHome() {
             </div>
 
             <main className="relative z-10 px-6 py-8 max-w-7xl mx-auto w-full flex flex-col gap-6">
-                
+
                 {/* 1. Hero Section */}
                 <header className="text-center space-y-4 max-w-3xl mx-auto animate-in fade-in slide-in-from-top-4 duration-700 mt-2 mb-2">
                     <h1 className="text-4xl md:text-6xl font-black tracking-tight text-slate-900 leading-tight">
@@ -89,14 +89,14 @@ export default function PlatformHome() {
 
                 {/* 2. Main Content Split View (Side by Side) */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch h-full">
-                    
+
                     {/* 左側：前台服務 (Frontend Zone) */}
                     <div className="lg:col-span-8 bg-white/40 backdrop-blur-sm rounded-[2.5rem] p-6 lg:p-8 border border-white shadow-sm flex flex-col justify-center animate-in slide-in-from-left-8 duration-700 delay-150 relative">
                         <div className="flex items-center gap-4 mb-6">
                             <h2 className="text-2xl font-black text-slate-800">前台服務</h2>
                             <div className="flex-1 h-px bg-gradient-to-r from-blue-200 to-transparent"></div>
                         </div>
-                        
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             {/* Module 1: 安心搭車行 */}
                             <button onClick={() => navigate(isLoggedIn ? '/booking' : '/login')} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-xl hover:border-blue-300 transition-all text-center group flex flex-col items-center hover:-translate-y-1">
@@ -116,7 +116,7 @@ export default function PlatformHome() {
                                 </div>
                                 <h3 className="text-xl font-black text-slate-900 group-hover:text-emerald-700 transition-colors">司機工作台</h3>
                                 <p className="text-slate-500 text-xs font-bold mt-2 leading-relaxed">
-                                    接單管理 / 行程管理<br/>司機小組
+                                    接單管理 / 行程管理<br />司機小組
                                 </p>
                             </button>
 
@@ -127,7 +127,7 @@ export default function PlatformHome() {
                                 </div>
                                 <h3 className="text-xl font-black text-slate-900 group-hover:text-amber-700 transition-colors">加值服務</h3>
                                 <p className="text-slate-500 text-xs font-bold mt-2 leading-relaxed">
-                                    我要加一 / 購買紀錄<br/>我要許願 / 我要加購
+                                    我要加一 / 購買紀錄<br />我要許願 / 我要加購
                                 </p>
                             </button>
 
@@ -147,7 +147,7 @@ export default function PlatformHome() {
                     {/* 右側：後台管理系統 (Backend Zone) */}
                     <div className="lg:col-span-4 bg-slate-900 rounded-[2.5rem] p-6 lg:p-8 shadow-2xl relative overflow-hidden flex flex-col animate-in slide-in-from-right-8 duration-700 delay-300">
                         <div className="absolute top-0 right-0 w-48 h-48 bg-slate-800 rounded-full blur-[60px] -mr-10 -mt-10 pointer-events-none"></div>
-                        
+
                         <div className="relative z-10 flex flex-col h-full">
                             <div className="flex items-center justify-between mb-6 border-b border-slate-700/50 pb-4">
                                 <h2 className="text-2xl font-black text-white">後台管理系統</h2>
@@ -162,10 +162,10 @@ export default function PlatformHome() {
                                     <div className="flex-1">
                                         <h3 className="text-lg font-bold text-slate-100">乘客管理</h3>
                                         <p className="text-slate-400 text-xs mt-1 leading-relaxed">
-                                            乘客資料管理<br/>加值服務管理
+                                            乘客資料管理<br />加值服務管理
                                         </p>
                                     </div>
-                                    <ChevronRight size={18} className="text-slate-500 group-hover:text-white transition-colors"/>
+                                    <ChevronRight size={18} className="text-slate-500 group-hover:text-white transition-colors" />
                                 </button>
 
                                 {/* Backend Module 2 */}
@@ -176,10 +176,10 @@ export default function PlatformHome() {
                                     <div className="flex-1">
                                         <h3 className="text-lg font-bold text-slate-100">司機管理</h3>
                                         <p className="text-slate-400 text-xs mt-1 leading-relaxed">
-                                            司機資料管理<br/>小組與區域管理<br/>乘車訂單管理
+                                            司機資料管理<br />小組與區域管理<br />乘車訂單管理
                                         </p>
                                     </div>
-                                    <ChevronRight size={18} className="text-slate-500 group-hover:text-white transition-colors"/>
+                                    <ChevronRight size={18} className="text-slate-500 group-hover:text-white transition-colors" />
                                 </button>
 
                                 {/* Backend Module 3 */}
@@ -190,10 +190,10 @@ export default function PlatformHome() {
                                     <div className="flex-1">
                                         <h3 className="text-lg font-bold text-slate-100">營運數據管理</h3>
                                         <p className="text-slate-400 text-xs mt-1 leading-relaxed">
-                                            目的地 / 區域分析<br/>客群 / 趟次分析
+                                            目的地 / 小組訂單分析<br />客群 / 趟次分析
                                         </p>
                                     </div>
-                                    <ChevronRight size={18} className="text-slate-500 group-hover:text-white transition-colors"/>
+                                    <ChevronRight size={18} className="text-slate-500 group-hover:text-white transition-colors" />
                                 </button>
                             </div>
 
