@@ -16,6 +16,7 @@ import {
   PieChart,
   Activity,
   LogOut,
+  Box,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -56,6 +57,7 @@ const AdminLayout = ({ children, title = "後台管理" }) => {
         { label: "小組訂單分析", path: "/admin/analytics/regions", icon: BarChart3 },
         { label: "乘客客群分析", path: "/admin/analytics/passengers", icon: PieChart },
         { label: "司機趟次分析", path: "/admin/analytics/drivers", icon: Activity },
+        { label: "加值服務分析", path: "/admin/analytics/value", icon: Box },
       ],
     },
   ];

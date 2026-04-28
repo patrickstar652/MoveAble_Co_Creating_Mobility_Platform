@@ -299,8 +299,8 @@ def to_current_timezone(value):
     if value is None:
         return None
     if timezone.is_aware(value):
-        return timezone.localtime(value)
-    return timezone.make_aware(value, timezone.get_current_timezone())
+        return timezone.localtime(value, timezone.get_default_timezone())
+    return timezone.make_aware(value, timezone.get_default_timezone())
 
 
 # ==========================================
@@ -449,6 +449,14 @@ class RideStartView(APIView):
         if ride.status not in ('scheduled', 'pending'):
             return Response(
                 {'error': f'行程狀態為 {ride.status}，無法執行出發操作'},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
+
+        # 行程若不是當日行程，不可出發
+        today = timezone.localtime().date()
+        if ride.ride_date.date() != today:
+             return Response(
+                {'error': f'此行程日期為 {ride.ride_date.strftime("%Y-%m-%d")}，非今日行程，無法執行出發操作'},
                 status=http_status.HTTP_400_BAD_REQUEST,
             )
 
@@ -729,6 +737,7 @@ class TeamDispatchView(APIView):
                     Q(passenger__preferred_driver__team_id=leader.team_id)
                 )
                 .exclude(Exists(active_driver_assignment_sub)) # 排除已經派出去且有司機正在處理的
+                .exclude(Exists(released_by_current_team_sub)) # 排除本組已經釋出的
                 .select_related(*common_select)
                 .defer('pickup_location', 'dropoff_location')
             )
@@ -785,9 +794,9 @@ class TeamDispatchView(APIView):
                     order_data = {
                         'id': ride.ride_id,
                         'order_type': order_type,
-                        'date': ride.ride_date.date() if ride.ride_date else None,
-                        'time': ride.ride_date.time() if ride.ride_date else None,
-                        'created_at': ride.created_at,
+                        'date': timezone.localtime(ride.ride_date, timezone.get_default_timezone()).date() if ride.ride_date else None,
+                        'time': timezone.localtime(ride.ride_date, timezone.get_default_timezone()).time() if ride.ride_date else None,
+                        'created_at': timezone.localtime(ride.created_at, timezone.get_default_timezone()) if ride.created_at else None,
                         'pickup': ride.pickup_address,
                         'pickup_lat': pickup_lat,
                         'pickup_lng': pickup_lng,
@@ -859,8 +868,6 @@ class TeamDispatchView(APIView):
             return_orders = serialize_rides(return_rides, 'return_trip')
 
             # ----- 取得今日所有組員的行程 -----
-            from django.utils import timezone
-            from datetime import timedelta
             try:
                 today = timezone.localtime().date()
             except Exception:
@@ -1131,7 +1138,7 @@ class TeamDispatchView(APIView):
                             user_id=target_driver.user_id,
                             type='dr_assigned',
                             title='您有一筆新的回程行程' if assign_type == 'return_trip' else '您有一筆新的行程 (組長指派)',
-                            message=f"請確認行程：{ride.ride_date}",
+                            message=f"行程已加入您的行事曆：{ride.ride_date}",
                             metadata={'ride_id': ride.ride_id},
                             is_read=False,
                             created_at=timezone.now(),
@@ -1424,9 +1431,14 @@ class TeamDispatchReleaseView(APIView):
                     assignment_type=LEADER_CLAIM_ASSIGNMENT_TYPE,
                     status='accepted',
                 ).order_by('-created_at').first()
-                if ride.team_id != leader.team_id:
+                is_natively_ours = (
+                    ride.team_id == leader.team_id or 
+                    (ride.passenger and ride.passenger.preferred_driver and ride.passenger.preferred_driver.team_id == leader.team_id)
+                )
+                if not is_natively_ours and not active_claim:
                     return Response({'error': '此訂單目前不在您的小組名下'}, status=409)
-                if release_type == 'new_match' and not active_claim:
+                
+                if release_type == 'new_match' and not active_claim and not is_natively_ours:
                     return Response({'error': '請先由組長拿下這筆訂單後再釋出'}, status=409)
                 if ride.assigned_driver_at:
                     return Response({'error': '此訂單已有司機正式接單，無法釋出'}, status=409)
@@ -1575,7 +1587,8 @@ class DriverSelfRideCreateView(APIView):
         from datetime import datetime as dt
         try:
             ride_datetime = timezone.make_aware(
-                dt.strptime(f'{date}T{time_str}', '%Y-%m-%dT%H:%M')
+                dt.strptime(f'{date}T{time_str}', '%Y-%m-%dT%H:%M'),
+                timezone.get_default_timezone()
             )
         except ValueError:
             return Response({'error': '日期/時間格式不正確'}, status=400)

@@ -38,5 +38,4 @@ from reservation.views.admin_views import (
     AdminPassengerUpdateView,
     AdminPassengerToggleStatusView,
     AdminPassengerRidesView,
-    AdminPassengerAuditLogsView,
 )

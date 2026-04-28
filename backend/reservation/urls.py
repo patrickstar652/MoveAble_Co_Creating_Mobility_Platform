@@ -52,7 +52,6 @@ from reservation.views.admin_views import (
     AdminPassengerToggleStatusView,
     AdminPassengerUpdateView,
     AdminPassengerRidesView,
-    AdminPassengerAuditLogsView,
     AdminRideAssignView,
     AdminRideCancelView,
     AdminRideCreateView,
@@ -60,7 +59,9 @@ from reservation.views.admin_views import (
     AdminRideListView,
     AdminRideUpdateView,
     AdminDestinationAnalysisView,
-    RegionalAnalysisView
+    RegionalAnalysisView,
+    value_added_stats,
+    team_analytics
 )
 
 
@@ -253,11 +254,6 @@ urlpatterns = [
         AdminPassengerRidesView.as_view(),
         name="admin-passenger-rides",
     ),
-    path(
-        "admin/passengers/<int:passenger_id>/audit-logs/",
-        AdminPassengerAuditLogsView.as_view(),
-        name="admin-passenger-audit-logs",
-    ),
 
     # Notifications
     path("notifications/", NotificationListView.as_view(), name="notifications"),
@@ -265,4 +261,6 @@ urlpatterns = [
     
     # Logic 8.2: Regional Order Analysis (Baru)
     path('admin/analysis/regional-orders/', RegionalAnalysisView.as_view(), name='admin-regional-orders'),
+    path('admin/value-added-stats/', value_added_stats, name='value-added-stats'),
+    path('team-analytics/', team_analytics, name='team-analytics'),
 ]

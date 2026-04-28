@@ -26,7 +26,6 @@ const MOCK_TEAMS = [
 ];
 
 export default function AdminDriverManagement() {
-  const [activeTab, setActiveTab] = useState('list');
   const [drivers, setDrivers] = useState([]);
   const [teams, setTeams] = useState(MOCK_TEAMS);
   const [loading, setLoading] = useState(true);
@@ -36,7 +35,6 @@ export default function AdminDriverManagement() {
 
   // Modal states
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showTransferModal, setShowTransferModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState({ isOpen: false, driver: null });
   const [selectedDriver, setSelectedDriver] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
@@ -44,10 +42,6 @@ export default function AdminDriverManagement() {
     driver_name: '', phone: '', team_id: '', plate_number: '',
     gender: '', is_team_leader: false, has_stair_climber: false, notes: '', id_number: '',
   });
-
-  // Transfer state
-  const [transferTeamId, setTransferTeamId] = useState('');
-  const [transferWarnings, setTransferWarnings] = useState([]);
 
   useEffect(() => {
     fetchDrivers();
@@ -158,31 +152,6 @@ export default function AdminDriverManagement() {
     setShowEditModal(false);
   };
 
-  // Transfer
-  const openTransferModal = (driver) => {
-    setSelectedDriver(driver);
-    setTransferTeamId('');
-    setTransferWarnings([]);
-    setShowTransferModal(true);
-  };
-
-  const handleTransfer = async () => {
-    if (!transferTeamId) return alert('請選擇目標組別');
-    try {
-      const res = await axios.post(`${API_BASE}/admin/drivers/${selectedDriver.driver_id}/transfer/`, { new_team_id: transferTeamId });
-      const result = res.data;
-      if (result.warnings?.length) {
-        setTransferWarnings(result.warnings);
-      }
-    } catch { /* mock */ }
-    setDrivers(prev => prev.map(d =>
-      d.driver_id === selectedDriver.driver_id
-        ? { ...d, team_id: Number(transferTeamId), team_code: teams.find(t => t.team_id == transferTeamId)?.team_code || null, is_team_leader: false }
-        : d
-    ));
-    if (!transferWarnings.length) setShowTransferModal(false);
-  };
-
   // Toggle account
   const handleToggleAccountClick = (driver) => {
     setShowConfirmModal({ isOpen: true, driver });
@@ -209,10 +178,6 @@ export default function AdminDriverManagement() {
     return 'text-red-600 bg-red-50';
   };
 
-  const tabs = [
-    { key: 'list', label: '查詢司機', icon: Search },
-    { key: 'add', label: '新增司機', icon: Plus },
-  ];
 
   if (loading) {
     return (
@@ -226,25 +191,20 @@ export default function AdminDriverManagement() {
 
   return (
     <AdminLayout title="司機資料管理">
-      {/* Tabs */}
-      <div className="mb-6">
-        <div className="inline-flex bg-slate-100 p-1.5 rounded-xl gap-1">
-          {tabs.map(t => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.key}
-                onClick={() => { setActiveTab(t.key); if (t.key === 'add') openEditModal(null); }}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all ${
-                  activeTab === t.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <Icon size={18} />
-                {t.label}
-              </button>
-            );
-          })}
+      {/* Header Actions */}
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex gap-2 p-1 bg-slate-200/50 rounded-xl">
+          <button className="px-6 py-2.5 rounded-lg text-sm font-bold bg-white text-slate-900 shadow-sm">
+            查詢司機
+          </button>
         </div>
+        <button
+          onClick={() => openEditModal(null)}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-white text-sm font-bold shadow hover:bg-blue-700 transition-colors"
+        >
+          <Plus size={18} />
+          新增司機
+        </button>
       </div>
 
       {/* Stats */}
@@ -392,12 +352,6 @@ export default function AdminDriverManagement() {
                             >
                               <Edit3 size={14} />編輯資料
                             </button>
-                            <button 
-                              onClick={(e) => { e.stopPropagation(); openTransferModal(driver); }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-purple-200 text-purple-700 bg-purple-50 hover:bg-purple-100 text-xs font-bold transition-colors shadow-sm"
-                            >
-                              <ArrowRightLeft size={14} />換組
-                            </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); handleToggleAccountClick(driver); }}
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors shadow-sm ${
@@ -502,48 +456,6 @@ export default function AdminDriverManagement() {
         </div>
       )}
 
-      {/* ==================== Transfer Modal ==================== */}
-      {showTransferModal && selectedDriver && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 p-6">
-              <h2 className="text-xl font-bold text-slate-900">司機換組</h2>
-              <button onClick={() => setShowTransferModal(false)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100"><X size={20} /></button>
-            </div>
-
-            <div className="p-6 space-y-5">
-              <div className="rounded-lg bg-slate-50 p-4 border border-slate-200">
-                <p className="text-sm text-slate-500">司機</p>
-                <p className="font-bold text-slate-900">{selectedDriver.driver_name}</p>
-                <p className="text-sm text-slate-500 mt-1">目前組別：{selectedDriver.team_code || '未分組'}</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-slate-700">新組別</label>
-                <select value={transferTeamId} onChange={e => setTransferTeamId(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 outline-none">
-                  <option value="">請選擇新組別</option>
-                  {teams.filter(t => t.team_id !== selectedDriver.team_id).map(t => (
-                    <option key={t.team_id} value={t.team_id}>{t.team_code} ({t.district_name})</option>
-                  ))}
-                </select>
-              </div>
-
-              {transferWarnings.length > 0 && (
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
-                  {transferWarnings.map((w, i) => (
-                    <p key={i} className="text-sm text-amber-700 font-medium">⚠️ {w}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-3 border-t border-slate-100 p-6 bg-slate-50 rounded-b-2xl">
-              <button onClick={() => setShowTransferModal(false)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">取消</button>
-              <button onClick={handleTransfer} className="rounded-lg bg-purple-600 px-6 py-2 text-sm font-medium text-white hover:bg-purple-700 shadow-sm">確認換組</button>
-            </div>
-          </div>
-        </div>
-      )}
       {/* ==================== Confirm Modal ==================== */}
       {showConfirmModal.isOpen && showConfirmModal.driver && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">

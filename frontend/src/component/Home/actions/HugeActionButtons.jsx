@@ -96,7 +96,7 @@ const HugeActionButtons = () => {
                 </div>
             </button>
 
-            {/* 行程記錄 */}
+            {/* 行程管理 */}
             <button
                 onClick={() => navigate('/history')}
                 className="col-span-1 bg-indigo-500 text-white p-5 rounded-3xl shadow-xl shadow-indigo-200 active:scale-95 transition-all flex flex-col justify-between h-64 relative overflow-hidden group"

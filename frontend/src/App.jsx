@@ -32,6 +32,7 @@ import Destinations from "./page/Manager/Destinations.jsx";
 import Regions from "./page/Manager/Regions.jsx";
 import Passengers from "./page/Manager/Passengers.jsx";
 import Drivers from "./page/Manager/Drivers.jsx";
+import ValueAdded from "./page/Manager/Value.jsx";
 
 // ========== 共用 ==========
 import PlatformHome from "./page/PlatformHome.jsx";
@@ -166,6 +167,10 @@ const router = createBrowserRouter([
   {
     path: "/admin/analytics/drivers",
     element: <Drivers />,
+  },
+  {
+    path: "/admin/analytics/value",
+    element: <ValueAdded />,
   },
 ]);
 

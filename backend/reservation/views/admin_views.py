@@ -2,12 +2,15 @@ from rest_framework import generics, status as http_status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Sum, DecimalField
+from django.db.models.functions import Coalesce
+from django.http import JsonResponse
 from datetime import datetime
 
 from reservation.models import (
     Drivers, Users, Teams, Districts, Passengers,
     Rides, RideAssignments, Notifications, DriverStatus, Companions,
+    BuyRecord, Products, WishItems
 )
 from reservation.serializers import NotificationSerializer
 
@@ -21,8 +24,8 @@ def parse_ride_datetime(value):
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
 
     if timezone.is_aware(parsed):
-        return timezone.localtime(parsed, timezone.get_current_timezone())
-    return timezone.make_aware(parsed, timezone.get_current_timezone())
+        return timezone.localtime(parsed, timezone.get_default_timezone())
+    return timezone.make_aware(parsed, timezone.get_default_timezone())
 
 
 # ==========================================
@@ -370,7 +373,7 @@ class AdminRideListView(APIView):
                 'passenger_phone': r.passenger.user.phone_number if r.passenger and r.passenger.user else None,
                 'pickup_address': r.pickup_address,
                 'dropoff_address': r.dropoff_address,
-                'ride_date': r.ride_date,
+                'ride_date': timezone.localtime(r.ride_date, timezone.get_default_timezone()) if r.ride_date else None,
                 'ride_purpose': r.ride_purpose,
                 'is_subsidized': r.is_subsidized,
                 'driver_name': r.driver.driver_name if r.driver else None,
@@ -379,7 +382,7 @@ class AdminRideListView(APIView):
                 'ride_type': r.ride_type,
                 'need_stair': r.need_stair,
                 'note': r.note,
-                'created_at': r.created_at,
+                'created_at': timezone.localtime(r.created_at, timezone.get_default_timezone()) if r.created_at else None,
             })
 
         return Response(data)
@@ -433,7 +436,7 @@ class AdminRideDetailView(APIView):
             'dropoff_address': r.dropoff_address,
             'pickup_description': r.pickup_description,
             'dropoff_description': r.dropoff_description,
-            'ride_date': r.ride_date,
+            'ride_date': timezone.localtime(r.ride_date, timezone.get_default_timezone()) if r.ride_date else None,
             'ride_purpose': r.ride_purpose,
             'ride_type': r.ride_type,
             'need_stair': r.need_stair,
@@ -457,10 +460,10 @@ class AdminRideDetailView(APIView):
 
         status_data = {
             'status': r.status,
-            'created_at': r.created_at,
-            'updated_at': r.updated_at,
-            'assigned_driver_at': r.assigned_driver_at,
-            'completed_at': r.completed_at,
+            'created_at': timezone.localtime(r.created_at, timezone.get_default_timezone()) if r.created_at else None,
+            'updated_at': timezone.localtime(r.updated_at, timezone.get_default_timezone()) if r.updated_at else None,
+            'assigned_driver_at': timezone.localtime(r.assigned_driver_at, timezone.get_default_timezone()) if r.assigned_driver_at else None,
+            'completed_at': timezone.localtime(r.completed_at, timezone.get_default_timezone()) if r.completed_at else None,
             'status_log': status_log,
         }
 
@@ -708,8 +711,9 @@ class AdminRideAssignView(APIView):
             driver=driver,
             team=driver.team,
             assignment_type='new_match',
-            status='pending',
+            status='accepted',
             created_at=timezone.now(),
+            responded_at=timezone.now(),
         )
 
         ride.driver = driver
@@ -726,7 +730,7 @@ class AdminRideAssignView(APIView):
                     user_id=driver.user_id,
                     type='dr_assigned',
                     title='管理者指派了一筆新行程',
-                    message=f'行程 #{ride.ride_id}，請確認是否接單。',
+                    message=f'行程 #{ride.ride_id} 已加入您的行事曆。',
                     metadata={'ride_id': ride.ride_id},
                     is_read=False,
                     created_at=timezone.now(),
@@ -1011,20 +1015,20 @@ class AdminPassengerUpdateView(APIView):
                             companion_phone_number=data.get('companion_phone', ''),
                         )
 
-            # Scenario 6: 寫入長照異動紀錄
-            if ltc_changed:
-                from reservation.models import PassengerAuditLogs
-                PassengerAuditLogs.objects.create(
-                    passenger=p,
-                    action_type='ltc_eligibility_change',
-                    changed_fields={
-                        'is_ltc_eligible': {
-                            'old': old_ltc,
-                            'new': bool(data['is_ltc_eligible'])
-                        }
-                    },
-                    action_by=getattr(request, 'user', None) if request.user.is_authenticated else None
-                )
+            # Scenario 6: 寫入長照異動紀錄 (DEACTIVATED)
+            # if ltc_changed:
+            #     from reservation.models import PassengerAuditLogs
+            #     PassengerAuditLogs.objects.create(
+            #         passenger=p,
+            #         action_type='ltc_eligibility_change',
+            #         changed_fields={
+            #             'is_ltc_eligible': {
+            #                 'old': old_ltc,
+            #                 'new': bool(data['is_ltc_eligible'])
+            #             }
+            #         },
+            #         action_by=getattr(request, 'user', None) if request.user.is_authenticated else None
+            #     )
 
             return Response({'status': 'success'})
         except Passengers.DoesNotExist:
@@ -1059,23 +1063,6 @@ class AdminPassengerRidesView(APIView):
             return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 # ---------- 6.1.3 異動紀錄查詢 (Scenario 6) ----------
-class AdminPassengerAuditLogsView(APIView):
-    def get(self, request, passenger_id):
-        try:
-            from reservation.models import PassengerAuditLogs
-            logs = PassengerAuditLogs.objects.filter(
-                passenger_id=passenger_id
-            ).order_by('-created_at')
-            data = [{
-                'log_id': log.log_id,
-                'action_type': log.action_type,
-                'changed_fields': log.changed_fields,
-                'created_at': log.created_at,
-                'action_by': log.action_by.user_name if log.action_by else '管理員'
-            } for log in logs]
-            return Response(data)
-        except Exception as e:
-            return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 # ---------- 6.1.3 停用/啟用帳號 ----------
 class AdminPassengerToggleStatusView(APIView):
@@ -1172,6 +1159,109 @@ class RegionalAnalysisView(APIView):
             })
 
         return Response(results, status=http_status.HTTP_200_OK)
+
+
+
+def value_added_stats(request):
+    try:
+        # 1. Calculate Core Metrics
+        # Aggregate total revenue and order count to minimize database hits
+        stats_data = BuyRecord.objects.aggregate(
+            total_rev=Coalesce(Sum('total_price'), 0, output_field=DecimalField()),
+            total_cnt=Count('buy_record_id')
+        )
+        
+        total_orders = stats_data['total_cnt']
+        total_revenue = stats_data['total_rev']
+
+        # 2. Logistics & Order Status Processing
+        # Group data by order_status to show progress in frontend bars
+        shipping_status_raw = list(
+            BuyRecord.objects.values('order_status')
+            .annotate(count=Count('buy_record_id'))
+        )
+
+        # Calculate Fulfillment Rate
+        # We exclude orders that are not successful (Pending, Cancelled, or Failed)
+        completed_orders = 0
+        # Added 'Failed' and '失敗' to ensure accuracy
+        excluded_statuses = [
+            'Pending', 'Cancelled', 'Canceled', 'Failed', 
+            '待付款', '已取消', '失敗'
+        ]
+        
+        for item in shipping_status_raw:
+            if item['order_status'] not in excluded_statuses:
+                completed_orders += item['count']
+        
+        fulfillment_rate = (completed_orders / total_orders * 100) if total_orders > 0 else 0
+
+        # 3. Top Selling Products
+        # Retrieve the top 5 products based on total quantity sold
+        top_records = BuyRecord.objects.values('product_id').annotate(
+            total_sold=Coalesce(Sum('amount'), 0, output_field=DecimalField())
+        ).order_by('-total_sold')[:10]
+        
+        formatted_products = []
+        for record in top_records:
+            try:
+                product = Products.objects.get(product_id=record['product_id'])
+                formatted_products.append({
+                    "product_name": product.product_name,
+                    "total_sold": float(record['total_sold'])
+                })
+            except Products.DoesNotExist:
+                # Silently skip if the product ID no longer exists in the Products table
+                continue
+
+        # 4. Wishlist Trends
+        # Fetch top 3 items customers are wishing for
+        top_wishes_query = WishItems.objects.all().order_by('-wish_count')[:3]
+        
+        formatted_wishes = [
+            {
+                "wish_name": wish.wish_title, 
+                "wish_count": wish.wish_count
+            } for wish in top_wishes_query
+        ]
+
+        # 5. Final JSON Response
+        return JsonResponse({
+            "stats": {
+                "totalRevenue": f"NT$ {float(total_revenue):,}",
+                "orderCount": total_orders,
+                "fulfillmentRate": round(fulfillment_rate, 1),
+                "pendingWishes": WishItems.objects.count()
+            },
+            "shippingStatus": shipping_status_raw,
+            "topProducts": formatted_products,
+            "topWishes": formatted_wishes
+        })
+
+    except Exception as e:
+        # Provide the error message for debugging purposes
+        return JsonResponse({"error_message": str(e)}, status=500)
+
+
+def team_analytics(request):
+    try:
+        teams = Teams.objects.all()
+        results = []
+        for team in teams:
+            driver_count = Drivers.objects.filter(team=team).count()
+            total_orders = Rides.objects.filter(team=team).count()
+            completed_orders = Rides.objects.filter(team=team, status='completed').count()
+            
+            results.append({
+                'team_id': team.team_id,
+                'team_code': team.team_code,
+                'driver_count': driver_count,
+                'total_orders': total_orders,
+                'completed_orders': completed_orders
+            })
+        return JsonResponse(results, safe=False)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
 
 
 # ==========================================

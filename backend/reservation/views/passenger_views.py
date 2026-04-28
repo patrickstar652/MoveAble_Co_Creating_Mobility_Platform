@@ -110,7 +110,10 @@ class RideListCreateView(generics.ListCreateAPIView):
 
         status_param = self.request.query_params.get('status')
         if status_param:
-            queryset = queryset.filter(status=status_param)
+            if status_param == 'in_progress':
+                queryset = queryset.filter(status__in=['en_route', 'arrived', 'in_progress'])
+            else:
+                queryset = queryset.filter(status=status_param)
 
         team_id = self.request.query_params.get('team_id')
         if team_id:

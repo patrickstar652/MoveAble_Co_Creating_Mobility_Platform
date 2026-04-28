@@ -535,7 +535,6 @@ export default function AdminPassengerManagement() {
               {[
                 { key: 'info', label: '基本資料' },
                 { key: 'rides', label: '搭乘紀錄' },
-                { key: 'audit', label: '異動紀錄' },
               ].map(tab => (
                 <button
                   key={tab.key}
@@ -699,45 +698,6 @@ export default function AdminPassengerManagement() {
                 </div>
               )}
 
-              {/* ===== Tab 3: 異動紀錄 (Scenario 6) ===== */}
-              {detailTab === 'audit' && (
-                <div>
-                  {detailAuditLogs === null ? (
-                    <div className="p-8 text-center text-slate-400">載入中...</div>
-                  ) : detailAuditLogs.length === 0 ? (
-                    <div className="p-8 text-center text-slate-400">此乘客目前無異動紀錄</div>
-                  ) : (
-                    <div className="space-y-4">
-                      {detailAuditLogs.map(log => (
-                        <div key={log.log_id} className="flex gap-4 items-start p-4 bg-slate-50 rounded-xl border border-slate-200">
-                          <div className="mt-1 h-3 w-3 shrink-0 rounded-full bg-blue-500" />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <span className="text-sm font-bold text-slate-800">
-                                {log.action_type === 'ltc_eligibility_change' ? '長照資格異動' : log.action_type}
-                              </span>
-                              <span className="text-xs text-slate-400">{formatDate(log.created_at)}</span>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-1">操作人：{log.action_by}</p>
-                            {log.changed_fields && (
-                              <div className="mt-2 p-3 bg-white rounded-lg border border-slate-100 text-xs">
-                                {Object.entries(log.changed_fields).map(([field, values]) => (
-                                  <div key={field} className="flex items-center gap-2 py-1">
-                                    <span className="font-bold text-slate-600">{field === 'is_ltc_eligible' ? '長照資格' : field}：</span>
-                                    <span className="text-red-500 line-through">{String(values.old === true ? '是' : values.old === false ? '否' : values.old)}</span>
-                                    <span className="text-slate-400">→</span>
-                                    <span className="text-emerald-600 font-bold">{String(values.new === true ? '是' : values.new === false ? '否' : values.new)}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
 
             <div className="border-t p-6 bg-slate-50 rounded-b-2xl">

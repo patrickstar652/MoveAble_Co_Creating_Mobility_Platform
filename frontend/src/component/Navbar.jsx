@@ -59,14 +59,13 @@ const getContactText = (user) =>
 const passengerNavItems = [
   { label: "首頁", path: "/booking", icon: Home },
   { label: "預約搭車", path: "/booking/form", icon: Car },
-  { label: "行程紀錄", path: "/history", icon: FileText },
+  { label: "行程管理", path: "/history", icon: FileText },
   { label: "加值服務", path: "/value-added", icon: ShoppingBag },
 ];
 
 const navItemsByRole = {
   [PASSENGER_ROLE_ID]: passengerNavItems,
   [DRIVER_ROLE_ID]: [
-    { label: "接單管理", path: "/driver/dispatch", icon: ClipboardList },
     { label: "行程管理", path: "/driver/schedule", icon: Calendar },
     { label: "司機小組", path: "/driver/team-schedule", icon: Users },
   ],
@@ -129,7 +128,7 @@ const getNotificationTargetPath = (roleId, type) => {
   }
 
   if (isDispatchType) {
-    return roleId === LEADER_ROLE_ID ? "/leader/dispatch" : "/driver/dispatch";
+    return roleId === LEADER_ROLE_ID ? "/leader/dispatch" : "/driver/schedule";
   }
 
   // 預設根據角色
@@ -246,17 +245,17 @@ const Navbar = () => {
 
       setShowNotifDropdown(false);
       const targetPath = getNotificationTargetPath(roleId, notification.type);
-      
+
       // 提取 metadata 中的 ride_id 或 order_id
       const meta = notification.metadata || {};
       const rideId = meta.ride_id || meta.order_id;
-      
-      console.log("[Navbar Debug] Notification clicked:", { 
-        title: notification.title, 
-        metadata: notification.metadata, 
-        extractedRideId: rideId 
+
+      console.log("[Navbar Debug] Notification clicked:", {
+        title: notification.title,
+        metadata: notification.metadata,
+        extractedRideId: rideId
       });
-      
+
       if (rideId) {
         navigate(`${targetPath}?ride_id=${rideId}`);
       } else {

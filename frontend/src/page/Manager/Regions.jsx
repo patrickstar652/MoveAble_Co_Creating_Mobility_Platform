@@ -1,299 +1,219 @@
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import {
-  AlertCircle,
-  BarChart3,
-  MapPin,
   RefreshCw,
-  TrendingUp,
+  Trophy,
+  LayoutGrid,
+  Search
 } from "lucide-react";
 import AdminLayout from "../../component/AdminLayout";
-
-const API_URL = "http://127.0.0.1:8000/api/admin/analysis/regional-orders/";
-
-const MOCK_DATA = [
-  {
-    district_id: 1,
-    district_name: "信義區",
-    total_orders: 4,
-    completed_orders: 1,
-    canceled_orders: 0,
-    pending_orders: 3,
-  },
-  {
-    district_id: 2,
-    district_name: "中正區",
-    total_orders: 1,
-    completed_orders: 0,
-    canceled_orders: 0,
-    pending_orders: 1,
-  },
-  {
-    district_id: 3,
-    district_name: "安樂區／安樂市區",
-    total_orders: 1,
-    completed_orders: 0,
-    canceled_orders: 0,
-    pending_orders: 1,
-  },
-];
-
-const SORT_TABS = [
-  { key: "volume", label: "依訂單總量排序" },
-  { key: "rate", label: "依完成率排序" },
-];
-
-function formatRate(value) {
-  return `${Number(value).toFixed(1)}%`;
-}
+import axios from "axios";
 
 export default function Regions() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
   const [sortBy, setSortBy] = useState("volume");
+  const [searchTerm, setSearchTerm] = useState("");
 
-  const load = async () => {
+  const fetchTeamsData = async () => {
     try {
       setLoading(true);
-      setUsingMock(false);
-
-      const response = await axios.get(API_URL);
-      setRows(Array.isArray(response.data) ? response.data : []);
+      const response = await axios.get("http://127.0.0.1:8000/api/team-analytics/");
+      setRows(response.data);
     } catch (error) {
-      console.warn("Falling back to mock regional data:", error);
-      setRows(MOCK_DATA);
-      setUsingMock(true);
+      console.error("Gagal mengambil data tim:", error);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    load();
+    fetchTeamsData();
   }, []);
 
   const analyzedRows = useMemo(() => {
-    const normalized = rows.map((row) => {
-      const totalOrders = Number(row.total_orders ?? 0);
-      const completedOrders = Number(row.completed_orders ?? 0);
-      const pendingOrders = Number(row.pending_orders ?? 0);
-      const canceledOrders = Number(row.canceled_orders ?? 0);
-      const completionRate =
-        totalOrders > 0
-          ? Math.round((completedOrders / totalOrders) * 1000) / 10
-          : 0;
-
+    const data = rows.map((dbRow) => {
+      const total = Number(dbRow.total_orders || 0);
+      const completed = Number(dbRow.completed_orders || 0);
+      const drivers = Number(dbRow.driver_count || 0);
       return {
-        district_id: row.district_id ?? row.id ?? row.district_name,
-        district_name: row.district_name ?? "未命名區域",
-        total_orders: totalOrders,
-        completed_orders: completedOrders,
-        pending_orders: pendingOrders,
-        canceled_orders: canceledOrders,
-        completionRate,
+        id: dbRow.team_id,
+        code: dbRow.team_code,
+        total: total,
+        completed: completed,
+        load: drivers > 0 ? (total / drivers).toFixed(1) : "0.0",
+        rate: total > 0 ? ((completed / total) * 100).toFixed(1) : "0.0"
       };
     });
 
-    const sorted = [...normalized].sort((a, b) => {
-      if (sortBy === "rate") {
-        if (b.completionRate !== a.completionRate) {
-          return b.completionRate - a.completionRate;
-        }
-      }
+    const filtered = data.filter(row =>
+      row.code.toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
-      if (b.total_orders !== a.total_orders) {
-        return b.total_orders - a.total_orders;
-      }
-
-      return a.district_name.localeCompare(b.district_name, "zh-Hant");
+    return [...filtered].sort((a, b) => {
+      return sortBy === "rate" ? b.rate - a.rate : b.total - a.total;
     });
+  }, [rows, sortBy, searchTerm]);
 
-    return sorted.map((row, index) => ({
-      ...row,
-      rank: index + 1,
-    }));
-  }, [rows, sortBy]);
-
-  const summary = useMemo(() => {
-    const districtCount = analyzedRows.length;
-    const avgRate =
-      districtCount > 0
-        ? Math.round(
-          (analyzedRows.reduce((sum, row) => sum + row.completionRate, 0) /
-            districtCount) *
-          10,
-        ) / 10
-        : 0;
-
+  const overallStats = useMemo(() => {
+    const totalAll = analyzedRows.reduce((sum, r) => sum + r.total, 0);
+    const totalDone = analyzedRows.reduce((sum, r) => sum + r.completed, 0);
     return {
-      districtCount,
-      topDistrict: analyzedRows[0]?.district_name ?? "-",
-      avgRate,
+      total: totalAll,
+      completed: totalDone,
+      pending: totalAll - totalDone,
+      rate: totalAll > 0 ? Math.round((totalDone / totalAll) * 100) : 0
     };
+  }, [analyzedRows]);
+
+  const maxOrder = useMemo(() => {
+    const values = analyzedRows.map(r => r.total);
+    return values.length > 0 ? Math.max(...values) : 1;
   }, [analyzedRows]);
 
   return (
     <AdminLayout title="小組訂單分析">
       <div className="space-y-6">
-        <section className="grid gap-4 xl:grid-cols-3">
-          <SummaryCard
-            icon={MapPin}
-            iconClassName="bg-blue-50 text-blue-600"
-            label="訂單量最高區域"
-            value={summary.topDistrict}
-          />
-          <SummaryCard
-            icon={TrendingUp}
-            iconClassName="bg-emerald-50 text-emerald-600"
-            label="平均達成率"
-            value={formatRate(summary.avgRate)}
-          />
-          <SummaryCard
-            icon={BarChart3}
-            iconClassName="bg-amber-50 text-amber-600"
-            label="分析總區域數"
-            value={`${summary.districtCount} 區`}
-          />
-        </section>
 
-        <section className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            {SORT_TABS.map((tab) => {
-              const active = sortBy === tab.key;
+        {/* STAT CARDS */}
+        <div className="grid gap-6 md:grid-cols-2">
+          <StatCard icon={Trophy} label="派單量最高小組" value={analyzedRows[0]?.code || "-"} color="text-amber-600 bg-amber-50" />
+          <StatCard icon={LayoutGrid} label="營運中小組總數" value={`${analyzedRows.length} 組`} color="text-blue-600 bg-blue-50" />
+        </div>
 
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setSortBy(tab.key)}
-                  className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${active
-                      ? "border-blue-100 bg-blue-50 text-blue-600 shadow-sm"
-                      : "border-transparent bg-transparent text-slate-500 hover:border-slate-200 hover:bg-white hover:text-slate-700"
-                    }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-500">
-              {usingMock
-                ? "目前顯示模擬分析資料，後端恢復後會自動改用 API。"
-                : "目前顯示即時 API 分析資料。"}
-            </p>
-
-            <button
-              type="button"
-              onClick={load}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
-            >
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-              刷新數據分析
-            </button>
-          </div>
-        </section>
-
-        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-          {loading ? (
-            <div className="flex items-center justify-center gap-3 px-6 py-24 text-slate-500">
-              <RefreshCw size={18} className="animate-spin" />
-              <span className="font-medium">正在整理區域分析資料...</span>
+        {/* ANALYTICS VISUAL */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2 p-8 bg-white rounded-[32px] border border-slate-200 shadow-sm">
+            <div className="flex justify-between items-center mb-10">
+              <h3 className="text-lg font-black text-slate-800">各小組派單量對比</h3>
+              <div className="flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                <span className="h-2 w-2 rounded-full bg-blue-500"></span> 總派單量
+              </div>
             </div>
-          ) : analyzedRows.length ? (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm text-slate-700">
-                <thead className="border-b border-slate-200 bg-slate-50/90 text-slate-500">
-                  <tr>
-                    <th className="px-6 py-4 font-semibold">行政區域</th>
-                    <th className="px-6 py-4 font-semibold">訂單總量 (Volume)</th>
-                    <th className="px-6 py-4 font-semibold">完成件數</th>
-                    <th className="px-6 py-4 font-semibold">達成率 (Rate)</th>
-                  </tr>
-                </thead>
+            <div className="h-56 flex items-end justify-around gap-4 px-2 border-b border-slate-100 pb-2">
+              {loading ? <div className="font-black text-slate-300">LOADING...</div> : analyzedRows.map((row) => (
+                <div key={`bar-${row.id}`} className="flex-1 flex flex-col items-center group relative h-full justify-end">
+                  <div className="w-full max-w-[45px] bg-blue-600 rounded-t-xl transition-all duration-700 group-hover:bg-slate-800 relative cursor-pointer" style={{ height: `${(row.total / maxOrder) * 100}%` }}>
+                    <div className="absolute -top-9 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all bg-slate-800 text-white text-[10px] px-2 py-1 rounded-lg font-black z-10">{row.total} 單</div>
+                  </div>
+                  <span className="mt-4 text-[10px] font-black text-slate-500 uppercase">{row.code}</span>
+                </div>
+              ))}
+            </div>
+          </div>
 
-                <tbody className="divide-y divide-slate-100">
-                  {analyzedRows.map((row) => (
-                    <tr
-                      key={row.district_id}
-                      className="transition hover:bg-slate-50/80"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-xs font-bold text-white shadow-sm">
-                            {row.rank}
-                          </div>
-                          <span className="font-semibold text-slate-800">
-                            {row.district_name}
-                          </span>
+          <div className="p-8 bg-white rounded-[32px] border border-slate-200 shadow-sm flex flex-col items-center justify-between">
+            <h3 className="text-lg font-black text-slate-800 w-full mb-4">總體達成率</h3>
+            <div className="relative h-36 w-36 flex items-center justify-center">
+              <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90">
+                <circle cx="18" cy="18" r="16" fill="none" className="stroke-slate-100" strokeWidth="3.5"></circle>
+                <circle cx="18" cy="18" r="16" fill="none" strokeWidth="3.5" strokeDasharray={`${overallStats.rate}, 100`} strokeLinecap="round" className="stroke-blue-600 transition-all duration-1000"></circle>
+              </svg>
+              <div className="absolute flex flex-col items-center">
+                <span className="text-2xl font-black text-slate-800">{overallStats.rate}%</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Average</span>
+              </div>
+            </div>
+            <div className="w-full space-y-2 pt-4 border-t border-slate-50 mt-4 text-xs font-bold text-slate-400">
+              <div className="flex justify-between"><span>已完成</span><span className="text-slate-800 italic">{overallStats.completed} 單</span></div>
+              <div className="flex justify-between"><span>待處理</span><span className="text-slate-800 italic">{overallStats.pending} 單</span></div>
+            </div>
+          </div>
+        </div>
+
+        {/* SEARCH & FILTERS */}
+        <div className="flex flex-wrap items-center gap-4 pt-4">
+          <div className="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shadow-inner">
+            <TabBtn active={sortBy === "volume"} onClick={() => setSortBy("volume")} label="依訂單量排序" />
+            <TabBtn active={sortBy === "rate"} onClick={() => setSortBy("rate")} label="依達成率排序" />
+          </div>
+
+          <div className="flex-1 min-w-[300px] relative group">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors" size={20} />
+            <input
+              type="text"
+              placeholder="搜尋小組代號..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-12 pr-6 py-3 bg-white border border-slate-200 rounded-2xl font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all shadow-sm"
+            />
+          </div>
+
+          <button
+            onClick={fetchTeamsData}
+            disabled={loading}
+            className="flex items-center gap-2 px-6 py-3 bg-white border border-slate-200 text-slate-700 rounded-2xl font-black hover:bg-slate-50 transition-all shadow-sm active:scale-95 disabled:opacity-50"
+          >
+            <RefreshCw size={18} className={loading ? "animate-spin" : ""} /> 刷新數據
+          </button>
+        </div>
+
+        {/* TABLE SECTION - DISESUAIKAN DENGAN DESTINATION.JSX */}
+        <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50/50 border-b border-slate-100">
+                  <th className="px-8 py-5 text-xs font-black text-slate-400 uppercase tracking-widest">小組代號</th>
+                  <th className="px-8 py-5 text-xs font-black text-slate-400 uppercase tracking-widest text-center">總派單量</th>
+                  <th className="px-8 py-5 text-xs font-black text-slate-400 uppercase tracking-widest text-center">平均司機負擔</th>
+                  <th className="px-8 py-5 text-xs font-black text-slate-400 uppercase tracking-widest text-center">已完成訂單</th>
+                  <th className="px-8 py-5 text-xs font-black text-slate-400 uppercase tracking-widest">小組達成進度</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {loading ? (
+                  <tr><td colSpan="5" className="px-8 py-20 text-center font-black text-slate-300">FETCHING DATA...</td></tr>
+                ) : analyzedRows.length > 0 ? (
+                  analyzedRows.map((row) => (
+                    <tr key={`row-${row.id}`} className="group hover:bg-blue-50/40 transition-all duration-300">
+                      <td className="px-8 py-6">
+                        <div className="flex items-center gap-4">
+                          <div className="h-2.5 w-2.5 rounded-full bg-blue-600 shadow-[0_0_10px_rgba(37,99,235,0.6)]"></div>
+                          <span className="text-[17px] font-black text-slate-700 tracking-tight">{row.code}</span>
                         </div>
                       </td>
-
-                      <td className="px-6 py-4 font-semibold text-slate-800">
-                        <span>{row.total_orders}</span>
-                        <span className="ml-2 text-xs font-medium text-slate-400">
-                          單
-                        </span>
-                      </td>
-
-                      <td className="px-6 py-4 font-semibold text-emerald-600">
-                        {row.completed_orders}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-2.5 w-32 overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className="h-full rounded-full bg-amber-400 transition-all"
-                              style={{
-                                width: `${Math.min(
-                                  Math.max(row.completionRate, 0),
-                                  100,
-                                )}%`,
-                              }}
-                            />
+                      <td className="px-8 py-6 text-center font-black text-[19px] text-slate-600">{row.total}</td>
+                      <td className="px-8 py-6 text-center italic font-black text-[19px] text-slate-800">{row.load}</td>
+                      <td className="px-8 py-6 text-center font-black text-[19px] text-emerald-500">{row.completed}</td>
+                      <td className="px-8 py-6">
+                        <div className="flex items-center gap-4">
+                          <div className="h-3.5 w-40 bg-slate-100 rounded-full overflow-hidden flex-1 shadow-inner ring-1 ring-slate-200/50">
+                            <div className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-1000" style={{ width: `${row.rate}%` }} />
                           </div>
-                          <span className="min-w-[52px] font-semibold text-slate-800">
-                            {formatRate(row.completionRate)}
-                          </span>
+                          <span className="font-black text-slate-800 text-[17px] min-w-[70px] text-right">{row.rate}%</span>
                         </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center gap-3 px-6 py-24 text-slate-500">
-              <AlertCircle size={18} />
-              <span className="font-medium">目前沒有可顯示的區域分析資料。</span>
-            </div>
-          )}
-        </section>
+                  ))
+                ) : (
+                  <tr><td colSpan="5" className="px-8 py-20 text-center font-black text-slate-300">未找到相關小組...</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </AdminLayout>
   );
 }
 
-function SummaryCard({ icon: Icon, iconClassName, label, value }) {
+// Sub-komponen tetap sama untuk menjaga konsistensi desain
+function StatCard({ icon: Icon, label, value, color }) {
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white px-6 py-5 shadow-sm">
-      <div className="flex items-center gap-4">
-        <div
-          className={`flex h-12 w-12 items-center justify-center rounded-2xl ${iconClassName}`}
-        >
-          <Icon size={22} />
-        </div>
-
-        <div>
-          <p className="text-sm font-semibold text-slate-400">{label}</p>
-          <p className="mt-1 text-[1.75rem] font-black leading-none text-slate-800">
-            {value}
-          </p>
-        </div>
+    <div className="p-8 bg-white rounded-[32px] border border-slate-200 flex items-center gap-6 group hover:shadow-md transition-all">
+      <div className={`h-16 w-16 rounded-2xl flex items-center justify-center ${color}`}><Icon size={32} /></div>
+      <div>
+        <p className="text-[11px] font-black text-slate-400 uppercase tracking-[0.15em] mb-1">{label}</p>
+        <p className="text-[28px] font-black text-slate-800 tracking-tighter leading-none">{value}</p>
       </div>
     </div>
+  );
+}
+
+function TabBtn({ active, onClick, label }) {
+  return (
+    <button onClick={onClick} className={`px-8 py-2.5 rounded-xl text-sm font-black transition-all ${active ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200" : "text-slate-400 hover:text-slate-600"}`}>
+      {label}
+    </button>
   );
 }

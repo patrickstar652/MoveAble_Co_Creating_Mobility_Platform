@@ -1,30 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { Clock, User as UserIcon, ArrowRight, Map, RefreshCw, ChevronRight, ShieldCheck } from "lucide-react";
-import { parseLocationStr } from "../../utils/reservationUtils";
+import { parseLocationStr, formatRideDate, getStatusConfig } from "../../utils/reservationUtils";
 import PassengerTrackingMap from "../PassengerTrackingMap";
-
-/**
- * 格式化日期與時間的輔助函式
- */
-const formatDate = (dateString) => {
-    if (!dateString) return "";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "short" });
-};
-
-const formatTime = (dateString) => {
-    if (!dateString) return "";
-    const date = new Date(dateString);
-    return date.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
-};
 
 const translateStatus = (status) => {
     const map = {
         pending: "尋找司機中",
         scheduled: "預約成功",
         en_route: "進行中",
-        arrived: "抵達上車地點",
-        in_progress: "行程進行中",
+        arrived: "進行中",
+        in_progress: "進行中",
         completed: "已完成",
         cancelled: "已取消",
         abandoned: "無車可派",
@@ -134,17 +119,17 @@ const RideStatusCard = ({ latestReservation, navigate }) => {
                 <div>
                     <div className="flex items-baseline justify-between mb-4">
                         <div className="flex items-baseline gap-1">
-                            <span className="text-4xl font-black text-slate-800 tracking-tight">
-                                {(latestReservation.ride_date || latestReservation.datetime) ? new Date(latestReservation.ride_date || latestReservation.datetime).getDate() : '--'}
+                            <span className="text-4xl font-black text-slate-800 leading-none tracking-tighter">
+                                {formatRideDate(latestReservation.ride_date || latestReservation.datetime).dateStr.split('/')[2] || '--'}
                             </span>
                             <span className="text-sm font-bold text-slate-400 uppercase">
-                                {(latestReservation.ride_date || latestReservation.datetime) ? formatDate(latestReservation.ride_date || latestReservation.datetime).split(' ')[0] : ''}
+                                {formatRideDate(latestReservation.ride_date || latestReservation.datetime).dateStr.split('/').slice(1, 2).join('')}月
                             </span>
                         </div>
                         <div className={`${getTimeBadgeColor()} text-white px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-lg animate-in slide-in-from-right-4 duration-500`}>
                             <Clock size={14} strokeWidth={3} />
                             <span className="text-lg font-black tracking-tight">
-                                {formatTime(latestReservation.ride_date || latestReservation.datetime)}
+                                {formatRideDate(latestReservation.ride_date || latestReservation.datetime).timeStr}
                             </span>
                         </div>
                     </div>
@@ -221,7 +206,7 @@ const RideStatusCard = ({ latestReservation, navigate }) => {
                                             <div className="text-right shrink-0 bg-amber-100 px-2 py-1 rounded-lg">
                                                 <div className="text-[9px] font-black text-amber-600 mb-0.5 whitespace-nowrap">預計抵達時間</div>
                                                 <div className="text-sm font-black text-amber-900 leading-none">
-                                                    {formatTime(latestReservation.estimated_arrival_at)}
+                                                    {formatRideDate(latestReservation.estimated_arrival_at).timeStr}
                                                 </div>
                                             </div>
                                         )}

@@ -25,7 +25,7 @@ const ReturnTripCard = ({ returnTripTarget, onCallReturn, onDismiss }) => {
                 </div>
 
                 <h2 className="text-3xl font-bold mb-2 leading-tight drop-shadow-md">
-                    看診結束了嗎？
+                    行程結束了嗎？
                 </h2>
                 <p className="text-indigo-100 text-sm mb-6 font-medium opacity-90">
                     您的司機就在附近，隨時準備接您回家。

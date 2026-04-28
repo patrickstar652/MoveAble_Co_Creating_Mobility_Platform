@@ -21,27 +21,16 @@ export const getStatusConfig = (status) => {
         dot: "bg-teal-500",
       };
     case "en_route":
-    case "heading":
+    case "arrived":
+    case "in_progress":
     case "司機前往中":
+    case "已抵達上車點":
+    case "行程進行中":
+    case "進行中":
       return {
-        label: "司機前往中",
+        label: "進行中",
         color: "bg-indigo-100 text-indigo-700 border border-indigo-200",
         dot: "bg-indigo-500",
-      };
-    case "arrived":
-    case "已抵達上車點":
-      return {
-        label: "抵達上車地點",
-        color: "bg-orange-100 text-orange-700 border border-orange-200",
-        dot: "bg-orange-500",
-      };
-    case "in_progress":
-    case "onboard":
-    case "行程進行中":
-      return {
-        label: "行程進行中",
-        color: "bg-purple-100 text-purple-700 border border-purple-200",
-        dot: "bg-purple-500",
       };
     case "completed":
     case "finished":
@@ -93,13 +82,60 @@ export const getServiceLabel = (type) => {
 };
 
 export const formatRideDate = (dateField) => {
-  const match = dateField?.match(/(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
-  if (!match) return { dateStr: "", timeStr: "" };
-  const [, y, mo, d, hh, mm] = match;
+  if (!dateField) return { dateStr: "", timeStr: "" };
+  
+  const normalized = String(dateField).replace(" ", "T");
+  const dObj = new Date(normalized);
+  
+  if (isNaN(dObj.getTime())) {
+    const match = normalized.match(/(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
+    if (!match) return { dateStr: "", timeStr: "" };
+    const [, y, mo, d, hh, mm] = match;
+    return {
+      dateStr: `${y}/${parseInt(mo)}/${parseInt(d)}`,
+      timeStr: `${hh}:${mm}`
+    };
+  }
+
+  const y = dObj.getFullYear();
+  const mo = dObj.getMonth() + 1;
+  const d = dObj.getDate();
+  const hh = String(dObj.getHours()).padStart(2, "0");
+  const mm = String(dObj.getMinutes()).padStart(2, "0");
+
   return {
-    dateStr: `${y}/${parseInt(mo)}/${parseInt(d)}`,
+    dateStr: `${y}/${mo}/${d}`,
     timeStr: `${hh}:${mm}`
   };
+};
+
+/**
+ * 將日期轉換為 datetime-local 輸入框可用的格式 (YYYY-MM-DDTHH:MM)
+ */
+export const toLocalISOString = (dateField) => {
+  if (!dateField) return "";
+  const normalized = String(dateField).replace(" ", "T");
+  const d = new Date(normalized);
+  if (isNaN(d.getTime())) return "";
+  
+  const pad = (n) => String(n).padStart(2, "0");
+  const y = d.getFullYear();
+  const mo = pad(d.getMonth() + 1);
+  const day = pad(d.getDate());
+  const hh = pad(d.getHours());
+  const mm = pad(d.getMinutes());
+  
+  return `${y}-${mo}-${day}T${hh}:${mm}`;
+};
+
+/**
+ * 完整格式化日期時間 (用於列表顯示)
+ */
+export const formatDateTime = (dateField, includeYear = true) => {
+  if (!dateField) return "—";
+  const { dateStr, timeStr } = formatRideDate(dateField);
+  if (!dateStr) return dateField;
+  return includeYear ? `${dateStr} ${timeStr}` : `${dateStr.split('/').slice(1).join('/')} ${timeStr}`;
 };
 
 export const parseLocationStr = (locationStr) => {

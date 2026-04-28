@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity,
   Download,
   Shield,
   ShieldCheck,
   Users,
+  AlertTriangle,
+  Search
 } from "lucide-react";
 import AdminLayout from "../../component/AdminLayout";
 import { supabase, warnMissingSupabaseConfig } from "../../lib/supabaseClient";
 
+// --- 1. Konstanta & Meta ---
 const SUBSIDY_LABELS = {
   general: "一般身分",
   low_income: "低收入戶",
@@ -16,11 +18,22 @@ const SUBSIDY_LABELS = {
   none: "無補助",
 };
 
-const LEVEL_META = [
-  { key: "1", label: "第 1 級", color: "#3b82f6" },
-  { key: "2", label: "第 2 級", color: "#22c55e" },
-  { key: "3", label: "第 3 級", color: "#f59e0b" },
-];
+const LEVEL_COLOR_MAP = {
+  "1": { bg: "bg-blue-50", text: "text-blue-600", hex: "#3b82f6" },
+  "2": { bg: "bg-cyan-50", text: "text-cyan-600", hex: "#06b6d4" },
+  "3": { bg: "bg-teal-50", text: "text-teal-600", hex: "#14b8a6" },
+  "4": { bg: "bg-emerald-50", text: "text-emerald-600", hex: "#10b981" },
+  "5": { bg: "bg-green-50", text: "text-green-600", hex: "#22c55e" },
+  "6": { bg: "bg-yellow-50", text: "text-yellow-600", hex: "#eab308" },
+  "7": { bg: "bg-orange-50", text: "text-orange-600", hex: "#f97316" },
+  "8": { bg: "bg-rose-50", text: "text-rose-600", hex: "#f43f5e" },
+};
+
+const LEVEL_META = Object.keys(LEVEL_COLOR_MAP).map(lv => ({
+  key: lv,
+  label: `第 ${lv} 級`,
+  color: LEVEL_COLOR_MAP[lv].hex
+}));
 
 const IDENTITY_META = [
   { key: "general", label: "一般身分", color: "bg-red-500" },
@@ -29,408 +42,360 @@ const IDENTITY_META = [
   { key: "none", label: "無補助", color: "bg-violet-500" },
 ];
 
-const MOCK_PASSENGERS = [
-  { passenger_id: 1, passenger_name: "白想於", care_level: "2", ltc_subsidy_type: "general", need_stair: true },
-  { passenger_id: 2, passenger_name: "李媽媽", care_level: "3", ltc_subsidy_type: "general", need_stair: true },
-  { passenger_id: 3, passenger_name: "王大明", care_level: "1", ltc_subsidy_type: "general", need_stair: false },
-  { passenger_id: 4, passenger_name: "陳林阿嬤", care_level: "1", ltc_subsidy_type: "general", need_stair: false },
-  { passenger_id: 5, passenger_name: "李大同", care_level: "1", ltc_subsidy_type: "general", need_stair: true },
-  { passenger_id: 6, passenger_name: "黃大謙", care_level: "1", ltc_subsidy_type: "general", need_stair: true },
-  { passenger_id: 7, passenger_name: "林秀英", care_level: "2", ltc_subsidy_type: "general", need_stair: true },
-  { passenger_id: 8, passenger_name: "陳小姐", care_level: "3", ltc_subsidy_type: "none", need_stair: true },
-  { passenger_id: 9, passenger_name: "郭先生", care_level: "1", ltc_subsidy_type: "general", need_stair: true },
-  { passenger_id: 10, passenger_name: "張奶奶", care_level: "1", ltc_subsidy_type: "none", need_stair: true },
-];
+// --- 2. Helper Functions ---
+function maskName(name) {
+  if (!name) return "";
+  const len = name.length;
+  if (len <= 1) return name;
+  if (len === 2) return name[0] + "O";
+  return `${name[0]}O${name[len - 1]}`;
+}
 
+/**
+ * 核心修正：精確對應資料庫中的各種身分別名稱
+ */
 function normalizePassenger(item, index) {
+  const rawName = item.passenger_name ?? `乘客 ${index + 1}`;
+
+  // 取得原始身分別資料並去除空白
+  let rawSubsidy = item.ltc_subsidy_type ? String(item.ltc_subsidy_type).trim() : "";
+  let finalSubsidy = "none";
+
+  // 1. 低收入戶判斷
+  if (rawSubsidy === "low_income" || rawSubsidy === "低收入戶") {
+    finalSubsidy = "low_income";
+  }
+  // 2. 中低收入戶判斷
+  else if (rawSubsidy === "middle_low_income" || rawSubsidy === "中低收入戶") {
+    finalSubsidy = "middle_low_income";
+  }
+  // 3. 一般身分判斷 (包含 "一般"、"一般戶"、"一般身分" 等多種可能)
+  else if (
+    rawSubsidy === "general" ||
+    rawSubsidy === "一般身分" ||
+    rawSubsidy === "一般" ||
+    rawSubsidy === "一般戶"
+  ) {
+    finalSubsidy = "general";
+  }
+  // 4. 無補助或其他情況 (包含 None, NULL, 或是空白)
+  else {
+    finalSubsidy = "none";
+  }
+
+  // 處理長照等級 (NULL 或空值預設為第 1 級)
+  const rawLevel = item.care_level ? String(item.care_level).trim() : "";
+  const finalLevel = (rawLevel === "" || rawLevel === "null" || rawLevel === "undefined") ? "1" : rawLevel;
+
   return {
     passenger_id: item.passenger_id ?? index + 1,
-    passenger_name: item.passenger_name ?? `乘客 ${index + 1}`,
-    care_level: String(item.care_level ?? "1"),
-    ltc_subsidy_type: item.ltc_subsidy_type ?? "general",
+    passenger_name: rawName,
+    masked_name: maskName(rawName),
+    care_level: finalLevel,
+    ltc_subsidy_type: finalSubsidy,
     need_stair: Boolean(item.need_stair),
   };
 }
 
-function getDonutBackground(levelData) {
-  const total = levelData.reduce((sum, item) => sum + item.value, 0);
+function downloadCSV(data) {
+  const headers = ["姓名,等級,身分別,是否需爬梯機"];
+  const rows = data.map(p =>
+    `${p.passenger_name},第 ${p.care_level} 級,${SUBSIDY_LABELS[p.ltc_subsidy_type]},${p.need_stair ? "是" : "否"}`
+  );
 
-  if (!total) {
-    return "conic-gradient(#e2e8f0 0deg 360deg)";
-  }
+  const csvContent = "\uFEFF" + headers.concat(rows).join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.setAttribute("href", url);
+  link.setAttribute("download", `乘客客群分析報表_${new Date().toLocaleDateString()}.csv`);
+  link.style.visibility = "hidden";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
 
+function getDonutBackground(levelData, total) {
+  if (!total) return "conic-gradient(#e2e8f0 0deg 360deg)";
   let current = 0;
-  const segments = levelData.map((item) => {
+  const segments = LEVEL_META.map((meta) => {
+    const dataItem = levelData.find(d => d.key === meta.key);
+    const value = dataItem ? dataItem.value : 0;
     const start = current;
-    const angle = (item.value / total) * 360;
+    const angle = (value / total) * 360;
     current += angle;
-    return `${item.color} ${start}deg ${current}deg`;
+    return `${meta.color} ${start}deg ${current}deg`;
   });
-
   return `conic-gradient(${segments.join(", ")})`;
 }
 
-function StatusBadge() {
-  return (
-    <span className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-500">
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-      服務中
-    </span>
-  );
-}
-
+// --- 3. Main Component ---
 export default function Passengers() {
   const [passengers, setPassengers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     let ignore = false;
-
     async function load() {
       if (!supabase) {
         warnMissingSupabaseConfig();
-        if (!ignore) {
-          setPassengers(MOCK_PASSENGERS);
-          setLoading(false);
-        }
+        setLoading(false);
         return;
       }
-
       try {
         setLoading(true);
         const { data, error } = await supabase
           .from("passengers")
-          .select(
-            "passenger_id, passenger_name, care_level, ltc_subsidy_type, need_stair",
-          );
-
-        if (error) {
-          throw error;
-        }
-
-        if (!ignore) {
-          const normalized = Array.isArray(data)
-            ? data.map(normalizePassenger)
-            : [];
-          setPassengers(normalized.length ? normalized : MOCK_PASSENGERS);
-        }
-      } catch (error) {
-        if (!ignore) {
-          console.error("Failed to load passengers:", error);
-          setPassengers(MOCK_PASSENGERS);
-        }
+          .select("passenger_id, passenger_name, care_level, ltc_subsidy_type, need_stair");
+        if (error) throw error;
+        if (!ignore) setPassengers(data || []);
+      } catch (err) {
+        console.error("載入失敗:", err);
       } finally {
-        if (!ignore) {
-          setLoading(false);
-        }
+        if (!ignore) setLoading(false);
       }
     }
-
     load();
-
-    return () => {
-      ignore = true;
-    };
+    return () => { ignore = true; };
   }, []);
 
-  const normalizedPassengers = useMemo(() => {
-    return passengers.map(normalizePassenger);
-  }, [passengers]);
+  const normalizedPassengers = useMemo(() => passengers.map(normalizePassenger), [passengers]);
 
-  const stats = useMemo(() => {
-    return {
-      total: normalizedPassengers.length,
-      highNeed: normalizedPassengers.filter((item) => {
-        const level = Number(item.care_level);
-        return level >= 7 && level <= 8;
-      }).length,
-      needStair: normalizedPassengers.filter((item) => item.need_stair).length,
-    };
-  }, [normalizedPassengers]);
+  const filteredPassengers = useMemo(() => {
+    return normalizedPassengers.filter(p =>
+      p.passenger_name.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [normalizedPassengers, searchQuery]);
 
-  const levelDistribution = useMemo(() => {
-    return LEVEL_META.map((item) => ({
-      ...item,
-      value: normalizedPassengers.filter(
-        (passenger) => String(passenger.care_level) === item.key,
-      ).length,
-    }));
+  const stats = useMemo(() => ({
+    total: normalizedPassengers.length,
+    needStair: normalizedPassengers.filter(item => item.need_stair).length,
+  }), [normalizedPassengers]);
+
+  const highNeedList = useMemo(() => {
+    return filteredPassengers.filter(p => Number(p.care_level) >= 7)
+      .sort((a, b) => Number(b.care_level) - Number(a.care_level));
+  }, [filteredPassengers]);
+
+  const generalList = useMemo(() => {
+    return filteredPassengers.filter(p => Number(p.care_level) < 7)
+      .sort((a, b) => {
+        if (Number(b.need_stair) !== Number(a.need_stair)) return Number(b.need_stair) - Number(a.need_stair);
+        return a.masked_name.localeCompare(b.masked_name, "zh-Hant");
+      });
+  }, [filteredPassengers]);
+
+  const levelLegendData = useMemo(() => {
+    const counts = normalizedPassengers.reduce((acc, p) => {
+      acc[p.care_level] = (acc[p.care_level] || 0) + 1;
+      return acc;
+    }, {});
+    return LEVEL_META.map(m => ({ ...m, value: counts[m.key] || 0 }));
   }, [normalizedPassengers]);
 
   const identityDistribution = useMemo(() => {
-    return IDENTITY_META.map((item) => ({
-      ...item,
-      value: normalizedPassengers.filter(
-        (passenger) => passenger.ltc_subsidy_type === item.key,
-      ).length,
-    })).filter((item) => item.value > 0);
+    const counts = { general: 0, low_income: 0, middle_low_income: 0, none: 0 };
+    normalizedPassengers.forEach(p => {
+      if (counts.hasOwnProperty(p.ltc_subsidy_type)) counts[p.ltc_subsidy_type]++;
+      else counts.none++;
+    });
+    return IDENTITY_META.map(m => ({ ...m, value: counts[m.key] }));
   }, [normalizedPassengers]);
 
-  const topPassengers = useMemo(() => {
-    return [...normalizedPassengers]
-      .sort((a, b) => {
-        if (Number(b.need_stair) !== Number(a.need_stair)) {
-          return Number(b.need_stair) - Number(a.need_stair);
-        }
-
-        if (Number(b.care_level) !== Number(a.care_level)) {
-          return Number(b.care_level) - Number(a.care_level);
-        }
-
-        return a.passenger_name.localeCompare(b.passenger_name, "zh-Hant");
-      })
-      .slice(0, 10);
-  }, [normalizedPassengers]);
-
-  const identityMax = useMemo(() => {
-    return Math.max(
-      1,
-      identityDistribution.reduce((max, item) => Math.max(max, item.value), 0),
-    );
-  }, [identityDistribution]);
+  const donutBackground = useMemo(() => getDonutBackground(levelLegendData, stats.total), [levelLegendData, stats.total]);
 
   const handleExport = () => {
-    const rows = topPassengers.map((passenger) =>
-      [
-        passenger.passenger_name,
-        `第 ${passenger.care_level} 級`,
-        SUBSIDY_LABELS[passenger.ltc_subsidy_type] ?? "一般身分",
-        passenger.need_stair ? "需要" : "不需要",
-        "服務中",
-      ].join(","),
-    );
-
-    const csv = [
-      "乘客姓名,長照等級,身分資格,爬梯機需求,狀態",
-      ...rows,
-    ].join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "passenger-analysis.csv";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    if (normalizedPassengers.length === 0) return alert("目前沒有資料可以匯出");
+    downloadCSV(normalizedPassengers);
   };
-
-  const donutBackground = useMemo(
-    () => getDonutBackground(levelDistribution),
-    [levelDistribution],
-  );
 
   return (
     <AdminLayout title="乘客客群分析">
-      <div className="space-y-6">
-        <section className="grid gap-4 xl:grid-cols-[1fr_1fr_1fr_420px]">
-          <StatCard
-            icon={Users}
-            iconClassName="bg-blue-50 text-blue-500"
-            label="本月活躍乘客"
-            value={stats.total}
-            note="當月有實際訂單者"
-          />
-          <StatCard
-            icon={Activity}
-            iconClassName="bg-orange-50 text-orange-500"
-            label="高需求 (7-8級)"
-            value={stats.highNeed}
-          />
-          <StatCard
-            icon={ShieldCheck}
-            iconClassName="bg-emerald-50 text-emerald-500"
-            label="需爬梯機服務"
-            value={stats.needStair}
-          />
+      <div className="space-y-6 pb-6">
 
-          <button
-            type="button"
-            onClick={handleExport}
-            className="flex min-h-[112px] flex-col items-center justify-center gap-3 rounded-[26px] bg-slate-800 px-6 py-6 text-white shadow-sm transition hover:bg-slate-700"
-          >
-            <Download size={24} />
-            <span className="text-base font-bold">匯出數據報表</span>
-          </button>
-        </section>
-
-        <section className="grid gap-4 xl:grid-cols-[1fr_1fr]">
-          <div className="rounded-[28px] border border-slate-200 bg-white px-6 py-5 shadow-sm">
-            <div className="mb-8 flex items-center gap-3">
-              <div className="rounded-xl bg-blue-50 p-2 text-blue-500">
-                <Users size={18} />
-              </div>
-              <h2 className="text-xl font-black text-slate-800">
-                長照等級分佈
-              </h2>
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* LEFT: 長照等級分佈 */}
+          <div className="rounded-[32px] border border-slate-200 bg-white p-8 shadow-sm flex flex-col items-center justify-between h-full">
+            <div className="w-full mb-6 flex items-center gap-3">
+              <div className="rounded-xl bg-blue-50 p-2 text-blue-500"><Users size={18} /></div>
+              <h2 className="text-2xl font-black text-slate-800 tracking-tighter">長照等級分佈 (1-8級)</h2>
             </div>
 
-            {loading ? (
-              <div className="h-[290px] animate-pulse rounded-3xl bg-slate-50" />
-            ) : (
-              <div className="flex min-h-[290px] flex-col items-center justify-center">
-                <div className="relative flex h-44 w-44 items-center justify-center">
-                  <div
-                    className="h-44 w-44 rounded-full"
-                    style={{ background: donutBackground }}
-                  />
-                  <div className="absolute flex h-28 w-28 items-center justify-center rounded-full bg-white text-center shadow-inner">
-                    <div>
-                      <p className="text-sm font-medium text-slate-400">總人數</p>
-                      <p className="text-3xl font-black text-slate-800">
-                        {stats.total}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-10 flex flex-wrap items-center justify-center gap-6">
-                  {levelDistribution.map((item) => (
-                    <div
-                      key={item.key}
-                      className="flex items-center gap-2 text-sm font-semibold text-slate-500"
-                    >
-                      <span
-                        className="h-3 w-3 rounded-sm"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span>{item.label}</span>
-                    </div>
-                  ))}
-                </div>
+            <div className="relative my-4 h-64 w-64 flex-shrink-0">
+              <div className="h-full w-full rounded-full shadow-lg" style={{ background: donutBackground }} />
+              <div className="absolute inset-6 flex flex-col items-center justify-center rounded-full bg-white">
+                <span className="text-4xl font-black text-slate-800">{stats.total}</span>
+                <span className="text-sm font-bold text-slate-400 uppercase tracking-widest">總計</span>
               </div>
-            )}
+            </div>
+
+            <div className="w-full grid grid-cols-4 gap-2 mt-6">
+              {levelLegendData.map((item) => {
+                const colorStyle = LEVEL_COLOR_MAP[item.key];
+                return (
+                  <div key={item.key} className={`text-center ${colorStyle.bg} p-2.5 rounded-2xl border border-white hover:border-slate-200 transition`}>
+                    <p className={`text-xs font-black ${colorStyle.text} uppercase`}>{item.label}</p>
+                    <p className="text-xl font-black text-slate-800 leading-none mt-0.5">{item.value}</p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="rounded-[28px] border border-slate-200 bg-white px-6 py-5 shadow-sm">
-            <div className="mb-8 flex items-center gap-3">
-              <div className="rounded-xl bg-emerald-50 p-2 text-emerald-500">
-                <Shield size={18} />
-              </div>
-              <h2 className="text-xl font-black text-slate-800">
-                身分資格統計
-              </h2>
+          {/* RIGHT: Stat Cards + Identity Statistics */}
+          <div className="flex flex-col gap-6">
+            <div className="grid grid-cols-2 gap-4">
+              <StatCard icon={ShieldCheck} iconClassName="bg-emerald-50 text-emerald-500" label="需爬梯機" value={stats.needStair} />
+              <button
+                onClick={handleExport}
+                className="flex h-[112px] flex-col items-center justify-center gap-1 rounded-[26px] bg-slate-800 p-4 text-white shadow-sm hover:bg-slate-700 active:scale-95 transition-all"
+              >
+                <Download size={22} />
+                <span className="text-sm font-bold">匯出完整報表</span>
+              </button>
             </div>
 
-            {loading ? (
-              <div className="h-[290px] animate-pulse rounded-3xl bg-slate-50" />
-            ) : (
-              <div className="space-y-12 py-4">
+            <div className="rounded-[32px] border border-slate-200 bg-white p-8 shadow-sm flex-1">
+              <div className="mb-8 flex items-center gap-3">
+                <div className="rounded-xl bg-emerald-50 p-2 text-emerald-500"><Shield size={18} /></div>
+                <h2 className="text-2xl font-black text-slate-800 tracking-tighter">社會身分別統計</h2>
+              </div>
+              <div className="space-y-6">
                 {identityDistribution.map((item) => (
-                  <div
-                    key={item.key}
-                    className="grid grid-cols-[92px_minmax(0,1fr)] items-center gap-4"
-                  >
-                    <p className="text-base font-semibold text-slate-500">
-                      {item.label}
-                    </p>
-
-                    <div className="h-7 rounded-full bg-slate-50">
+                  <div key={item.key}>
+                    <div className="mb-2 flex justify-between">
+                      <span className="text-lg font-bold text-slate-500">{item.label}</span>
+                      <span className="text-lg font-black text-slate-800">{item.value} 位</span>
+                    </div>
+                    <div className="h-4 w-full overflow-hidden rounded-full bg-slate-100 p-1">
                       <div
-                        className={`h-full rounded-full ${item.color}`}
-                        style={{
-                          width: `${(item.value / identityMax) * 100}%`,
-                        }}
+                        className={`h-full rounded-full transition-all duration-1000 ${item.color}`}
+                        style={{ width: `${stats.total > 0 ? (item.value / stats.total) * 100 : 0}%` }}
                       />
                     </div>
                   </div>
                 ))}
               </div>
-            )}
+            </div>
+          </div>
+        </div>
+
+        {/* SEARCH BAR */}
+        <div className="relative w-full">
+          <div className="absolute inset-y-0 left-0 pl-6 flex items-center pointer-events-none">
+            <Search className="h-5 w-5 text-slate-400" />
+          </div>
+          <input
+            type="text"
+            className="block w-full pl-14 pr-6 py-4 bg-white border border-slate-200 rounded-[22px] shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg font-medium placeholder-slate-400 transition-all"
+            placeholder="搜尋乘客姓名..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+
+        {/* ROW 2: High Need List */}
+        <section className="overflow-hidden rounded-[28px] border border-orange-200 bg-white shadow-sm">
+          <div className="px-8 py-5 bg-orange-50/50 border-b border-orange-100 flex justify-between items-center">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={20} className="text-orange-500" />
+              <h2 className="text-2xl font-black text-slate-800">高需求關注名單 (第 7-8 級)</h2>
+            </div>
+            <span className="bg-orange-500 text-white px-3 py-1 rounded-full text-sm font-bold shadow-inner">
+              共找到 {highNeedList.length} 位
+            </span>
+          </div>
+          <div className="max-h-[350px] overflow-auto">
+            <table className="w-full text-left">
+              <thead className="sticky top-0 bg-white/95 backdrop-blur-sm z-10 text-slate-400 font-bold border-b border-slate-100">
+                <tr>
+                  <th className="px-8 py-4 uppercase text-sm tracking-widest">姓名</th>
+                  <th className="px-8 py-4 uppercase text-sm tracking-widest">等級</th>
+                  <th className="px-8 py-4 uppercase text-sm tracking-widest">身分</th>
+                  <th className="px-8 py-4 uppercase text-sm tracking-widest">爬梯機</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {highNeedList.map(p => {
+                  const colorStyle = LEVEL_COLOR_MAP[p.care_level] || LEVEL_COLOR_MAP["8"];
+                  return (
+                    <tr key={p.passenger_id} className="hover:bg-slate-50 transition">
+                      <td className="px-8 py-4 font-bold text-lg text-slate-700">{p.masked_name}</td>
+                      <td className="px-8 py-4">
+                        <span className={`${colorStyle.bg} ${colorStyle.text} px-4 py-1.5 rounded-full text-sm font-black shadow-sm`}>
+                          第 {p.care_level} 級
+                        </span>
+                      </td>
+                      <td className="px-8 py-4 text-lg text-slate-500">{SUBSIDY_LABELS[p.ltc_subsidy_type]}</td>
+                      <td className="px-8 py-4">
+                        <span className={`inline-flex items-center gap-1.5 font-black text-lg ${p.need_stair ? "text-rose-600 bg-rose-50 px-3 py-1 rounded-lg" : "text-slate-300"}`}>
+                          {p.need_stair ? "需要" : "不需要"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </section>
 
+        {/* ROW 3: Full List Table */}
         <section className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-6 py-5">
-            <h2 className="text-xl font-black text-slate-800">
-              活躍乘客名單明細
-            </h2>
+          <div className="px-8 py-5 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
+            <h2 className="text-2xl font-black text-slate-800 uppercase tracking-tighter">完整乘客名單表 (第 1-6 級)</h2>
+            <span className="bg-slate-500 text-white px-3 py-1 rounded-full text-sm font-bold shadow-inner">
+              共找到 {generalList.length} 位
+            </span>
           </div>
-
-          {loading ? (
-            <div className="px-6 py-24 text-center text-slate-400">
-              正在整理乘客分析資料...
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-slate-400">
-                  <tr>
-                    <th className="px-6 py-4 font-semibold">乘客姓名</th>
-                    <th className="px-6 py-4 font-semibold">長照等級</th>
-                    <th className="px-6 py-4 font-semibold">身分資格</th>
-                    <th className="px-6 py-4 font-semibold">爬梯機需求</th>
-                    <th className="px-6 py-4 font-semibold">狀態</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-slate-100">
-                  {topPassengers.map((passenger) => (
-                    <tr
-                      key={passenger.passenger_id}
-                      className="transition hover:bg-slate-50/70"
-                    >
-                      <td className="px-6 py-4 font-semibold text-slate-700">
-                        {passenger.passenger_name}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <span className="inline-flex rounded-lg bg-blue-50 px-3 py-1 text-xs font-bold text-blue-600">
-                          第 {passenger.care_level} 級
+          <div className="max-h-[500px] overflow-auto">
+            <table className="w-full text-left">
+              <thead className="sticky top-0 bg-white border-b border-slate-100 z-10 text-slate-400 font-bold">
+                <tr>
+                  <th className="px-8 py-4 uppercase text-sm tracking-widest">姓名</th>
+                  <th className="px-8 py-4 uppercase text-sm tracking-widest">等級</th>
+                  <th className="px-8 py-4 uppercase text-sm tracking-widest">身分</th>
+                  <th className="px-8 py-4 uppercase text-sm tracking-widest">爬梯機</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {generalList.map(p => {
+                  const colorStyle = LEVEL_COLOR_MAP[p.care_level] || LEVEL_COLOR_MAP["1"];
+                  return (
+                    <tr key={p.passenger_id} className="hover:bg-slate-50/70 transition">
+                      <td className="px-8 py-4 font-bold text-lg text-slate-700">{p.masked_name}</td>
+                      <td className="px-8 py-4">
+                        <span className={`${colorStyle.bg} ${colorStyle.text} px-2.5 py-1 rounded-md text-sm font-bold whitespace-nowrap border border-current/10`}>
+                          第 {p.care_level} 級
                         </span>
                       </td>
-
-                      <td className="px-6 py-4 text-slate-500">
-                        {SUBSIDY_LABELS[passenger.ltc_subsidy_type] ?? "一般身分"}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <span
-                          className={`text-sm font-bold ${
-                            passenger.need_stair
-                              ? "text-rose-500"
-                              : "text-slate-300"
-                          }`}
-                        >
-                          {passenger.need_stair ? "需要" : "不需要"}
-                        </span>
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <StatusBadge />
-                      </td>
+                      <td className="px-8 py-4 text-lg text-slate-500">{SUBSIDY_LABELS[p.ltc_subsidy_type]}</td>
+                      <td className="px-8 py-4"><span className={`font-black text-lg ${p.need_stair ? "text-rose-500" : "text-slate-300"}`}>{p.need_stair ? "需要" : "不需要"}</span></td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
     </AdminLayout>
   );
 }
 
-function StatCard({ icon: Icon, iconClassName, label, value, note }) {
+// --- STAT CARD COMPONENT ---
+function StatCard({ icon: Icon, iconClassName, label, value }) {
   return (
-    <div className="rounded-[26px] border border-slate-200 bg-white px-5 py-5 shadow-sm">
-      <div className="flex items-start gap-3">
-        <div className={`rounded-xl p-2 ${iconClassName}`}>
-          <Icon size={18} />
-        </div>
-
+    <div className="rounded-[26px] border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition h-[112px]">
+      <div className="flex items-center gap-4">
+        <div className={`rounded-xl p-3 ${iconClassName}`}><Icon size={18} /></div>
         <div>
-          <p className="text-sm font-semibold text-slate-500">{label}</p>
-          <div className="mt-2 flex items-end gap-2">
-            <span className="text-5xl font-black leading-none text-slate-900">
-              {value}
-            </span>
-            <span className="pb-1 text-sm font-semibold text-slate-300">位</span>
+          <p className="text-sm font-bold text-slate-400 uppercase tracking-tight">{label}</p>
+          <div className="mt-0.5 flex items-end gap-1">
+            <span className="text-3xl font-black tracking-tight text-slate-900 leading-none">{value}</span>
+            <span className="pb-0.5 text-sm font-bold text-slate-300">位</span>
           </div>
-          {note ? <p className="mt-2 text-xs text-slate-300">{note}</p> : null}
         </div>
       </div>
     </div>

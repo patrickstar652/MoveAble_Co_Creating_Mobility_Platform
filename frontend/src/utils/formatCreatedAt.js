@@ -14,17 +14,16 @@ export function formatCreatedAt(raw) {
   if (!raw) return "無資料";
 
   try {
-    const s = String(raw).trim();
-
-    // 嘗試用正則抓 YYYY-MM-DD 與 HH:MM
-    const match = s.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
-    if (match) {
-      return `${match[1]} ${match[2]}`;
+    // Ensure the date string is in a format that the Date constructor can handle (replace space with T)
+    const normalized = String(raw).trim().replace(" ", "T");
+    const date = new Date(normalized);
+    
+    if (isNaN(date.getTime())) {
+      // fallback：嘗試正則抓取 (僅針對完全無法解析的情況)
+      const match = normalized.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+      if (match) return `${match[1]} ${match[2]}`;
+      return "格式錯誤";
     }
-
-    // fallback：如果格式不符，嘗試 new Date（仍可能有時區偏差）
-    const date = new Date(s);
-    if (isNaN(date.getTime())) return "無資料";
 
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -34,6 +33,6 @@ export function formatCreatedAt(raw) {
 
     return `${y}-${m}-${d} ${hh}:${mm}`;
   } catch {
-    return "無資料";
+    return "系統錯誤";
   }
 }

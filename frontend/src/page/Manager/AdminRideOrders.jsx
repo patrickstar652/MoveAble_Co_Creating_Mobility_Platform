@@ -7,20 +7,23 @@ import {
   ArrowRight, ArrowLeft
 } from 'lucide-react';
 import axios from 'axios';
+import MapPicker from '../../component/MapPicker';
+import { formatDateTime, toLocalISOString } from '../../utils/reservationUtils';
 
 const API_BASE = 'http://127.0.0.1:8000/api';
 
 const STATUS_MAP = {
-  scheduled: { label: '待接單', color: 'bg-blue-100 text-blue-700 border-blue-300' },
-  confirmed: { label: '預約成功', color: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
-  en_route: { label: '已出發', color: 'bg-yellow-100 text-yellow-700 border-yellow-300' },
-  arrived: { label: '已抵達', color: 'bg-purple-100 text-purple-700 border-purple-300' },
-  onboard: { label: '行程進行中', color: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
+  pending: { label: '尋找司機中', color: 'bg-amber-100 text-amber-700 border-amber-300' },
+  scheduled: { label: '預約成功', color: 'bg-blue-100 text-blue-700 border-blue-300' },
+  confirmed: { label: '預約成功', color: 'bg-blue-100 text-blue-700 border-blue-300' },
+  en_route: { label: '進行中', color: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
+  arrived: { label: '進行中', color: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
+  in_progress: { label: '進行中', color: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
+  onboard: { label: '進行中', color: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
   ongoing: { label: '進行中', color: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
   completed: { label: '已完成', color: 'bg-slate-100 text-slate-600 border-slate-300' },
   cancelled: { label: '已取消', color: 'bg-red-100 text-red-700 border-red-300' },
-  abandoned: { label: '已棄單', color: 'bg-orange-100 text-orange-700 border-orange-300' },
-  pending: { label: '待媒合', color: 'bg-amber-100 text-amber-700 border-amber-300' },
+  abandoned: { label: '已取消', color: 'bg-red-100 text-red-700 border-red-300' },
 };
 
 const MOCK_RIDES = [
@@ -89,6 +92,14 @@ export default function AdminRideOrders() {
   // Cancel
   const [cancelReason, setCancelReason] = useState('');
 
+  // Map Picker State
+  const [mapConfig, setMapConfig] = useState({
+    isOpen: false,
+    targetField: '', // 'pickup' | 'dropoff'
+    formType: '',    // 'create' | 'edit'
+    title: ''
+  });
+
   useEffect(() => { fetchRides(); fetchPassengers(); }, []);
 
   async function fetchRides() {
@@ -121,7 +132,12 @@ export default function AdminRideOrders() {
         r.driver_name?.includes(searchQuery) ||
         r.pickup_address?.includes(searchQuery) ||
         r.dropoff_address?.includes(searchQuery);
-      const matchStatus = filterStatus === '全部' || r.status === filterStatus;
+      const matchStatus = filterStatus === '全部' || 
+        (filterStatus === 'pending' && r.status === 'pending') ||
+        (filterStatus === 'scheduled' && ['scheduled', 'confirmed'].includes(r.status)) ||
+        (filterStatus === 'in_progress' && ['en_route', 'arrived', 'in_progress', 'onboard', 'ongoing'].includes(r.status)) ||
+        (filterStatus === 'completed' && r.status === 'completed') ||
+        (filterStatus === 'cancelled' && ['cancelled', 'abandoned'].includes(r.status));
       const matchSubsidy = filterSubsidy === '全部' ||
         (filterSubsidy === '補助' && r.is_subsidized) ||
         (filterSubsidy === '自費' && !r.is_subsidized);
@@ -132,11 +148,35 @@ export default function AdminRideOrders() {
   // Stats
   const stats = {
     total: rides.length,
-    pending: rides.filter(r => ['scheduled', 'pending'].includes(r.status)).length,
-    inProgress: rides.filter(r => ['heading', 'arrived', 'onboard', 'ongoing', 'confirmed'].includes(r.status)).length,
+    pending: rides.filter(r => r.status === 'pending').length,
+    scheduled: rides.filter(r => ['scheduled', 'confirmed'].includes(r.status)).length,
+    inProgress: rides.filter(r => ['en_route', 'arrived', 'in_progress', 'onboard', 'ongoing'].includes(r.status)).length,
     completed: rides.filter(r => r.status === 'completed').length,
-    cancelled: rides.filter(r => r.status === 'cancelled').length,
-    abandoned: rides.filter(r => r.status === 'abandoned').length,
+    cancelled: rides.filter(r => ['cancelled', 'abandoned'].includes(r.status)).length,
+  };
+
+  // Map Picker Logic
+  const openMapPicker = (type, field) => {
+    setMapConfig({
+      isOpen: true,
+      targetField: field,
+      formType: type,
+      title: field === 'pickup' ? '選擇上車地點' : '選擇下車地點'
+    });
+  };
+
+  const handleMapSelect = (address) => {
+    if (mapConfig.formType === 'create') {
+      setCreateForm(prev => ({
+        ...prev,
+        [`${mapConfig.targetField}_address`]: address
+      }));
+    } else {
+      setEditForm(prev => ({
+        ...prev,
+        [`${mapConfig.targetField}_address`]: address
+      }));
+    }
   };
 
   // Detail
@@ -182,8 +222,11 @@ export default function AdminRideOrders() {
     if (!['pending', 'scheduled'].includes(ride.status)) return alert(`狀態為 ${STATUS_MAP[ride.status]?.label || ride.status}，不可修改`);
     setSelectedRide(ride);
     setEditForm({
-      ride_date: ride.ride_date?.split('.')[0] || '', pickup_address: ride.pickup_address || '',
-      dropoff_address: ride.dropoff_address || '', need_stair: ride.need_stair || false, note: ride.note || '',
+      ride_date: toLocalISOString(ride.ride_date),
+      pickup_address: ride.pickup_address || '',
+      dropoff_address: ride.dropoff_address || '',
+      need_stair: ride.need_stair || false,
+      note: ride.note || '',
     });
     setShowEditModal(true);
   };
@@ -246,12 +289,6 @@ export default function AdminRideOrders() {
 
   // filteredPassengers removed — BookingFlow handles passenger selection internally
 
-  const formatDate = (dt) => {
-    if (!dt) return '—';
-    const d = new Date(dt);
-    return d.toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  };
-
   const tabs = [
     { key: 'go', label: '去程', icon: ArrowRight },
     { key: 'return', label: '回程', icon: ArrowLeft },
@@ -300,11 +337,11 @@ export default function AdminRideOrders() {
       <div className="mb-6 grid gap-4 grid-cols-2 lg:grid-cols-6">
         {[
           { label: '總訂單', value: stats.total, color: 'text-slate-800' },
-          { label: '待接單', value: stats.pending, color: 'text-amber-600' },
+          { label: '尋找司機中', value: stats.pending, color: 'text-amber-600' },
+          { label: '預約成功', value: stats.scheduled, color: 'text-emerald-600' },
           { label: '進行中', value: stats.inProgress, color: 'text-blue-600' },
-          { label: '已完成', value: stats.completed, color: 'text-emerald-600' },
+          { label: '已完成', value: stats.completed, color: 'text-slate-600' },
           { label: '已取消', value: stats.cancelled, color: 'text-red-500' },
-          { label: '已棄單', value: stats.abandoned, color: 'text-orange-600' },
         ].map(s => (
           <div key={s.label} className="rounded-xl border bg-white p-4 shadow-sm">
             <p className="text-xs font-bold uppercase text-gray-400">{s.label}</p>
@@ -321,7 +358,11 @@ export default function AdminRideOrders() {
         </div>
         <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 shadow-sm outline-none focus:border-blue-500">
           <option value="全部">全部狀態</option>
-          {Object.entries(STATUS_MAP).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          <option value="pending">尋找司機中</option>
+          <option value="scheduled">預約成功</option>
+          <option value="in_progress">進行中</option>
+          <option value="completed">已完成</option>
+          <option value="cancelled">已取消</option>
         </select>
         <select value={filterSubsidy} onChange={e => setFilterSubsidy(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 shadow-sm outline-none focus:border-blue-500">
           <option value="全部">補助/自費</option>
@@ -382,9 +423,8 @@ export default function AdminRideOrders() {
                         <p className="text-blue-600 text-xs mt-1 max-w-[240px]" title={ride.dropoff_address}>→ {ride.dropoff_address}</p>
                       </td>
 
-                      {/* 乘車時間 */}
                       <td className="px-6 py-4 align-top">
-                        <p className="font-medium text-slate-900 whitespace-normal min-w-[120px]">{formatDate(ride.ride_date)}</p>
+                        <p className="font-medium text-slate-900 whitespace-normal min-w-[120px]">{formatDateTime(ride.ride_date)}</p>
                       </td>
 
                       {/* 指派司機 */}
@@ -581,11 +621,31 @@ export default function AdminRideOrders() {
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
                   <label className="text-sm font-semibold text-slate-700">上車地點 *</label>
-                  <input type="text" value={createForm.pickup_address} onChange={e => setCreateForm({ ...createForm, pickup_address: e.target.value })} placeholder="請輸入上車完整地址" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                  <div className="relative">
+                    <input type="text" value={createForm.pickup_address} onChange={e => setCreateForm({ ...createForm, pickup_address: e.target.value })} placeholder="請輸入上車完整地址" className="w-full rounded-lg border border-slate-300 pl-3 pr-10 py-2 text-sm outline-none focus:border-blue-500" />
+                    <button
+                      type="button"
+                      onClick={() => openMapPicker('create', 'pickup')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-colors"
+                      title="開啟地圖選擇"
+                    >
+                      <MapPin size={18} />
+                    </button>
+                  </div>
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
                   <label className="text-sm font-semibold text-slate-700">下車地點 *</label>
-                  <input type="text" value={createForm.dropoff_address} onChange={e => setCreateForm({ ...createForm, dropoff_address: e.target.value })} placeholder="請輸入下車完整地址" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                  <div className="relative">
+                    <input type="text" value={createForm.dropoff_address} onChange={e => setCreateForm({ ...createForm, dropoff_address: e.target.value })} placeholder="請輸入下車完整地址" className="w-full rounded-lg border border-slate-300 pl-3 pr-10 py-2 text-sm outline-none focus:border-blue-500" />
+                    <button
+                      type="button"
+                      onClick={() => openMapPicker('create', 'dropoff')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-colors"
+                      title="開啟地圖選擇"
+                    >
+                      <MapPin size={18} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -642,11 +702,29 @@ export default function AdminRideOrders() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-slate-700">上車地點</label>
-                <input type="text" value={editForm.pickup_address} onChange={e => setEditForm({ ...editForm, pickup_address: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                <div className="relative">
+                  <input type="text" value={editForm.pickup_address} onChange={e => setEditForm({ ...editForm, pickup_address: e.target.value })} className="w-full rounded-lg border border-slate-300 pl-3 pr-10 py-2 text-sm outline-none focus:border-blue-500" />
+                  <button
+                    type="button"
+                    onClick={() => openMapPicker('edit', 'pickup')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-colors"
+                  >
+                    <MapPin size={18} />
+                  </button>
+                </div>
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-slate-700">下車地點</label>
-                <input type="text" value={editForm.dropoff_address} onChange={e => setEditForm({ ...editForm, dropoff_address: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                <div className="relative">
+                  <input type="text" value={editForm.dropoff_address} onChange={e => setEditForm({ ...editForm, dropoff_address: e.target.value })} className="w-full rounded-lg border border-slate-300 pl-3 pr-10 py-2 text-sm outline-none focus:border-blue-500" />
+                  <button
+                    type="button"
+                    onClick={() => openMapPicker('edit', 'dropoff')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-colors"
+                  >
+                    <MapPin size={18} />
+                  </button>
+                </div>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={editForm.need_stair} onChange={e => setEditForm({ ...editForm, need_stair: e.target.checked })} className="rounded border-slate-300" />
@@ -761,6 +839,13 @@ export default function AdminRideOrders() {
           </div>
         </div>
       )}
+      {/* Map Picker Modal */}
+      <MapPicker
+        isOpen={mapConfig.isOpen}
+        onClose={() => setMapConfig(prev => ({ ...prev, isOpen: false }))}
+        onSelect={handleMapSelect}
+        title={mapConfig.title}
+      />
     </AdminLayout>
   );
 }

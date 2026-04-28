@@ -215,7 +215,7 @@ function DetailRideCard({ booking, onDetail }) {
   );
 }
 
-function RideCard({ booking, isHistory, onHide, onDetail, onStartTrip, variant = "default" }) {
+function RideCard({ booking, isHistory, onHide, onDetail, onStartTrip, onCompleteTrip, variant = "default" }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
   const now = new Date();
@@ -226,8 +226,13 @@ function RideCard({ booking, isHistory, onHide, onDetail, onStartTrip, variant =
   const isUpcomingHighlight = variant === "upcoming";
 
   if (isUpcomingHighlight) {
-    const canStart = booking.rawStatus === "scheduled" || booking.rawStatus === "pending";
+    const todayStr = new Date().toISOString().split('T')[0];
+    const isToday = booking.date === todayStr;
+    const canStart = (booking.rawStatus === "scheduled" || booking.rawStatus === "pending") && isToday;
     const isEnRoute = booking.rawStatus === "en_route";
+    const isInProgress = booking.rawStatus === "in_progress";
+    const canComplete = isEnRoute || isInProgress;
+
     return (
       <div
         className={`group relative bg-white rounded-2xl shadow-sm border transition-all duration-300 hover:shadow-md ${isEnRoute
@@ -260,7 +265,7 @@ function RideCard({ booking, isHistory, onHide, onDetail, onStartTrip, variant =
               </span>
             ) : (
               <span className="px-2.5 py-1 rounded border shadow-sm text-xs font-bold border-slate-200 bg-slate-100 text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
-                已接受
+                已排程
               </span>
             )}
 
@@ -302,11 +307,17 @@ function RideCard({ booking, isHistory, onHide, onDetail, onStartTrip, variant =
                 <span className="text-xs font-black">出發</span>
               </button>
             )}
-            {isEnRoute && (
-              <div className="flex items-center gap-1.5 text-emerald-600">
-                <Navigation className="h-4 w-4 animate-bounce" />
-                <span className="text-xs font-black">前往中</span>
-              </div>
+            {canComplete && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCompleteTrip?.(booking);
+                }}
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-white shadow-md shadow-emerald-200 transition-all hover:bg-emerald-700 active:scale-95"
+              >
+                <CheckCircle className="h-4 w-4" />
+                <span className="text-xs font-black">行程完成</span>
+              </button>
             )}
             <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border shadow-sm whitespace-nowrap ${purposeConfig.color}`}>
               {purposeConfig.name}
@@ -527,7 +538,7 @@ const parseRideItem = (item) => {
             ? "前往中"
             : item.status === "in_progress"
               ? "進行中"
-              : "已接受",
+              : "已排程",
     // -- Rich Data Fields --
     created_at: item.created_at,
     departure_at: item.departure_at,
@@ -566,7 +577,9 @@ function RideDetailModal({ booking, onClose, onStartTrip, onCompleteTrip }) {
   const serviceConfig = getServiceTypeConfig(booking.serviceType);
   const purposeConfig = getRidePurposeConfig(booking.ride_purpose);
   const isReturn = booking.rideType === "return";
-  const canStart = booking.rawStatus === "scheduled" || booking.rawStatus === "pending";
+  const todayStr = new Date().toISOString().split('T')[0];
+  const isToday = booking.date === todayStr;
+  const canStart = (booking.rawStatus === "scheduled" || booking.rawStatus === "pending") && isToday;
   const isEnRoute = booking.rawStatus === "en_route";
   const isInProgress = booking.rawStatus === "in_progress";
   const canComplete = isEnRoute || isInProgress || booking.rawStatus === "scheduled";
@@ -1179,6 +1192,7 @@ export default function Schedule() {
                     onHide={handleHideBooking}
                     onDetail={setSelectedBookingForDetail}
                     onStartTrip={handleStartTrip}
+                    onCompleteTrip={handleCompleteTrip}
                     variant="upcoming"
                   />
                 ))}

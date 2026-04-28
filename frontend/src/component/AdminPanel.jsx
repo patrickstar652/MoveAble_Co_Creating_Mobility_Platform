@@ -12,6 +12,7 @@ import {
   Bell,
   PieChart,
   Activity,
+  Box,
 } from "lucide-react";
 
 const moduleGroups = [
@@ -46,7 +47,7 @@ const moduleGroups = [
         desc: "查詢、新增、編輯司機資料，換組與帳號狀態管理。",
         icon: Truck,
         color: "from-cyan-500 to-cyan-600",
-        badges: ["查詢司機", "新增/編輯", "換組", "帳號狀態"],
+        badges: ["查詢司機", "新增/編輯", "帳號狀態"],
         path: "/admin/drivers",
       },
       {
@@ -96,12 +97,20 @@ const moduleGroups = [
         path: "/admin/analytics/passengers",
       },
       {
-        title: "司機熱力分析",
-        desc: "透過圖卡查看司機營運熱區、趟次分佈。",
+        title: "司機趟次分析",
+        desc: "透過圖卡查看司機營運表現、趟次分佈與趨勢。",
         icon: Activity,
         color: "from-orange-500 to-orange-600",
-        badges: ["載客時效", "服務熱區"],
+        badges: ["載客時效", "趟次統計"],
         path: "/admin/analytics/drivers",
+      },
+      {
+        title: "加值服務分析",
+        desc: "分析輔具租借、商品銷售與許願池數據趨勢。",
+        icon: Box,
+        color: "from-emerald-500 to-emerald-600",
+        badges: ["銷售分析", "許願趨勢"],
+        path: "/admin/analytics/value",
       },
     ],
   },
