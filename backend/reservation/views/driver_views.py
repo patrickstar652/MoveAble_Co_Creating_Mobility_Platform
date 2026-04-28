@@ -322,6 +322,7 @@ class DriverOrdersView(APIView):
 
         tab = request.query_params.get('tab', 'all')  # 預設 all 保持向下相容
         now = timezone.now()
+        today = timezone.localdate()
 
         base_qs = with_ride_companions(
             Rides.objects.filter(
@@ -337,7 +338,7 @@ class DriverOrdersView(APIView):
         if tab == 'upcoming':
             rides = base_qs.filter(
                 status__in=['pending', 'scheduled', 'en_route', 'arrived', 'in_progress'],
-                ride_date__gte=now,
+                ride_date__date__gte=today,
             ).order_by('ride_date')
         elif tab == 'history':
             rides = base_qs.filter(
@@ -403,17 +404,17 @@ class DriverOrdersView(APIView):
         else:
             month_end = now.replace(month=now.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
 
-        completed_this_month = Rides.objects.filter(
+        completed_rides_qs = Rides.objects.filter(
             driver_id=driver_id,
             status='completed',
+        ).exclude(ride_type='return')
+
+        completed_this_month = completed_rides_qs.filter(
             ride_date__gte=month_start,
             ride_date__lt=month_end,
         ).count()
 
-        total_completed = Rides.objects.filter(
-            driver_id=driver_id,
-            status='completed',
-        ).count()
+        total_completed = completed_rides_qs.count()
 
         kpi = {
             'completed_this_month': completed_this_month,

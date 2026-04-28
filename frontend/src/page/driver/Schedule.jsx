@@ -83,8 +83,13 @@ const getRidePurposeConfig = (purpose) => {
   );
 };
 
-function KpiProgressBar({ kpi }) {
+function KpiProgressBar({ kpi, tripCount }) {
   if (!kpi) return null;
+  const completedCount = tripCount ?? kpi.today ?? kpi.completed_this_month ?? 0;
+  const monthlyTarget = kpi.monthly_target ?? kpi.target ?? 13;
+  const progressPct = monthlyTarget > 0
+    ? Math.min(100, (completedCount / monthlyTarget) * 100)
+    : 0;
 
   return (
     <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -102,15 +107,19 @@ function KpiProgressBar({ kpi }) {
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-medium text-slate-700">本日趟數</span>
-            <span className="text-sm font-bold text-blue-600">0 / 13</span>
+            <span className="text-sm font-bold text-blue-600">
+              {completedCount} / {monthlyTarget}
+            </span>
           </div>
           <div className="h-3 w-full bg-slate-200 rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-500 bg-blue-500"
-              style={{ width: `0%` }}
+              style={{ width: `${progressPct}%` }}
             />
           </div>
-          <div className="mt-1 text-xs text-slate-500 text-right">0%</div>
+          <div className="mt-1 text-xs text-slate-500 text-right">
+            {Math.round(progressPct)}%
+          </div>
         </div>
       </div>
     </div>
@@ -1058,26 +1067,31 @@ export default function Schedule() {
       .filter((b) => b.date === dateStr)
       .sort((a, b) => a.time.localeCompare(b.time));
   }, [bookings]);  // 即將到來：只顯示明日或後天的行程
+  const kpiTripCount = todayBookings.length;
+
   const nearestUpcomingRides = useMemo(() => {
-    if (upcomingRides.length === 0) return [];
+    if (bookings.length === 0) return [];
 
     const now = new Date();
+    const today = new Date(now);
     const tomorrow = new Date(now);
     tomorrow.setDate(tomorrow.getDate() + 1);
     const dayAfter = new Date(now);
     dayAfter.setDate(dayAfter.getDate() + 2);
 
     const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayStr = fmt(today);
     const tStr = fmt(tomorrow);
     const datStr = fmt(dayAfter);
 
-    const tRides = upcomingRides.filter(r => r.date === tStr);
-    const datRides = upcomingRides.filter(r => r.date === datStr);
-    const combinedRides = [...tRides, ...datRides];
+    const todayRides = bookings.filter(r => r.date === todayStr);
+    const tRides = bookings.filter(r => r.date === tStr);
+    const datRides = bookings.filter(r => r.date === datStr);
+    const combinedRides = [...todayRides, ...tRides, ...datRides];
 
     // Sort vertically by fullDateTime so rides are ordered chronologically
     return combinedRides.sort((a, b) => a.fullDateTime - b.fullDateTime);
-  }, [upcomingRides]);
+  }, [bookings]);
 
   const upcomingTitle = useMemo(() => {
     if (nearestUpcomingRides.length === 0) return "近期無行程";
@@ -1110,7 +1124,7 @@ export default function Schedule() {
       <main className="mx-auto max-w-7xl px-6 py-10">
 
 
-        <KpiProgressBar kpi={kpi} />
+        <KpiProgressBar kpi={kpi} tripCount={kpiTripCount} />
 
         <div className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
