@@ -18,8 +18,10 @@ import {
     Edit3,
     Package,
     ShieldCheck,
-    Navigation
+    Navigation,
+    AlertCircle
 } from "lucide-react";
+import PassengerTrackingMap from "../../component/PassengerTrackingMap";
 
 export default function BookingSuccess() {
     const navigate = useNavigate();
@@ -111,9 +113,20 @@ export default function BookingSuccess() {
                         {driverAddress && (
                             <div className="pt-3 border-t border-indigo-200/50">
                                 <div className="text-[10px] font-black uppercase text-indigo-400 tracking-widest mb-1 flex items-center gap-1.5"><Car size={12}/> 目前位置</div>
-                                <div className="text-sm font-bold text-indigo-800 line-clamp-2">
+                                <div className="text-sm font-bold text-indigo-800 line-clamp-2 mb-4">
                                     {driverAddress}
                                 </div>
+                                
+                                {/* 插入即時地圖追蹤 */}
+                                <PassengerTrackingMap 
+                                    driverLocation={{ 
+                                        lat: parseFloat(ride.driver_location_lat), 
+                                        lng: parseFloat(ride.driver_location_lng) 
+                                    }}
+                                    pickupLocation={ride.pickup_address || form?.pickup_location}
+                                    status={ride.status}
+                                    height="280px"
+                                />
                             </div>
                         )}
                     </div>
