@@ -116,11 +116,6 @@ export function useBookingData() {
     useEffect(() => {
         if (!user) return;
         fetchAllData();
-        const timer = setInterval(() => {
-            console.log(`[AUTO-REFRESH] ${new Date().toLocaleTimeString()} - 更新行程狀態中...`);
-            fetchAllData(true);
-        }, AUTO_REFRESH_MS);
-        return () => clearInterval(timer);
     }, [user, fetchAllData]);
 
     const dismissReturnTrip = (id) => {
