@@ -219,7 +219,11 @@ const RideStatusCard = ({ latestReservation, navigate }) => {
                                                 lat: parseFloat(latestReservation.driver_location_lat), 
                                                 lng: parseFloat(latestReservation.driver_location_lng) 
                                             }}
-                                            pickupLocation={latestReservation.pickup_address || latestReservation.pickup_location}
+                                            pickupLocation={
+                                                (latestReservation.pickup_lat && latestReservation.pickup_lng)
+                                                    ? { lat: parseFloat(latestReservation.pickup_lat), lng: parseFloat(latestReservation.pickup_lng) }
+                                                    : (latestReservation.pickup_address || latestReservation.pickup_location)
+                                            }
                                             status={latestReservation.status}
                                             height="180px"
                                         />

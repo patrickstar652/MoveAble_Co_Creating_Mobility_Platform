@@ -9,7 +9,7 @@
  */
 export const calculateReplenishmentNotifications = (orders) => {
     if (!orders || !Array.isArray(orders)) return [];
-    
+
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     // 💡 步驟 1：按商品 ID 分組，找出每個商品的「最近一次下單紀錄」
@@ -39,7 +39,7 @@ export const calculateReplenishmentNotifications = (orders) => {
 
             // 抓取該筆訂單設定的週期 (優先使用訂單紀錄裡的，若無則預設 30)
             const cycle = parseInt(order.estimated_cycle_days) || 30;
-            
+
             // 計算相差天數 (使用 Math.round 避免時區毫秒差導致少算一天)
             const diffDays = Math.round((today - lastDate) / (1000 * 60 * 60 * 24));
 
@@ -69,16 +69,16 @@ export const calculateReplenishmentNotifications = (orders) => {
  */
 export const groupAndSortWishes = (wishes) => {
     if (!wishes || !Array.isArray(wishes)) return [];
-    
+
     const groupedWishes = wishes.reduce((acc, item) => {
         const titleKey = item.wish_title?.trim().toLowerCase() || 'unknown';
         const displayTitle = item.wish_title?.trim() || '未知名商品';
-        
+
         if (!acc[titleKey]) {
-            acc[titleKey] = { 
-                ...item, 
-                wish_title: displayTitle, 
-                wish_count: item.wish_count || 1 
+            acc[titleKey] = {
+                ...item,
+                wish_title: displayTitle,
+                wish_count: item.wish_count || 1
             };
         } else {
             acc[titleKey].wish_count += (item.wish_count || 1);
@@ -88,7 +88,7 @@ export const groupAndSortWishes = (wishes) => {
         }
         return acc;
     }, {});
-    
+
     return Object.values(groupedWishes).sort((a, b) => b.wish_count - a.wish_count);
 };
 
@@ -132,7 +132,7 @@ export const formatDbNotifications = (dbNotifs) => {
             type: n.type || displayType,
             title: n.title || "系統通知",
             // 💡 同時檢查 message 和 msg
-            msg: n.message || n.msg || "您的訂單狀態已更新", 
+            msg: n.message || n.msg || "您的訂單狀態已更新",
             productId: meta?.product_id || meta?.buy_record_id,
             time: finalTime
         };

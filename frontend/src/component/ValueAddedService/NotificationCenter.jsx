@@ -1,11 +1,11 @@
 import React, { useRef, useEffect, useState } from "react";
-import { 
-  Bell, 
-  CheckCircle, 
-  AlertTriangle, 
-  X, 
-  Info, 
-  BellRing 
+import {
+  Bell,
+  CheckCircle,
+  AlertTriangle,
+  X,
+  Info,
+  BellRing
 } from "lucide-react";
 
 export default function NotificationCenter({ notifications, onQuickBuy }) {
@@ -57,12 +57,12 @@ export default function NotificationCenter({ notifications, onQuickBuy }) {
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 
                       ${notif.type === 'success' ? 'bg-green-100 text-green-600' :
                         notif.type === 'failed' ? 'bg-red-100 text-red-600' :
-                        notif.type === 'remind' ? 'bg-orange-100 text-orange-600' : 
-                        'bg-blue-100 text-blue-600'}`}>
+                          notif.type === 'remind' ? 'bg-orange-100 text-orange-600' :
+                            'bg-blue-100 text-blue-600'}`}>
 
                       {notif.type === 'success' ? <CheckCircle size={18} /> :
-                        notif.type === 'failed' ? <X size={18} /> : 
-                        notif.type === 'remind' ? <AlertTriangle size={18} /> : <Info size={18} />}
+                        notif.type === 'failed' ? <X size={18} /> :
+                          notif.type === 'remind' ? <AlertTriangle size={18} /> : <Info size={18} />}
                     </div>
 
                     {/* 文字內容區塊 */}
@@ -70,7 +70,7 @@ export default function NotificationCenter({ notifications, onQuickBuy }) {
                       <div className="text-sm font-black text-slate-800 truncate">
                         {notif.title || notif.product_name || "系統通知"}
                       </div>
-                      
+
                       <div className="text-xs text-slate-500 mt-1 leading-relaxed line-clamp-3">
                         {/* 💡 這裡同時讀取 msg 與 message，確保出貨通知內容能顯示 */}
                         {notif.msg || notif.message || "訂單狀態更新通知"}
@@ -99,7 +99,7 @@ export default function NotificationCenter({ notifications, onQuickBuy }) {
                           </button>
                         </div>
                       )}
-                      
+
                       {/* 時間顯示 */}
                       {notif.time && (
                         <div className="text-[9px] text-slate-300 mt-2 font-bold uppercase">
@@ -120,8 +120,8 @@ export default function NotificationCenter({ notifications, onQuickBuy }) {
               </div>
             )}
           </div>
-          
-          
+
+
         </div>
       )}
     </div>

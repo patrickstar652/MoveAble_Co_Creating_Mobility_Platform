@@ -57,8 +57,14 @@ export default function PassengerTrackingMap({
 
         // 初始化地圖
         if (!mapInstanceRef.current) {
+          const initialCenter = (pickupLocation && typeof pickupLocation === 'object' && pickupLocation.lat) 
+            ? pickupLocation 
+            : (driverLocation && typeof driverLocation.lat === 'number' && !isNaN(driverLocation.lat)) 
+              ? driverLocation 
+              : { lat: 25.033, lng: 121.5654 };
+
           const map = new maps.Map(mapRef.current, {
-            center: pickupLocation || { lat: 25.033, lng: 121.5654 },
+            center: initialCenter,
             zoom: 15,
             mapTypeControl: false,
             fullscreenControl: false,
