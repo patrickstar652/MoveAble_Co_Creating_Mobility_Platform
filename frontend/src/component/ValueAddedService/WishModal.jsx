@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X, Gift, Image as ImageIcon, Link as LinkIcon } from "lucide-react";
+import { X, Gift, Image as ImageIcon, Link as LinkIcon, Search } from "lucide-react";
 
 export default function WishModal({ isOpen, onClose, onSubmit, isSubmitting = false }) {
   const [wishForm, setWishForm] = useState({
@@ -17,6 +17,18 @@ export default function WishModal({ isOpen, onClose, onSubmit, isSubmitting = fa
       reader.onloadend = () => setWishForm({ ...wishForm, wish_item_image_url: reader.result });
       reader.readAsDataURL(file);
     }
+  };
+
+  // 💡 核心修正：將 .strip() 改成 .trim()，確保點擊後能正常跳轉！
+  const handleGoogleImageSearch = () => {
+    if (!wishForm.wish_title || !wishForm.wish_title.trim()) {
+      alert("請先輸入商品名稱，才能進行圖片搜尋喔！");
+      return;
+    }
+    // 將商品名稱編碼，並串接 Google 圖片搜尋的標準網址
+    const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(wishForm.wish_title.trim())}`;
+    // 另開新分頁讓使用者挑選圖片
+    window.open(searchUrl, "_blank");
   };
 
   const handleSubmit = () => {
@@ -42,7 +54,8 @@ export default function WishModal({ isOpen, onClose, onSubmit, isSubmitting = fa
           <p className="text-sm text-slate-400 font-bold mt-1">告訴我們您需要的商品，大家一起來敲碗！</p>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-6 text-left">
+          {/* 商品名稱 */}
           <div>
             <label className="text-xs font-black text-slate-500 mb-2 block uppercase tracking-wider">
               商品名稱 <span className="text-red-500">*</span>
@@ -56,8 +69,23 @@ export default function WishModal({ isOpen, onClose, onSubmit, isSubmitting = fa
             />
           </div>
 
+          {/* 商品圖片區塊 */}
           <div>
-            <label className="text-xs font-black text-slate-500 mb-2 block uppercase tracking-wider">商品圖片 (非必填)</label>
+            <div className="flex justify-between items-center mb-2">
+              <label className="text-xs font-black text-slate-500 block uppercase tracking-wider">商品圖片 (非必填)</label>
+              
+              {/* 💡 當使用者有輸入文字時，按鈕會彈出來 */}
+              {wishForm.wish_title && wishForm.wish_title.trim() && (
+                <button
+                  type="button"
+                  onClick={handleGoogleImageSearch}
+                  className="text-[11px] bg-blue-50 text-blue-600 px-3 py-1 rounded-xl font-black flex items-center gap-1 hover:bg-blue-100 transition animate-in fade-in slide-in-from-right-2"
+                >
+                  <Search size={12} /> Google 搜尋此商品圖片
+                </button>
+              )}
+            </div>
+
             <label className={`relative border-2 border-dashed border-slate-200 rounded-2xl p-6 flex flex-col items-center justify-center transition-all overflow-hidden aspect-video group ${isSubmitting ? 'cursor-not-allowed opacity-50' : 'hover:bg-slate-50 hover:border-blue-300 cursor-pointer'}`}>
               {wishForm.wish_item_image_url ? (
                 <img src={wishForm.wish_item_image_url} alt="Preview" className="w-full h-full object-contain" />
@@ -71,8 +99,15 @@ export default function WishModal({ isOpen, onClose, onSubmit, isSubmitting = fa
               )}
               {!isSubmitting && <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />}
             </label>
+            
+            {wishForm.wish_title && wishForm.wish_title.trim() && (
+              <p className="text-[10px] text-slate-400 font-bold mt-1.5 px-1">
+                提示：點擊上方搜尋後，可將心儀的圖片下載或截圖，再拖曳至此處上傳！
+              </p>
+            )}
           </div>
 
+          {/* 參考連結 */}
           <div>
             <label className="text-xs font-black text-slate-500 mb-2 block uppercase tracking-wider">參考連結 (非必填)</label>
             <div className="flex items-center gap-3 bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-3.5 focus-within:bg-white focus-within:border-blue-500 transition-all">
@@ -81,7 +116,7 @@ export default function WishModal({ isOpen, onClose, onSubmit, isSubmitting = fa
                 type="text"
                 disabled={isSubmitting}
                 className="w-full bg-transparent outline-none text-sm font-bold placeholder:text-slate-300 disabled:opacity-50"
-                placeholder="貼上 momo 或裝皮連結"
+                placeholder="貼上 momo 或蝦皮連結"
                 value={wishForm.wish_item_url}
                 onChange={(e) => setWishForm({ ...wishForm, wish_item_url: e.target.value })}
               />

@@ -52,7 +52,7 @@ export default function GroupBuyCard({ item, onBuy }) {
         <div className="bg-slate-50 p-4 rounded-2xl space-y-3">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-1.5 text-xs font-black text-slate-600">
-              <Clock size={14} className="text-slate-400" /> {endDateStr || '即將結束'}
+              <Clock size={14} className="text-slate-400" /> 截止日期：{endDateStr || '即將結束'}
             </div>
             <div className="text-xs font-black text-slate-800">
               <span className={isReached ? "text-green-600" : "text-blue-600"}>

@@ -129,7 +129,7 @@ export default function OrderHistoryTab({ orders, frequentLocations = [], onCanc
 
               {/* Action Buttons Overlay or Footer */}
               <div className="mt-8 pt-6 border-t border-slate-50 flex justify-end items-center gap-6">
-                {(order.order_status === 'confirmed' || order.order_status === 'shipped') && (
+                {(order.order_status === 'confirmed' ) && (
                   <button
                     onClick={() => handleEditClick(order)}
                     className="flex items-center gap-2 text-blue-600 text-[13px] font-black border border-blue-100 px-5 py-2.5 rounded-2xl hover:bg-blue-50 transition-all active:scale-95"

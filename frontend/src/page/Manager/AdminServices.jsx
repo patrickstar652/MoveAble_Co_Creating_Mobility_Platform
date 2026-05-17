@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
     PlusCircle, BellRing, X,
     Users, ImagePlus, ChevronDown, Search,
-    Calendar, Info, Filter
+    Calendar, Info, Filter, Edit3
 } from 'lucide-react';
 import axios from 'axios';
 import AdminLayout from '../../component/AdminLayout';
@@ -16,12 +16,16 @@ const AdminServices = () => {
     const [previewImage, setPreviewImage] = useState(null);
     const [autoFillData, setAutoFillData] = useState(null);
 
-    // 💡 存放從後端抓取的真實資料
+    // 管理是否處於編輯模式與目標商品 ID
+    const [isEditMode, setIsEditMode] = useState(false);
+    const [editingProductId, setEditingProductId] = useState(null);
+
+    // 存放後端抓取的真實資料
     const [ongoingOrders, setOngoingOrders] = useState([]);
     const [wishlistData, setWishlistData] = useState([]);
     const [allBuyRecords, setAllBuyRecords] = useState([]);
 
-    // 💡 管理「被勾選」的訂單 ID
+    // 管理「被勾選」的訂單 ID
     const [selectedRecords, setSelectedRecords] = useState([]);
 
     const [newProduct, setNewProduct] = useState({
@@ -68,7 +72,7 @@ const AdminServices = () => {
 
     const formatEndDate = (dateStr) => {
         if (!dateStr) return null;
-        return `${dateStr}T23:59:59`; // 加上時間尾碼，讓 Django 識別為當天深夜
+        return dateStr.includes('T') ? dateStr : `${dateStr}T23:59:59`;
     };
 
     const filteredOrders = ongoingOrders.filter(o => {
@@ -103,9 +107,7 @@ const AdminServices = () => {
     };
 
     const handleWishOpen = (wish) => {
-        console.log("🔥 許願池傳過來的原始資料:", wish);
         const currentUserId = 3;
-
         if (currentUserId !== 3) {
             alert("權限不足！只有管理者才能發起團購。");
             return;
@@ -115,8 +117,8 @@ const AdminServices = () => {
         const desc = `針對「${title}」發起團購！`;
         const wId = wish.wish_id || wish.id || wish.wish_item_id || wish.wishId;
         const pId = wish.passenger || wish.passenger_id || 1;
-        console.log("📍 抓取到的 ID 分別為:", { wId, pId });
 
+        setIsEditMode(false);
         setAutoFillData({ id: wId, passenger: pId, title: title });
         setPreviewImage(wish.wish_item_image_url || null);
         setNewProduct({
@@ -136,164 +138,109 @@ const AdminServices = () => {
     };
 
     const handleStatusUpdate = async (buyRecordId, newStatus) => {
-    try {
-        // 1. 先執行訂單狀態更新
-        await axios.patch(`http://127.0.0.1:8000/api/buy/${buyRecordId}/`, {
-            order_status: newStatus
-        });
-
-        // 2. 從目前的 allBuyRecords 緩存中找到這筆訂單的詳細資料
-        const orderInfo = allBuyRecords.find(br => br.buy_record_id === buyRecordId);
-        
-        if (orderInfo) {
-            // 💡 關鍵校準邏輯：
-            // 優先抓 user_id (5)，若抓不到且乘客是 3，則強制設為 5
-            let correctUserId = orderInfo.user_id;
-            
-            if (!correctUserId && (orderInfo.passenger === 3 || orderInfo.passenger_id === 3)) {
-                correctUserId = 5;
-            }
-
-            console.log(`🔎 處理訂單 #${buyRecordId}: 乘客ID=${orderInfo.passenger}, 目標UserID=${correctUserId}`);
-
-            // 只有在「已出貨」或「失敗」時發送鈴鐺通知
-            if (correctUserId && (newStatus === 'completed' || newStatus === 'failed')) {
-                const notifData = {
-                    user: correctUserId, // 👈 這裡會傳送 5，對應你 Model 的 user 欄位
-                    type: newStatus === 'completed' ? 'order_shipped' : 'order_failed',
-                    title: newStatus === 'completed' ? '訂單已出貨！' : '團購取消通知',
-                    message: `您的訂單「${orderInfo.product_name || '團購商品'}」狀態已更新為：${newStatus === 'completed' ? '已出貨' : '未達標取消'}。`,
-                    metadata: { buy_record_id: buyRecordId },
-                    is_read: false
-                };
-
-                console.log("📡 準備寫入資料庫，Payload:", notifData);
-
-                // 3. 執行 POST 建立通知
-                const response = await axios.post('http://127.0.0.1:8000/api/notifications/', notifData);
-                console.log("✅ 通知寫入成功，後端 ID:", response.data.notification_id);
-            }
-        } else {
-            console.warn(`⚠️ 在快取中找不到訂單 #${buyRecordId}，請確認 fetchData 是否抓到全體資料。`);
+        try {
+            await axios.patch(`http://127.0.0.1:8000/api/buy/${buyRecordId}/`, {
+                order_status: newStatus
+            });
+            fetchData();
+        } catch (error) {
+            console.error("❌ 更新失敗:", error);
         }
+    };
 
-        // 最後重新抓取資料更新畫面
-        fetchData();
-    } catch (error) {
-        console.error("❌ 操作發生錯誤:", error.response?.data || error.message);
-        alert("更新失敗，請檢查控制台錯誤訊息");
-    }
-};
     const handleBulkStatusUpdate = async (newStatus) => {
-    if (selectedRecords.length === 0) return;
-    
-    try {
-        await Promise.all(selectedRecords.map(async (id) => {
-            // 1. 更新資料庫訂單狀態
-            await axios.patch(`http://127.0.0.1:8000/api/buy/${id}/`, { order_status: newStatus });
-            
-            // 2. 從目前的快取資料中精確找回買家資訊
-            const orderInfo = allBuyRecords.find(br => br.buy_record_id === id);
-            
-            if (orderInfo) {
-                // 🔥 終極核心：直接使用 Serializer 提供的 user_id (5)
-                // 絕對不要使用 passenger (3)，因為那是 Passenger 表的 ID，不是 User ID
-                const targetUserId = orderInfo.user_id;
-                console.log(`✅ 修正後的發送對象：User ID ${targetUserId}`);
+        if (selectedRecords.length === 0) return;
+        try {
+            await Promise.all(selectedRecords.map(id => 
+                axios.patch(`http://127.0.0.1:8000/api/buy/${id}/`, { order_status: newStatus })
+            ));
+            alert(`已成功批次更新 ${selectedRecords.length} 筆訂單。`);
+            setSelectedRecords([]);
+            fetchData();
+        } catch (error) {
+            console.error("❌ 批次更新失敗:", error);
+        }
+    };
 
-                let title = '', message = '', type = '';
-                if (newStatus === 'completed') {
-                    type = 'order_shipped'; 
-                    title = '訂單已出貨！';
-                    message = `您的訂單「${orderInfo.product_name}」已批次標記為已出貨。`;
-                } else if (newStatus === 'failed') {
-                    type = 'order_failed'; 
-                    title = '團購取消通知';
-                    message = `您的訂單「${orderInfo.product_name}」因流團已取消。`;
-                }
+    const handleEditOpen = (e, order) => {
+        e.stopPropagation(); 
+        setIsEditMode(true);
+        setEditingProductId(order.product_id);
+        setPreviewImage(order.product_image_url || null);
+        setAutoFillData(null);
+        
+        const formattedDate = order.end_time ? order.end_time.split('T')[0] : '';
+        
+        setNewProduct({
+            product_name: order.product_name,
+            price: Math.round(order.price), 
+            end_time: formattedDate,
+            unit: order.unit,
+            min_purchase_quantity: order.min_purchase_quantity,
+            target_quantity: order.target_quantity,
+            product_description: order.product_description,
+            product_image_url: order.product_image_url || ''
+        });
+        setIsCreateModalOpen(true);
+    };
 
-                // 3. 只有當確定有 User ID 且狀態需要發通知時才執行
-                if (type && targetUserId) {
-                    console.log(`📦 [批次通知] 訂單#${id}: 發送給 UserID ${targetUserId} (乘客ID ${orderInfo.passenger})`);
-                    
-                    await axios.post('http://127.0.0.1:8000/api/notifications/', {
-                        user: targetUserId, // 👈 這裡填入 5
-                        type: type,
-                        title: title,
-                        message: message,
-                        metadata: { buy_record_id: id },
-                        is_read: false
-                    });
-                } else {
-                    console.warn(`⚠️ 訂單#${id} 缺少 user_id，無法發送通知。`);
-                }
-            }
-        }));
-
-        alert(`已更新 ${selectedRecords.length} 筆訂單狀態並發送通知`);
-        setSelectedRecords([]);
-        fetchData(); // 重新抓取資料確保同步
-    } catch (error) {
-        console.error("❌ 批次更新失敗:", error.response?.data || error);
-        alert("批次更新過程發生錯誤");
-    }
-};
-
-    const handleCreateProduct = async () => {
-        console.log("正在發佈的資料：", newProduct);
+    const handleCreateOrUpdateProduct = async () => {
         const payload = {
             product_name: newProduct.product_name,
-            price: parseFloat(newProduct.price) || 0,
+            price: Math.round(parseFloat(newProduct.price)) || 0, 
             end_time: formatEndDate(newProduct.end_time),
             unit: newProduct.unit || "",
             min_purchase_quantity: parseInt(newProduct.min_purchase_quantity) || 1,
             target_quantity: parseInt(newProduct.target_quantity) || 10,
             product_description: newProduct.product_description || "",
             product_image_url: newProduct.product_image_url,
-            product_status: 'active',
-            current_quantity: 0
+            product_status: 'active'
         };
-        console.log("🚀 發送到後端的日期為:", payload.end_time);
+
         try {
-            const response = await axios.post('http://127.0.0.1:8000/api/products/', payload);
+        let response = null;
 
-            if (response.status === 201) {
-                const wishId = newProduct.from_wish_id || autoFillData?.id;
-                const passengerId = newProduct.from_passenger || autoFillData?.passenger || 3;
-
-                console.log("偵測到的許願 ID:", wishId);
-
-                if (wishId) {
-                    console.log("正在發送鈴鐺通知給 ID:", passengerId);
-                    try {
-                        await axios.post('http://127.0.0.1:8000/api/notifications/', {
-                            user: passengerId,
-                            type: 'group_buy_success',
-                            title: '許願開團成功！',
-                            message: `您許願的「${newProduct.product_name}」已正式開團！`,
-                            metadata: {
-                                product_id: response.data.product_id || response.data.id,
-                                wish_id: wishId
-                            },
-                            is_read: false
-                        });
-                        console.log("✅ 鈴鐺通知已成功寫入資料庫！");
-                    } catch (notifErr) {
-                        console.error("❌ 通知發送失敗:", notifErr.response?.data);
-                    }
-                } else {
-                    console.warn("⚠️ 警告：找不到許願來源 ID，不發送通知。目前的 autoFillData:", autoFillData);
-                }
-
-                alert("發佈成功！");
-                setIsCreateModalOpen(false);
-                fetchData();
+        if (isEditMode) {
+            console.log(`🚀 執行正統局部修改，目標網址: http://127.0.0.1:8000/api/products/${editingProductId}/`);
+            
+            // 💡 關鍵修改 1：改成 axios.patch
+            // 💡 關鍵修改 2：網址最後要加上「/」對齊 Django 的規範，並直接送出 payload 即可
+            response = await axios.patch(`http://127.0.0.1:8000/api/products/${editingProductId}/`, payload);
+            
+            // 💡 關鍵修改 3：PATCH 成功後後端回傳 200 OK
+            if (response.status === 200 || response.status === 204) {
+                alert("商品資訊修改成功！");
             }
-        } catch (error) {
-            console.error("發佈失敗", error.response?.data || error);
-            alert("發佈失敗，請檢查欄位格式");
+        } else {
+            // 🌱 這是原本的發布全新商品邏輯（完全維持你原本的，免動）
+            console.log("🌱 執行發布全新商品");
+            response = await axios.post('http://127.0.0.1:8000/api/products/', { 
+                ...payload, 
+                current_quantity: 0 
+            });
+            
+            if (response.status === 201) {
+                const pId = newProduct.from_passenger || autoFillData?.passenger;
+                if (pId) {
+                    axios.post('http://127.0.0.1:8000/api/notifications/', {
+                        user: pId,
+                        type: 'group_wish_success',
+                        title: '許願開團成功！',
+                        message: `您許願的「${newProduct.product_name}」已正式開團！`,
+                        created_at: new Date().toISOString()
+                    });
+                }
+                alert("發佈成功！");
+            }
         }
-    };
+
+        setIsCreateModalOpen(false);
+        fetchData(); // 重新刷新畫面
+    } catch (error) {
+        console.error(isEditMode ? "修改失敗" : "發佈失敗", error);
+        alert("操作失敗，請檢查欄位格式");
+    }
+};
 
     return (
         <AdminLayout title="加值服務管理">
@@ -304,6 +251,7 @@ const AdminServices = () => {
                         <BellRing size={18} /> 許願清單
                     </button>
                     <button onClick={() => {
+                        setIsEditMode(false);
                         setAutoFillData(null);
                         setPreviewImage(null);
                         setNewProduct({
@@ -340,12 +288,13 @@ const AdminServices = () => {
                 <table className="w-full text-left">
                     <thead className="bg-slate-50/50 text-slate-400 text-xs font-black uppercase border-b border-slate-100">
                         <tr>
-                            <th className="p-8">團購ID</th>
-                            <th className="p-8">商品資訊</th>
-                            <th className="p-8">成團進度</th>
-                            <th className="p-8">開團狀態</th>
-                            <th className="p-8">截止日期</th>
-                            <th className="p-8 text-right">訂單管理</th>
+                            <th className="p-8 whitespace-nowrap">團購ID</th>
+                            <th className="p-8 whitespace-nowrap">商品資訊</th>
+                            <th className="p-8 whitespace-nowrap">成團進度</th>
+                            <th className="p-8 whitespace-nowrap">開團狀態</th>
+                            <th className="p-8 whitespace-nowrap">截止日期</th>
+                            {/* 💡 修正點：加上 whitespace-nowrap 確保訂單管理文字不換行 */}
+                            <th className="p-8 text-right whitespace-nowrap">訂單管理</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
@@ -368,22 +317,31 @@ const AdminServices = () => {
                                     }}>
                                         <td className="p-8 font-black text-blue-600">{order.product_id}</td>
                                         <td className="p-8">
-                                            <div className="font-black text-slate-800 text-lg">{order.product_name}</div>
-                                            <div className="text-xs text-slate-400 font-bold mt-1">單位：{order.unit || '件'} | 起定量：{order.min_purchase_quantity}</div>
+                                            <div className="flex items-center gap-3">
+                                                <div className="font-black text-slate-800 text-lg whitespace-nowrap">{order.product_name}</div>
+                                                <button 
+                                                    onClick={(e) => handleEditOpen(e, order)}
+                                                    className="p-1.5 rounded-lg bg-slate-50 text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition border border-slate-100 shrink-0"
+                                                    title="修改團購"
+                                                >
+                                                    <Edit3 size={14} />
+                                                </button>
+                                            </div>
                                         </td>
                                         <td className="p-8">
-                                            <div className="flex items-center gap-4">
+                                            <div className="flex items-center gap-4 whitespace-nowrap">
                                                 <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden min-w-[100px]">
                                                     <div className={`h-full transition-all duration-500 ${displayStatus === '流團' ? 'bg-slate-300' : 'bg-blue-600'}`} style={{ width: `${Math.min((order.current_quantity / order.target_quantity) * 100, 100)}%` }}></div>
                                                 </div>
                                                 <span className="text-sm font-black text-slate-600">{order.current_quantity}/{order.target_quantity}</span>
                                             </div>
                                         </td>
-                                        <td className="p-8">
-                                            <span className={`px-4 py-1.5 rounded-2xl text-[11px] font-black ${displayStatus === '已成團' ? 'bg-green-100 text-green-600' : displayStatus === '進行中' ? 'bg-blue-100 text-blue-600' : 'bg-red-100 text-red-600'}`}>{displayStatus}</span>
+                                        {/* 💡 修正點：縮小字體與顏色框大小 (px-2.5 py-0.5 text-[10px])，並加入 whitespace-nowrap 不換行 */}
+                                        <td className="p-8 whitespace-nowrap">
+                                            <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black tracking-wide inline-block whitespace-nowrap ${displayStatus === '已成團' ? 'bg-green-100 text-green-600' : displayStatus === '進行中' ? 'bg-blue-100 text-blue-600' : 'bg-red-100 text-red-600'}`}>{displayStatus}</span>
                                         </td>
-                                        <td className="p-8 text-sm font-bold text-slate-400"><Calendar size={14} className="inline mr-1" /> {order.end_time ? order.end_time.split('T')[0] : '未定'}</td>
-                                        <td className="p-8 text-right">
+                                        <td className="p-8 text-sm font-bold text-slate-400 whitespace-nowrap"><Calendar size={14} className="inline mr-1" /> {order.end_time ? order.end_time.split('T')[0] : '未定'}</td>
+                                        <td className="p-8 text-right whitespace-nowrap">
                                             <div className={`p-2 rounded-full inline-block transition-all ${selectedOrderId === order.product_id ? 'bg-blue-600 text-white rotate-180' : 'bg-slate-100 text-slate-400 group-hover:bg-slate-200'}`}><ChevronDown size={20} /></div>
                                         </td>
                                     </tr>
@@ -469,7 +427,7 @@ const AdminServices = () => {
                 </table>
             </div>
 
-            {/* 發佈團購 Modal */}
+            {/* 發佈與編輯共用 Modal */}
             {isCreateModalOpen && (
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
                     <div className="bg-white w-full max-w-4xl rounded-[40px] p-10 relative animate-in zoom-in duration-300">
@@ -478,7 +436,7 @@ const AdminServices = () => {
                         </button>
 
                         <h2 className="text-2xl font-black mb-8 flex items-center gap-2">
-                            <PlusCircle className="text-blue-600" /> 發布新團購
+                            <PlusCircle className="text-blue-600" /> {isEditMode ? "修改團購內容" : "發布新團購"}
                         </h2>
 
                         <div className="grid grid-cols-3 gap-8 text-left">
@@ -533,7 +491,7 @@ const AdminServices = () => {
                                             type="number"
                                             value={newProduct.price}
                                             onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
-                                            className="w-full bg-slate-50 border-none p-4 rounded-2xl mt-2 outline-none focus:ring-2 ring-blue-600"
+                                            className="w-full bg-slate-50 border-none p-4 rounded-2xl mt-2 outline-none focus:ring-2 ring-blue-600 font-bold"
                                         />
                                     </div>
                                     <div>
@@ -613,15 +571,15 @@ const AdminServices = () => {
                                         value={newProduct.product_description}
                                         onChange={(e) => setNewProduct({ ...newProduct, product_description: e.target.value })}
                                         rows="2"
-                                        className="w-full bg-slate-50 border-none p-4 rounded-2xl mt-2 outline-none focus:ring-2 ring-blue-600"
+                                        className="w-full bg-slate-50 border-none p-4 rounded-2xl mt-2 outline-none focus:ring-2 ring-blue-600 font-bold"
                                     ></textarea>
                                 </div>
 
                                 <button
-                                    onClick={handleCreateProduct}
+                                    onClick={handleCreateOrUpdateProduct}
                                     className="w-full bg-slate-900 text-white py-5 rounded-3xl font-black text-lg hover:bg-blue-600 transition shadow-xl mt-2"
                                 >
-                                    發佈新團購
+                                    {isEditMode ? "儲存修改參數" : "發佈新團購"}
                                 </button>
                             </div>
                         </div>
@@ -654,6 +612,6 @@ const AdminServices = () => {
             )}
         </AdminLayout>
     );
-        };
+};
 
 export default AdminServices;

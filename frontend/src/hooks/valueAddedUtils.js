@@ -118,16 +118,23 @@ export const formatDbNotifications = (dbNotifs) => {
         } catch (e) {
             meta = {};
         }
-
+        let finalTime = new Date().toISOString();
+        if (n.created_at) {
+            const checkDate = new Date(n.created_at);
+            // 檢查是否為有效日期，且年份必須大於 1970
+            if (!isNaN(checkDate.getTime()) && checkDate.getFullYear() > 1970) {
+                finalTime = n.created_at;
+            }
+        }
         // 3. 內容映射 (這是最關鍵的一步，確保 message 不會變不見)
         const finalItem = {
             id: `db-${n.notification_id || index}-${Math.random()}`,
-            type: displayType,
+            type: n.type || displayType,
             title: n.title || "系統通知",
             // 💡 同時檢查 message 和 msg
             msg: n.message || n.msg || "您的訂單狀態已更新", 
             productId: meta?.product_id || meta?.buy_record_id,
-            time: n.created_at || new Date().toISOString()
+            time: finalTime
         };
 
         console.log(`✅ 第 ${index} 筆轉換成功:`, finalItem.title);

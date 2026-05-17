@@ -259,7 +259,29 @@ class ProductListView(generics.ListCreateAPIView):
     queryset = Products.objects.all().order_by('-created_at')
     serializer_class = ProductSerializer
 
-# ==========================================
+
+class ProductDetailView(generics.ListCreateAPIView):
+    """
+    🔥 專門處理單一商品的局部修改 (透過網址上的 pk，也就是 product_id)
+    """
+    def patch(self, request, pk, *args, **kwargs):
+        try:
+            # 用網址傳進來的 pk 鎖定商品
+            product = Products.objects.get(product_id=pk)
+            
+            # partial=True 代表局部更新，前端傳什麼欄位就改什麼
+            serializer = ProductSerializer(product, data=request.data, partial=True)
+            
+            if serializer.is_valid():
+                serializer.save()  # ✅ 原地改寫，絕對不長新 ID！
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            
+        except Products.DoesNotExist:
+            return Response({"error": f"找不到 product_id 為 {pk} 的商品"}, status=status.HTTP_404_NOT_FOUND)
+
+
+
 # 6. 陪同者 API
 # ==========================================
 class CompanionListView(generics.ListCreateAPIView):
