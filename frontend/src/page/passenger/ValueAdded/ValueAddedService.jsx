@@ -105,11 +105,25 @@ const ValueAddedService = () => {
                                 onQuickBuy={handleQuickBuy}
                             />
                         </div>
-
-
                     </div>
 
-                    <div className="mt-12">
+                    {/* Mobile Tabs for RWD since Sidebar is hidden on < lg */}
+                    <div className="mt-6 lg:hidden flex bg-white p-1.5 rounded-2xl shadow-sm gap-2">
+                        <button
+                            onClick={() => setActiveTab("groupbuy")}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm sm:text-base font-bold transition ${activeTab === "groupbuy" ? "bg-blue-600 text-white shadow-md shadow-blue-100" : "text-slate-500 bg-slate-50 hover:bg-slate-100"}`}
+                        >
+                            <Flame size={18} /> 熱門團購
+                        </button>
+                        <button
+                            onClick={() => setActiveTab("wishlist")}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm sm:text-base font-bold transition ${activeTab === "wishlist" ? "bg-blue-600 text-white shadow-md shadow-blue-100" : "text-slate-500 bg-slate-50 hover:bg-slate-100"}`}
+                        >
+                            <Star size={18} /> 許願池
+                        </button>
+                    </div>
+
+                    <div className="mt-8 lg:mt-12">
                         {activeTab === 'groupbuy' ? (
                             <section className="animate-in fade-in duration-500">
                                 <div className="flex justify-between items-center mb-8">

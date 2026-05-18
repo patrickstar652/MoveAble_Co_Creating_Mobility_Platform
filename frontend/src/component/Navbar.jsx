@@ -284,20 +284,20 @@ const Navbar = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-50 flex h-[60px] items-center justify-between border-b border-gray-100 bg-white/95 px-5 py-3 backdrop-blur-sm">
+      <header className="sticky top-0 z-50 flex h-[60px] items-center justify-between gap-4 border-b border-gray-100 bg-white/95 px-4 md:px-5 backdrop-blur-sm overflow-hidden">
         <div
-          className="flex cursor-pointer items-center gap-2"
+          className="flex min-w-0 shrink cursor-pointer items-center gap-2"
           onClick={handleHomeClick}
         >
-          <div className="rounded-lg bg-blue-600 p-1.5 text-white shadow-sm">
+          <div className="shrink-0 rounded-lg bg-blue-600 p-1.5 text-white shadow-sm">
             <MapPin size={20} fill="currentColor" />
           </div>
-          <h1 className="truncate text-lg font-black tracking-tight text-blue-900">
-            {isMobile ? "無障礙行動服務共創平台" : "無障礙行動服務共創平台"}
+          <h1 className="truncate text-base md:text-lg font-black tracking-tight text-blue-900">
+            無障礙行動服務共創平台
           </h1>
         </div>
 
-        <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-4 md:flex">
+        <div className="hidden flex-1 items-center justify-center gap-2 md:flex overflow-hidden">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isItemActive(location.pathname, item.path);

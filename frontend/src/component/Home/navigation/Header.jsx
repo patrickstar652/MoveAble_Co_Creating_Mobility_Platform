@@ -16,17 +16,17 @@ const Header = ({ activeNav, setActiveNav }) => {
 
     return (
         <>
-            <header className="px-5 py-3 flex justify-between items-center bg-white/95 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-100 h-[60px]">
+            <header className="px-4 md:px-5 flex gap-4 justify-between items-center bg-white/95 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-100 h-[60px] overflow-hidden">
                 {/* Logo & 網站名稱 */}
-                <div className="flex items-center gap-2">
-                    <div className="bg-blue-600 text-white p-1.5 rounded-lg shadow-sm">
+                <div className="flex shrink items-center gap-2 min-w-0">
+                    <div className="bg-blue-600 text-white p-1.5 rounded-lg shadow-sm shrink-0">
                         <MapPin size={20} fill="currentColor" />
                     </div>
-                    <h1 className="text-lg font-bold tracking-tight text-blue-900 truncate">無障礙行動服務共創平台</h1>
+                    <h1 className="text-base md:text-lg font-bold tracking-tight text-blue-900 truncate">無障礙行動服務共創平台</h1>
                 </div>
 
                 {/* Desktop Navigation */}
-                <div className="hidden md:flex items-center gap-4 absolute left-1/2 transform -translate-x-1/2">
+                <div className="hidden flex-1 md:flex items-center justify-center gap-4 overflow-hidden">
                     <button onClick={() => navigate('/')} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${activeNav === 'home' ? 'text-blue-600 bg-blue-50 font-bold' : 'text-gray-500 hover:text-gray-900'}`}>
                         <Home size={18} /><span>首頁</span>
                     </button>

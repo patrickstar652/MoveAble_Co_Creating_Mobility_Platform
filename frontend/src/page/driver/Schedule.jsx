@@ -582,7 +582,7 @@ function RideDetailModal({ booking, onClose, onStartTrip, onCompleteTrip }) {
   const canStart = (booking.rawStatus === "scheduled" || booking.rawStatus === "pending") && isToday;
   const isEnRoute = booking.rawStatus === "en_route";
   const isInProgress = booking.rawStatus === "in_progress";
-  const canComplete = isEnRoute || isInProgress || booking.rawStatus === "scheduled";
+  const canComplete = isEnRoute || isInProgress || (booking.rawStatus === "scheduled" && isToday);
   const isCompleted = booking.rawStatus === "completed";
 
   return (
