@@ -29,7 +29,7 @@ const moduleGroups = [
         path: "/admin/passengers",
       },
       {
-        title: "加值服務",
+        title: "加值服務管理",
         desc: "管理附加服務內容與對應的預約設定。",
         icon: Package,
         color: "from-purple-500 to-purple-600",

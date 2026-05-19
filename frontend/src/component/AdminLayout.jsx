@@ -39,7 +39,7 @@ const AdminLayout = ({ children, title = "後台管理" }) => {
       label: "乘客管理",
       items: [
         { label: "乘客資料管理", path: "/admin/passengers", icon: Users },
-        { label: "加值服務", path: "/admin/services", icon: Package },
+        { label: "加值服務管理", path: "/admin/services", icon: Package },
       ],
     },
     {

@@ -284,7 +284,7 @@ const Navbar = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-50 flex h-[60px] items-center justify-between gap-4 border-b border-gray-100 bg-white/95 px-4 md:px-5 backdrop-blur-sm overflow-hidden">
+      <header className="sticky top-0 z-50 flex h-[60px] items-center justify-between gap-4 border-b border-gray-100 bg-white/95 px-4 md:px-5 backdrop-blur-sm">
         <div
           className="flex min-w-0 shrink cursor-pointer items-center gap-2"
           onClick={handleHomeClick}

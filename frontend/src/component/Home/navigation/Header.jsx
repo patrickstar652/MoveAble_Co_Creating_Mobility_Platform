@@ -16,7 +16,7 @@ const Header = ({ activeNav, setActiveNav }) => {
 
     return (
         <>
-            <header className="px-4 md:px-5 flex gap-4 justify-between items-center bg-white/95 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-100 h-[60px] overflow-hidden">
+            <header className="px-4 md:px-5 flex gap-4 justify-between items-center bg-white/95 backdrop-blur-sm sticky top-0 z-50 border-b border-gray-100 h-[60px]">
                 {/* Logo & 網站名稱 */}
                 <div className="flex shrink items-center gap-2 min-w-0">
                     <div className="bg-blue-600 text-white p-1.5 rounded-lg shadow-sm shrink-0">

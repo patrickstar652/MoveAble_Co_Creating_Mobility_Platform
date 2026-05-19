@@ -922,7 +922,7 @@ class AdminPassengerCreateView(APIView):
         user = Users.objects.create(
             phone_number=phone_number,
             password_hash='123456', # Default password for new users inserted from admin
-            user_role='passenger',
+            user_role='member',
             created_at=now,
             updated_at=now
         )
@@ -933,6 +933,8 @@ class AdminPassengerCreateView(APIView):
             id_number=data.get('id_number', ''),
             is_ltc_eligible=bool(data.get('is_ltc_eligible')),
             ltc_subsidy_type=data.get('ltc_subsidy_type', 'none'),
+            care_level=str(data.get('care_level', '')),
+            need_stair=bool(data.get('need_stair')),
             home_address=data.get('home_address', ''),
             preferred_driver_id=data.get('preferred_driver_id') or None,
             notes=data.get('notes', ''),
