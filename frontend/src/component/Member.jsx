@@ -10,6 +10,7 @@ import { useMember } from '../hooks/useMember';
 import MemberSidebar from './Member/MemberSidebar';
 import MemberProfile from './Member/MemberProfile';
 import PassengerManager from './Member/PassengerManager';
+import RouteManager from './Member/RouteManager';
 import LocationManager from './Member/LocationManager';
 import OrderHistoryTab from './Member/OrderHistoryTab';
 import LoginView from './Member/LoginView';
@@ -84,10 +85,20 @@ const Member = () => {
                         contactInfo={user}
                     />
                 );
+            case 'routes':
+                return (
+                    <RouteManager
+                        routes={member.frequentRoutes}
+                        passengers={member.allPassengers}
+                        onSaveRoute={member.saveFrequentRoute}
+                        onDeleteRoute={member.deleteFrequentRoute}
+                    />
+                );
             case 'locations':
                 return (
                     <LocationManager 
                         locations={member.frequentLocations}
+                        passengers={member.allPassengers}
                         onSaveLocation={member.saveLocation}
                         onDeleteLocation={member.deleteLocation}
                     />
