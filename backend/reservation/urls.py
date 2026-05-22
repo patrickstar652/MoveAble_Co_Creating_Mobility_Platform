@@ -16,6 +16,8 @@ from reservation.views import (
     DriverStatusUpdateView,
     FrequentLocationDetailView,
     FrequentLocationListCreateView,
+    FrequentRouteDetailView,
+    FrequentRouteListCreateView,
     LoginView,
     LogoutView,
     NotificationListView,
@@ -107,6 +109,16 @@ urlpatterns = [
         "frequent-locations/<int:pk>/",
         FrequentLocationDetailView.as_view(),
         name="frequent-location-detail",
+    ),
+    path(
+        "frequent-routes/",
+        FrequentRouteListCreateView.as_view(),
+        name="frequent-route-list-create",
+    ),
+    path(
+        "frequent-routes/<int:pk>/",
+        FrequentRouteDetailView.as_view(),
+        name="frequent-route-detail",
     ),
     path("companions/", CompanionListView.as_view(), name="companion-list"),
     path(

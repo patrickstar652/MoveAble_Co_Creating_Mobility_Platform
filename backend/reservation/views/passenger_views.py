@@ -8,11 +8,13 @@ from django.utils import timezone
 
 from reservation.models import (
     Rides, Passengers, Drivers, Notifications, FrequentLocations, 
-    Products, Companions, BuyRecord, WishItems, RideStatusEnum
+    Products, Companions, BuyRecord, WishItems, RideStatusEnum,
+    PassengerFrequentRoutes
 )
 from reservation.serializers import (
     RideSerializer, FrequentLocationSerializer, PassengerSerializer,
-    ProductSerializer, CompanionSerializer, BuyRecordSerializer, WishItemSerializer,NotificationSerializer
+    ProductSerializer, CompanionSerializer, BuyRecordSerializer, WishItemSerializer,
+    NotificationSerializer, PassengerFrequentRouteSerializer
 )
 
 
@@ -211,6 +213,35 @@ class FrequentLocationDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = FrequentLocations.objects.all()
     serializer_class = FrequentLocationSerializer
     lookup_field = 'location_id'
+    lookup_url_kwarg = 'pk'
+
+
+# ==========================================
+# 3.5 常用行程 API
+# ==========================================
+class FrequentRouteListCreateView(generics.ListCreateAPIView):
+    serializer_class = PassengerFrequentRouteSerializer
+
+    def get_queryset(self):
+        queryset = PassengerFrequentRoutes.objects.all().order_by('-created_at')
+        passenger_id = self.request.query_params.get('passenger_id')
+        if passenger_id:
+            queryset = queryset.filter(passenger_id=passenger_id)
+        
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            # Get ALL passengers for this user (a user may have multiple)
+            passenger_ids = Passengers.objects.filter(user=user_id).values_list('passenger_id', flat=True)
+            if not passenger_ids:
+                return queryset.none()
+            queryset = queryset.filter(passenger_id__in=passenger_ids)
+            
+        return queryset
+
+class FrequentRouteDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = PassengerFrequentRoutes.objects.all()
+    serializer_class = PassengerFrequentRouteSerializer
+    lookup_field = 'route_id'
     lookup_url_kwarg = 'pk'
 
 

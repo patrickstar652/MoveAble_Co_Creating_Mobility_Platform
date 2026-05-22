@@ -6,6 +6,7 @@ from reservation.views.register_views import RegisterView, CheckPhoneView, Check
 from reservation.views.passenger_views import (
     RideListCreateView, RideDetailView,
     FrequentLocationListCreateView, FrequentLocationDetailView,
+    FrequentRouteListCreateView, FrequentRouteDetailView,
     PassengerDetailView, PassengerListCreateView, ProductListView,ProductDetailView,
     CompanionListView, CompanionDetailView,
     BuyRecordListCreateView, BuyRecordDetailView, WishItemListCreateView
