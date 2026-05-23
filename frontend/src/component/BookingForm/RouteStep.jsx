@@ -18,6 +18,7 @@ const RouteStep = ({
     const [showMapDropoff, setShowMapDropoff] = useState(false);
     const [showLocationModal, setShowLocationModal] = useState(false);
     const [locationTarget, setLocationTarget] = useState('pickup');
+    const [activeRouteTab, setActiveRouteTab] = useState('history'); // 'history' | 'frequent'
 
     const { updateField, swapLocations } = actions;
     const {
@@ -44,6 +45,17 @@ const RouteStep = ({
         actions.updateField('special_needs', [...trip.special_needs]);
     };
 
+    const applyFrequentRoute = (route) => {
+        actions.updateField('pickup_location', route.pickup_location);
+        actions.updateField('pickup_lat', route.pickup_lat);
+        actions.updateField('pickup_lng', route.pickup_lng);
+        actions.updateField('pickup_description', route.pickup_description || "");
+        actions.updateField('dropoff_location', route.dropoff_location);
+        actions.updateField('dropoff_lat', route.dropoff_lat);
+        actions.updateField('dropoff_lng', route.dropoff_lng);
+        actions.updateField('dropoff_description', route.dropoff_description || "");
+    };
+
     const handleCommonLocationSelect = (loc) => {
         if (locationTarget === 'pickup') {
             updateField('pickup_location', loc.address);
@@ -65,38 +77,112 @@ const RouteStep = ({
 
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
-            {/* 1. History Section */}
+            {/* 1. History / Frequent Routes Section */}
             <section className="bg-white rounded-[2rem] shadow-xl shadow-slate-200/40 border border-slate-50 p-7">
-                <h3 className="text-base font-black text-slate-800 flex items-center gap-2 mb-6">
-                    <History size={18} className="text-violet-500" /> 最近行程
-                </h3>
-                {registry.pastTrips.length > 0 ? (
-                    <div className="flex gap-4 overflow-x-auto pb-2 -mx-2 px-2 no-scrollbar scroll-smooth">
-                        {registry.pastTrips.map(trip => (
-                            <button
-                                key={trip.id} type="button" onClick={() => applyPastTrip(trip)}
-                                className="flex-shrink-0 w-64 bg-slate-50 border border-slate-100 rounded-2xl p-4 text-left shadow-sm hover:shadow-md hover:border-blue-100 transition-all group"
-                            >
-                                <div className="flex justify-between items-center mb-3">
-                                    <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${trip.purpose === 'medical' ? 'bg-blue-100 text-blue-700' : 'bg-white text-slate-500'}`}>
-                                        {trip.purpose === 'medical' ? '就醫' : '一般'}
-                                    </span>
-                                    <span className="text-[10px] font-bold text-slate-400">{trip.date}</span>
-                                </div>
-                                <div className="space-y-1.5 mb-3">
-                                    <div className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-emerald-400" /><div className="text-[11px] font-bold text-slate-600 truncate">{trip.pickup_location}</div></div>
-                                    <div className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-rose-400" /><div className="text-[11px] font-bold text-slate-600 truncate">{trip.dropoff_location}</div></div>
-                                </div>
-                                <div className="flex items-center justify-between pt-2 border-t border-slate-200/50">
-                                    <span className="text-[10px] font-bold text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">快速帶入</span>
-                                </div>
-                            </button>
-                        ))}
+                <div className="flex items-center justify-between gap-4 mb-6">
+                    <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
+                        {activeRouteTab === 'history' ? (
+                            <>
+                                <History size={18} className="text-violet-500" /> 最近行程
+                            </>
+                        ) : (
+                            <>
+                                <Star size={18} className="text-amber-500 fill-amber-500" /> 常用行程
+                            </>
+                        )}
+                    </h3>
+                    
+                    {/* Tab Switcher Button Group */}
+                    <div className="flex bg-slate-100 p-1 rounded-xl">
+                        <button
+                            type="button"
+                            onClick={() => setActiveRouteTab('history')}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                                activeRouteTab === 'history'
+                                    ? 'bg-white text-slate-800 shadow-sm'
+                                    : 'text-slate-400 hover:text-slate-600'
+                            }`}
+                        >
+                            最近行程
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveRouteTab('frequent')}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                                activeRouteTab === 'frequent'
+                                    ? 'bg-white text-slate-800 shadow-sm'
+                                    : 'text-slate-400 hover:text-slate-600'
+                            }`}
+                        >
+                            常用行程
+                        </button>
                     </div>
+                </div>
+
+                {activeRouteTab === 'history' ? (
+                    registry.pastTrips && registry.pastTrips.length > 0 ? (
+                        <div className="flex gap-4 overflow-x-auto pb-2 -mx-2 px-2 no-scrollbar scroll-smooth">
+                            {registry.pastTrips.map(trip => (
+                                <button
+                                    key={trip.id} type="button" onClick={() => applyPastTrip(trip)}
+                                    className="flex-shrink-0 w-64 bg-slate-50 border border-slate-100 rounded-2xl p-4 text-left shadow-sm hover:shadow-md hover:border-blue-100 transition-all group"
+                                >
+                                    <div className="flex justify-between items-center mb-3">
+                                        <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${trip.purpose === 'medical' ? 'bg-blue-100 text-blue-700' : 'bg-white text-slate-500'}`}>
+                                            {trip.purpose === 'medical' ? '就醫' : '一般'}
+                                        </span>
+                                        <span className="text-[10px] font-bold text-slate-400">{trip.date}</span>
+                                    </div>
+                                    <div className="space-y-1.5 mb-3">
+                                        <div className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-emerald-400" /><div className="text-[11px] font-bold text-slate-600 truncate">{trip.pickup_location}</div></div>
+                                        <div className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-rose-400" /><div className="text-[11px] font-bold text-slate-600 truncate">{trip.dropoff_location}</div></div>
+                                    </div>
+                                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/50">
+                                        <span className="text-[10px] font-bold text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">快速帶入</span>
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="text-center py-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                            <p className="text-xs font-bold text-slate-400">尚無行程紀錄</p>
+                        </div>
+                    )
                 ) : (
-                    <div className="text-center py-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                        <p className="text-xs font-bold text-slate-400">尚無行程紀錄</p>
-                    </div>
+                    registry.frequentRoutes && registry.frequentRoutes.length > 0 ? (
+                        <div className="flex gap-4 overflow-x-auto pb-2 -mx-2 px-2 no-scrollbar scroll-smooth">
+                            {registry.frequentRoutes.map(route => (
+                                <button
+                                    key={route.id} type="button" onClick={() => applyFrequentRoute(route)}
+                                    className="flex-shrink-0 w-64 bg-slate-50 border border-slate-100 rounded-2xl p-4 text-left shadow-sm hover:shadow-md hover:border-blue-100 transition-all group"
+                                >
+                                    <div className="flex justify-between items-center mb-3">
+                                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-100">
+                                            常用
+                                        </span>
+                                        {route.pickup_name || route.dropoff_name ? (
+                                            <span className="text-[10px] font-bold text-slate-400 truncate max-w-[120px]">
+                                                {route.pickup_name || '起點'} → {route.dropoff_name || '終點'}
+                                            </span>
+                                        ) : (
+                                            <span className="text-[10px] font-bold text-slate-400">常用行程</span>
+                                        )}
+                                    </div>
+                                    <div className="space-y-1.5 mb-3">
+                                        <div className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-emerald-400" /><div className="text-[11px] font-bold text-slate-600 truncate">{route.pickup_location}</div></div>
+                                        <div className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-rose-400" /><div className="text-[11px] font-bold text-slate-600 truncate">{route.dropoff_location}</div></div>
+                                    </div>
+                                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/50">
+                                        <span className="text-[10px] font-bold text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">快速帶入</span>
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="text-center py-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                            <p className="text-xs font-bold text-slate-400">尚無常用行程</p>
+                        </div>
+                    )
                 )}
             </section>
 
@@ -174,6 +260,18 @@ const RouteStep = ({
                             </div>
                         </div>
                     </div>
+                    {form.pickup_location && form.dropoff_location && (
+                        <div className="flex justify-end mt-4">
+                            <button
+                                type="button"
+                                onClick={actions.saveAsFrequentRoute}
+                                className="px-4 py-2.5 rounded-xl bg-white border border-indigo-200 text-xs font-black text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                            >
+                                <Star size={14} className="fill-indigo-500 text-indigo-500" />
+                                新增至常用行程
+                            </button>
+                        </div>
+                    )}
                     <div className="flex items-center gap-3 p-4 bg-indigo-50 rounded-2xl border border-indigo-100 mt-4">
                         <input
                             type="checkbox"

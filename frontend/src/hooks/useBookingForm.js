@@ -226,6 +226,46 @@ export function useBookingForm(registry, options = {}) {
         return response.data?.ride_id || response.data?.id || true;
     };
 
+    const saveAsFrequentRoute = async () => {
+        if (!selectedPassengerId) {
+            alert("請先選擇乘客");
+            return;
+        }
+        if (!form.pickup_location || !form.dropoff_location) {
+            alert("請先填寫起點與終點位置！");
+            return;
+        }
+
+        try {
+            const routeData = {
+                passenger: selectedPassengerId,
+                pickup_name: form.pickup_category || "住家",
+                pickup_address: form.pickup_location,
+                pickup_lat: form.pickup_lat,
+                pickup_lng: form.pickup_lng,
+                pickup_description: form.pickup_description || "",
+                dropoff_name: form.dropoff_category || "醫院診所",
+                dropoff_address: form.dropoff_location,
+                dropoff_lat: form.dropoff_lat,
+                dropoff_lng: form.dropoff_lng,
+                dropoff_description: form.dropoff_description || "",
+            };
+
+            await axios.post("/frequent-routes/", routeData);
+            alert("已成功加入常用行程！");
+            
+            if (registry && typeof registry.refreshRegistry === "function") {
+                registry.refreshRegistry();
+            }
+        } catch (err) {
+            console.error("Failed to save frequent route:", err);
+            const serverMsg = err.response?.data?.error
+                || err.response?.data?.message
+                || "加入常用行程失敗，請稍後再試";
+            alert(serverMsg);
+        }
+    };
+
     const hasSpecialNeedsChanged = useCallback(() => {
         if (!initialPassengerData) return false;
         const initialNeedStair = initialPassengerData.need_stair || false;
@@ -345,6 +385,7 @@ export function useBookingForm(registry, options = {}) {
             swapLocations,
             toggleSpecialNeed,
             handleSubmit,
+            saveAsFrequentRoute,
         },
         frequentAction: {
             savePickupAsFrequent,

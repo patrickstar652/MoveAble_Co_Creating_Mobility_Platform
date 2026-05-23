@@ -203,7 +203,7 @@ const ReturnRideModal = ({ isOpen, onClose, returnTripTarget, user, navigate, fr
                         disabled={isSubmitting}
                         className="flex-1 py-3 px-4 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200 flex justify-center items-center"
                     >
-                        {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : "確認並通知司機"}
+                        {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : "確認並幫您安排司機"}
                     </button>
                 </div>
             </div>

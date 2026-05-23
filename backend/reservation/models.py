@@ -514,3 +514,35 @@ class SystemErrorLog(models.Model):
         return f'[{self.error_type}] {self.chinese_description} ({self.created_at})'
 
 
+# ============================================================
+# 13. 常用行程
+# ============================================================
+class PassengerFrequentRoutes(models.Model):
+    route_id = models.BigAutoField(primary_key=True)
+    passenger = models.ForeignKey(Passengers, models.DO_NOTHING, db_column='passenger_id', related_name='frequent_routes')
+    
+    # 出發地資訊
+    pickup_name = models.CharField(max_length=255, blank=True, null=True)
+    pickup_address = models.CharField(max_length=500)
+    pickup_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
+    pickup_description = models.TextField(blank=True, null=True)
+    
+    # 目的地資訊
+    dropoff_name = models.CharField(max_length=255, blank=True, null=True)
+    dropoff_address = models.CharField(max_length=500)
+    dropoff_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
+    dropoff_description = models.TextField(blank=True, null=True)
+    
+    # 時間戳記
+    created_at = models.DateTimeField(auto_now_add=True, blank=True, null=True)
+    updated_at = models.DateTimeField(auto_now=True, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'passenger_frequent_routes'
+
+    def __str__(self):
+        return f'Route #{self.route_id} - Passenger #{self.passenger_id}'
+
+
+

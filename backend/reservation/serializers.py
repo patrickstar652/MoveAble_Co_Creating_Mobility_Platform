@@ -17,6 +17,7 @@ from reservation.models import (
     Notifications,
     OrderStatusEnum,
     Passengers,
+    PassengerFrequentRoutes,
     Products,
     RideAssignments,
     RideCompanions,
@@ -136,6 +137,60 @@ class FrequentLocationSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["location_id", "created_at"]
+
+
+class PassengerFrequentRouteSerializer(serializers.ModelSerializer):
+    pickup_lat = serializers.SerializerMethodField()
+    pickup_lng = serializers.SerializerMethodField()
+    dropoff_lat = serializers.SerializerMethodField()
+    dropoff_lng = serializers.SerializerMethodField()
+
+    def get_pickup_lat(self, obj):
+        return point_to_coords(obj.pickup_location)[0]
+
+    def get_pickup_lng(self, obj):
+        return point_to_coords(obj.pickup_location)[1]
+
+    def get_dropoff_lat(self, obj):
+        return point_to_coords(obj.dropoff_location)[0]
+
+    def get_dropoff_lng(self, obj):
+        return point_to_coords(obj.dropoff_location)[1]
+
+    def to_internal_value(self, data):
+        validated = super().to_internal_value(data)
+
+        pickup_location = coords_to_point(data.get("pickup_lat"), data.get("pickup_lng"))
+        if pickup_location is not None:
+            validated["pickup_location"] = pickup_location
+
+        dropoff_location = coords_to_point(data.get("dropoff_lat"), data.get("dropoff_lng"))
+        if dropoff_location is not None:
+            validated["dropoff_location"] = dropoff_location
+
+        return validated
+
+    class Meta:
+        model = PassengerFrequentRoutes
+        fields = [
+            "route_id",
+            "passenger",
+            "pickup_name",
+            "pickup_address",
+            "pickup_location",
+            "pickup_description",
+            "pickup_lat",
+            "pickup_lng",
+            "dropoff_name",
+            "dropoff_address",
+            "dropoff_location",
+            "dropoff_description",
+            "dropoff_lat",
+            "dropoff_lng",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["route_id", "created_at", "updated_at"]
 
 
 class PassengerSerializer(serializers.ModelSerializer):

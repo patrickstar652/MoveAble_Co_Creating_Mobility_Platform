@@ -1,22 +1,36 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { MapPin, Plus, Map, Edit3, Trash2, X } from "lucide-react";
 import LocationPicker from "../LocationPicker";
 import { parseLocationStr } from "../../utils/reservationUtils";
 
-export default function LocationManager({ locations, onSaveLocation, onDeleteLocation }) {
+export default function LocationManager({ locations, passengers, onSaveLocation, onDeleteLocation }) {
   const [showForm, setShowForm] = useState(false);
   const [editingLoc, setEditingLoc] = useState(null);
-  const [newLoc, setNewLoc] = useState({ name: '', address: '', detail: '', lat: null, lng: null });
+  const [newLoc, setNewLoc] = useState({ passenger: '', name: '', address: '', detail: '', lat: null, lng: null });
   const [showMap, setShowMap] = useState(false);
+
+  // Default the passenger selection if there's only one passenger or if it's unset
+  useEffect(() => {
+    if (!newLoc.passenger && passengers && passengers.length > 0) {
+      setNewLoc(prev => ({ ...prev, passenger: passengers[0].passenger_id }));
+    }
+  }, [passengers, newLoc.passenger]);
 
   const cardStyle = "bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 transition-all";
   const btnSecondary = "flex items-center justify-center gap-2 text-xs font-black bg-slate-900 text-white px-5 py-3 rounded-2xl hover:bg-indigo-600 hover:shadow-lg hover:shadow-indigo-100 transition-all active:scale-95";
   const inputStyle = "w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-50 text-sm font-medium transition-all rounded-2xl p-4 outline-none";
   const labelStyle = "text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block ml-1";
 
+  const getPassengerName = (passengerId) => {
+    if (!passengers) return `乘客 #${passengerId}`;
+    const p = passengers.find(x => String(x.passenger_id) === String(passengerId));
+    return p ? p.passenger_name : `乘客 #${passengerId}`;
+  };
+
   const handleEdit = (loc) => {
     setEditingLoc(loc);
     setNewLoc({
+      passenger: loc.passenger || (passengers && passengers[0]?.passenger_id) || "",
       name: loc.name,
       address: loc.address,
       detail: loc.detail || '',
@@ -27,10 +41,21 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
   };
 
   const handleSave = () => {
+    if (!newLoc.passenger) {
+      alert("請選擇乘客");
+      return;
+    }
     onSaveLocation(newLoc, editingLoc?.location_id || editingLoc?.id);
     setShowForm(false);
     setEditingLoc(null);
-    setNewLoc({ name: '', address: '', detail: '', lat: null, lng: null });
+    setNewLoc({
+      passenger: (passengers && passengers[0]?.passenger_id) || '',
+      name: '',
+      address: '',
+      detail: '',
+      lat: null,
+      lng: null
+    });
   };
 
   return (
@@ -44,7 +69,7 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
             <p className="text-xs font-bold text-slate-400 mt-1 ml-10">設定常用地址可快速完成行程預約</p>
           </div>
           {!showForm && (
-            <button onClick={() => { setEditingLoc(null); setNewLoc({ name: '', address: '', detail: '', lat: null, lng: null }); setShowForm(true); }} className={btnSecondary}>
+            <button onClick={() => { setEditingLoc(null); setNewLoc({ passenger: (passengers && passengers[0]?.passenger_id) || '', name: '', address: '', detail: '', lat: null, lng: null }); setShowForm(true); }} className={btnSecondary}>
               <Plus size={16} /> 新增常用地點
             </button>
           )}
@@ -63,6 +88,9 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs font-black bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
+                    {getPassengerName(loc.passenger)}
+                  </span>
                   <div className="font-black text-lg text-slate-800">{loc.name}</div>
                   {loc.detail && <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">{loc.detail}</span>}
                 </div>
@@ -95,7 +123,22 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
               <Plus size={16} /> {editingLoc ? '修改地點資訊' : '新增常用地點'}
             </h3>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <div>
+                <label className={labelStyle}>所屬乘客</label>
+                <select 
+                  value={newLoc.passenger} 
+                  onChange={e => setNewLoc({ ...newLoc, passenger: e.target.value })} 
+                  className={inputStyle}
+                >
+                  <option value="">選擇所屬乘客</option>
+                  {passengers && passengers.map(p => (
+                    <option key={p.passenger_id} value={p.passenger_id}>
+                      👤 {p.passenger_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label className={labelStyle}>地點標籤</label>
                 <select value={newLoc.name} onChange={e => setNewLoc({ ...newLoc, name: e.target.value })} className={inputStyle}>
@@ -106,18 +149,19 @@ export default function LocationManager({ locations, onSaveLocation, onDeleteLoc
                   <option value="其他">📍 其他</option>
                 </select>
               </div>
-              <div className="lg:col-span-2 relative">
-                <label className={labelStyle}>詳細地址 (點擊地圖選擇)</label>
-                <button
-                  onClick={() => setShowMap(true)}
-                  className={inputStyle + " text-left flex items-center justify-between bg-white border-blue-100 hover:shadow-lg hover:shadow-blue-50 transition-all font-sans"}
-                >
-                  <span className={newLoc.address ? "text-slate-800" : "text-slate-300 line-clamp-1"}>
-                    {newLoc.address || '請選擇接送地址'}
-                  </span>
-                  <Map size={18} className="text-blue-500 flex-shrink-0" />
-                </button>
-              </div>
+            </div>
+
+            <div className="mb-6 relative">
+              <label className={labelStyle}>詳細地址 (點擊地圖選擇)</label>
+              <button
+                onClick={() => setShowMap(true)}
+                className={inputStyle + " text-left flex items-center justify-between bg-white border-blue-100 hover:shadow-lg hover:shadow-blue-50 transition-all font-sans w-full"}
+              >
+                <span className={newLoc.address ? "text-slate-800" : "text-slate-300 line-clamp-1"}>
+                  {newLoc.address || '請選擇接送地址'}
+                </span>
+                <Map size={18} className="text-blue-500 flex-shrink-0" />
+              </button>
             </div>
 
             <div className="mb-8">

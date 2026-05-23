@@ -11,6 +11,7 @@ export function useMember(user, initialTab = 'memberData') {
     const [allPassengers, setAllPassengers] = useState([]);
     const [allCompanions, setAllCompanions] = useState([]);
     const [frequentLocations, setFrequentLocations] = useState([]);
+    const [frequentRoutes, setFrequentRoutes] = useState([]);
     const [historyOrders, setHistoryOrders] = useState([]);
     const [ongoingProducts, setOngoingProducts] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -23,17 +24,19 @@ export function useMember(user, initialTab = 'memberData') {
         if (!userId) return;
         try {
             setLoading(true);
-            const [locRes, pRes, cRes, buyRes, prodRes] = await Promise.all([
+            const [locRes, pRes, cRes, buyRes, prodRes, routeRes] = await Promise.all([
                 axios.get(`${API_BASE_URL}/frequent-locations/?user_id=${userId}`),
                 axios.get(`${API_BASE_URL}/passengers/?user_id=${userId}`),
                 axios.get(`${API_BASE_URL}/companions/?user_id=${userId}`),
                 axios.get(`${API_BASE_URL}/buy/?user_id=${userId}`),
-                axios.get(`${API_BASE_URL}/products/`)
+                axios.get(`${API_BASE_URL}/products/`),
+                axios.get(`${API_BASE_URL}/frequent-routes/?user_id=${userId}`)
             ]);
 
             setFrequentLocations(locRes.data);
             setAllPassengers(pRes.data || []);
             setAllCompanions(cRes.data || []);
+            setFrequentRoutes(routeRes.data || []);
             
             const products = prodRes.data || [];
             setOngoingProducts(products);
@@ -143,7 +146,7 @@ export function useMember(user, initialTab = 'memberData') {
             } else {
                 const res = await axios.post(`${API_BASE_URL}/frequent-locations/`, {
                     ...locationData,
-                    passenger: allPassengers[0]?.passenger_id // 預設關聯第一個乘客
+                    passenger: locationData.passenger || allPassengers[0]?.passenger_id
                 });
                 setFrequentLocations(prev => [...prev, res.data]);
                 return { success: true, data: res.data };
@@ -179,10 +182,42 @@ export function useMember(user, initialTab = 'memberData') {
         }
     };
 
+    const saveFrequentRoute = async (routeData, routeId = null) => {
+        try {
+            if (routeId) {
+                const res = await axios.patch(`${API_BASE_URL}/frequent-routes/${routeId}/`, routeData);
+                setFrequentRoutes(prev => prev.map(r => r.route_id === routeId ? res.data : r));
+                return { success: true, data: res.data };
+            } else {
+                const res = await axios.post(`${API_BASE_URL}/frequent-routes/`, {
+                    ...routeData,
+                    passenger: routeData.passenger || allPassengers[0]?.passenger_id
+                });
+                setFrequentRoutes(prev => [...prev, res.data]);
+                return { success: true, data: res.data };
+            }
+        } catch (err) {
+            console.error('[useMember] Save frequent route failed:', err);
+            return { success: false, error: err };
+        }
+    };
+
+    const deleteFrequentRoute = async (id) => {
+        try {
+            await axios.delete(`${API_BASE_URL}/frequent-routes/${id}/`);
+            setFrequentRoutes(prev => prev.filter(r => r.route_id !== id));
+            return true;
+        } catch (err) {
+            console.error('[useMember] Delete frequent route failed:', err);
+            return false;
+        }
+    };
+
     return {
         allPassengers,
         allCompanions,
         frequentLocations,
+        frequentRoutes,
         historyOrders,
         loading,
         isSubmitting,
@@ -191,6 +226,8 @@ export function useMember(user, initialTab = 'memberData') {
         deleteCompanion,
         saveLocation,
         deleteLocation,
+        saveFrequentRoute,
+        deleteFrequentRoute,
         cancelOrder,
         refresh: fetchData
     };

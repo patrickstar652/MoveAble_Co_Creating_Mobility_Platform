@@ -33,6 +33,7 @@ export function useBookingRegistry(options = {}) {
     const [profileCompanions, setProfileCompanions] = useState([]);
     const [pastTrips, setPastTrips] = useState([]);
     const [commonLocations, setCommonLocations] = useState([]);
+    const [frequentRoutes, setFrequentRoutes] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
 
     const fetchData = async () => {
@@ -58,8 +59,13 @@ export function useBookingRegistry(options = {}) {
                 : ownerUserId
                     ? `/frequent-locations/?user_id=${ownerUserId}`
                     : null;
+            const routesUrl = selectedPassengerId
+                ? `/frequent-routes/?passenger_id=${selectedPassengerId}`
+                : ownerUserId
+                    ? `/frequent-routes/?user_id=${ownerUserId}`
+                    : null;
 
-            const [resPassengers, resCompanions, resRides, resLocs] = await Promise.all([
+            const [resPassengers, resCompanions, resRides, resLocs, resRoutes] = await Promise.all([
                 passengersUrl
                     ? axios.get(passengersUrl).catch(() => ({ data: [] }))
                     : Promise.resolve({ data: [] }),
@@ -71,6 +77,9 @@ export function useBookingRegistry(options = {}) {
                     : Promise.resolve({ data: [] }),
                 locationsUrl
                     ? axios.get(locationsUrl).catch(() => ({ data: [] }))
+                    : Promise.resolve({ data: [] }),
+                routesUrl
+                    ? axios.get(routesUrl).catch(() => ({ data: [] }))
                     : Promise.resolve({ data: [] }),
             ]);
 
@@ -137,6 +146,23 @@ export function useBookingRegistry(options = {}) {
                 };
             });
             setCommonLocations(mappedLocations);
+
+            const apiRoutes = Array.isArray(resRoutes.data) ? resRoutes.data : [];
+            setFrequentRoutes(apiRoutes.map((route) => ({
+                id: route.route_id,
+                passenger: route.passenger,
+                pickup_location: route.pickup_address || "",
+                pickup_description: route.pickup_description || "",
+                pickup_lat: route.pickup_lat,
+                pickup_lng: route.pickup_lng,
+                dropoff_location: route.dropoff_address || "",
+                dropoff_description: route.dropoff_description || "",
+                dropoff_lat: route.dropoff_lat,
+                dropoff_lng: route.dropoff_lng,
+                pickup_name: route.pickup_name || "",
+                dropoff_name: route.dropoff_name || "",
+                date: route.created_at ? route.created_at.split("T")[0] : "",
+            })));
         } catch (err) {
             console.error("[ERROR] useBookingRegistry fetch failed:", err);
         } finally {
@@ -153,10 +179,12 @@ export function useBookingRegistry(options = {}) {
         profileCompanions,
         pastTrips,
         commonLocations,
+        frequentRoutes,
         isLoading,
         refreshRegistry: fetchData,
         setAvailablePassengers,
         setProfileCompanions,
         setCommonLocations,
+        setFrequentRoutes,
     };
 }
