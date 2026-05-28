@@ -14,6 +14,7 @@ import {
 import dayjs from "dayjs";
 
 const SPECIAL_NEEDS_OPTIONS = ["需要爬梯機"];
+const ALL_NOTE_TAGS = ["不要交談", "不要音樂", "樂意聊天"];
 
 const SummaryStep = ({
     form,
@@ -59,36 +60,42 @@ const SummaryStep = ({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="flex items-center gap-4">
-                                <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600">
-                                    <Calendar size={20} />
-                                </div>
-                                <div>
-                                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
-                                        乘車時間
-                                    </div>
-                                    <div className="font-black text-slate-800 text-sm">
-                                        {dayjs(form.pickup_date).format("MM/DD")} · {dayjs(form.pickup_time).format("HH:mm")}
-                                    </div>
-                                </div>
+                        <div className="border-t border-slate-100 pt-6 space-y-4">
+                            <div className="text-xs font-black text-blue-600 uppercase tracking-widest flex items-center gap-1.5">
+                                <Send size={12} />
+                                去程行程摘要
                             </div>
-                            <div className="flex items-center gap-4">
-                                <div
-                                    className={`w-12 h-12 rounded-2xl flex items-center justify-center ${form.is_subsidized
-                                            ? "bg-indigo-50 text-indigo-600"
-                                            : "bg-slate-50 text-slate-500"
-                                        }`}
-                                >
-                                    {form.is_subsidized ? <Shield size={20} /> : <Home size={20} />}
-                                </div>
-                                <div>
-                                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
-                                        長照補助
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="flex items-center gap-4">
+                                    <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600">
+                                        <Calendar size={20} />
                                     </div>
+                                    <div>
+                                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
+                                            乘車時間
+                                        </div>
+                                        <div className="font-black text-slate-800 text-sm">
+                                            {dayjs(form.pickup_date).format("MM/DD")} · {dayjs(form.pickup_time).format("HH:mm")}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-4">
                                     <div
-                                        className={`font-black text-sm ${form.is_subsidized ? "text-indigo-600" : "text-slate-800"
+                                        className={`w-12 h-12 rounded-2xl flex items-center justify-center ${form.is_subsidized
+                                                ? "bg-indigo-50 text-indigo-600"
+                                                : "bg-slate-50 text-slate-500"
                                             }`}
+                                    >
+                                        {form.is_subsidized ? <Shield size={20} /> : <Home size={20} />}
+                                    </div>
+                                    <div>
+                                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
+                                            長照補助
+                                        </div>
+                                        <div
+                                            className={`font-black text-sm ${form.is_subsidized ? "text-indigo-600" : "text-slate-800"
+                                                }`}
                                     >
                                         {form.is_subsidized ? "使用長照補助" : "自費行程"}
                                     </div>
@@ -97,16 +104,19 @@ const SummaryStep = ({
                         </div>
 
                         <div className="p-4 bg-slate-50 rounded-2xl space-y-3 border border-slate-100 font-bold">
-                            <div className="flex items-center gap-3">
-                                <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                                <div className="flex-1 text-xs text-slate-600 truncate">{form.pickup_location}</div>
-                            </div>
-                            <div className="ml-[3px] border-l-2 border-dashed border-slate-200 h-3" />
-                            <div className="flex items-center gap-3">
-                                <div className="w-2 h-2 rounded-full bg-rose-500" />
-                                <div className="flex-1 text-xs text-slate-600 truncate">{form.dropoff_location}</div>
+                                <div className="flex items-center gap-3">
+                                    <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                                    <div className="flex-1 text-xs text-slate-600 truncate">{form.pickup_location}</div>
+                                </div>
+                                <div className="ml-[3px] border-l-2 border-dashed border-slate-200 h-3" />
+                                <div className="flex items-center gap-3">
+                                    <div className="w-2 h-2 rounded-full bg-rose-500" />
+                                    <div className="flex-1 text-xs text-slate-600 truncate">{form.dropoff_location}</div>
+                                </div>
                             </div>
                         </div>
+
+
                     </div>
                 </div>
             </section>
@@ -154,13 +164,54 @@ const SummaryStep = ({
                         </label>
                         <span className="text-[10px] font-bold text-slate-300">選填</span>
                     </div>
-                    <textarea
-                        value={form.special_notes}
-                        onChange={(e) => updateField("special_notes", e.target.value)}
-                        placeholder="如有特殊狀況或補充需求，請在這裡說明"
-                        rows={4}
-                        className="w-full bg-slate-50 border-none rounded-[1.5rem] p-5 font-bold text-slate-600 text-sm resize-none focus:bg-white focus:ring-4 focus:ring-blue-100/50 transition-all shadow-inner"
-                    />
+                    {/* Available Quick Tags */}
+                    {ALL_NOTE_TAGS.filter(tag => !form.special_note_tags?.includes(tag)).length > 0 && (
+                        <div className="flex flex-wrap gap-2 mb-3 animate-in fade-in duration-200">
+                            {ALL_NOTE_TAGS.filter(tag => !form.special_note_tags?.includes(tag)).map(tag => (
+                                <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => {
+                                        const updated = [...(form.special_note_tags || []), tag];
+                                        updateField("special_note_tags", updated);
+                                    }}
+                                    className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:border-slate-350 active:scale-95 transition-all shadow-sm cursor-pointer"
+                                >
+                                    + {tag}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="w-full bg-slate-50 rounded-[1.5rem] p-5 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-100/50 transition-all shadow-inner border border-transparent focus-within:border-blue-200">
+                        {/* Selected Tags inside the input container */}
+                        {form.special_note_tags && form.special_note_tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mb-3 pb-3 border-b border-slate-100/80">
+                                {form.special_note_tags.map(tag => (
+                                    <span key={tag} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-black border border-indigo-100 animate-in zoom-in duration-200">
+                                        {tag}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const updated = form.special_note_tags.filter(t => t !== tag);
+                                                updateField("special_note_tags", updated);
+                                            }}
+                                            className="w-4 h-4 rounded-full bg-indigo-100/50 hover:bg-indigo-200/50 flex items-center justify-center text-indigo-500 hover:text-indigo-700 font-bold transition-all text-xs"
+                                        >
+                                            ×
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                        <textarea
+                            value={form.special_notes}
+                            onChange={(e) => updateField("special_notes", e.target.value)}
+                            placeholder="如有特殊狀況或補充需求，請在這裡說明"
+                            rows={3}
+                            className="w-full bg-transparent border-none p-0 font-bold text-slate-600 text-sm resize-none outline-none focus:ring-0"
+                        />
+                    </div>
 
                     {hasSpecialNeedsChanged() && (
                         <label className="flex items-center gap-3 p-4 bg-blue-50 rounded-2xl border border-blue-100 cursor-pointer group animate-in slide-in-from-top-2">

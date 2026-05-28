@@ -24,7 +24,7 @@ export default function AdminPassengerManagement() {
   const [detailTab, setDetailTab] = useState('info');
   const [detailRides, setDetailRides] = useState(null);
   const [detailAuditLogs, setDetailAuditLogs] = useState(null);
-  
+
   const [formData, setFormData] = useState({
     passenger_name: '', phone: '', id_number: '',
     is_ltc_eligible: false, ltc_subsidy_type: 'none', care_level: '',
@@ -46,7 +46,7 @@ export default function AdminPassengerManagement() {
       if (filterLtc !== '全部') {
         url += `&is_ltc_eligible=${filterLtc === 'true'}`;
       }
-      
+
       const res = await axios.get(url);
       setPassengers(res.data);
     } catch (err) {
@@ -139,10 +139,10 @@ export default function AdminPassengerManagement() {
 
     try {
       const isEdit = !!selectedPassenger;
-      const url = isEdit 
+      const url = isEdit
         ? `${API_BASE}/admin/passengers/${selectedPassenger.passenger_id}/update/`
         : `${API_BASE}/admin/passengers/create/`;
-      
+
       const method = isEdit ? 'PATCH' : 'POST';
 
       if (method === 'PATCH') {
@@ -161,20 +161,20 @@ export default function AdminPassengerManagement() {
 
   const handleQueryDriver = async () => {
     if (!formData.driver_phone) {
-        setDriverQuery({ status: 'error', errorMsg: '請輸入司機電話號碼', name: '' });
-        return;
+      setDriverQuery({ status: 'error', errorMsg: '請輸入司機電話號碼', name: '' });
+      return;
     }
     setDriverQuery({ status: 'loading', errorMsg: '', name: '' });
     try {
-        const res = await axios.get(`${API_BASE}/drivers/lookup/?phone_number=${formData.driver_phone}`);
-        if (res.data.status === 'success') {
-            setDriverQuery({ status: 'success', errorMsg: '', name: res.data.driver_name });
-            setFormData(prev => ({ ...prev, preferred_driver_id: res.data.driver_id }));
-        } else {
-            setDriverQuery({ status: 'error', errorMsg: '查無此司機', name: '' });
-        }
-    } catch (err) {
+      const res = await axios.get(`${API_BASE}/drivers/lookup/?phone_number=${formData.driver_phone}`);
+      if (res.data.status === 'success') {
+        setDriverQuery({ status: 'success', errorMsg: '', name: res.data.driver_name });
+        setFormData(prev => ({ ...prev, preferred_driver_id: res.data.driver_id }));
+      } else {
         setDriverQuery({ status: 'error', errorMsg: '查無此司機', name: '' });
+      }
+    } catch (err) {
+      setDriverQuery({ status: 'error', errorMsg: '查無此司機', name: '' });
     }
   };
 
@@ -206,7 +206,7 @@ export default function AdminPassengerManagement() {
   const formatDate = (dateStr) => {
     if (!dateStr) return '—';
     const d = new Date(dateStr);
-    return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
 
   return (
@@ -246,26 +246,26 @@ export default function AdminPassengerManagement() {
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative lg:col-span-2">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input 
-            type="text" 
-            placeholder="搜尋乘客姓名或電話..." 
-            value={searchQuery} 
+          <input
+            type="text"
+            placeholder="搜尋乘客姓名或電話..."
+            value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={handleSearch}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" 
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </div>
-        <select 
-          value={filterLtc} 
-          onChange={e => setFilterLtc(e.target.value)} 
+        <select
+          value={filterLtc}
+          onChange={e => setFilterLtc(e.target.value)}
           className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 shadow-sm outline-none focus:border-blue-500"
         >
           <option value="全部">身分資格 (全部)</option>
           <option value="true">長照資格</option>
           <option value="false">一般自費</option>
         </select>
-        <button 
-          onClick={fetchPassengers} 
+        <button
+          onClick={fetchPassengers}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-white shadow hover:bg-slate-800 transition-colors"
         >
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />重新搜尋
@@ -363,7 +363,7 @@ export default function AdminPassengerManagement() {
                               <Eye size={14} /> 詳情
                             </button>
                             <button onClick={(e) => { e.stopPropagation(); openEdit(p); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 bg-slate-50 hover:bg-slate-100 text-xs font-bold transition-colors shadow-sm">
-                              <Edit3 size={14} /> 編輯資料
+                              <Edit3 size={14} /> 編輯審查
                             </button>
                             <button onClick={(e) => { e.stopPropagation(); handleToggleStatusClick(p); }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors shadow-sm ${p.account_active ? 'border-red-200 text-red-700 bg-red-50 hover:bg-red-100' : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'}`}>
                               {p.account_active ? <><ShieldOff size={14} /> 停用帳號</> : <><Shield size={14} /> 啟用帳號</>}
@@ -420,26 +420,26 @@ export default function AdminPassengerManagement() {
                 <X size={20} />
               </button>
             </div>
-            
+
             <div className="p-6 overflow-y-auto space-y-6">
               <div className="grid gap-6 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-slate-700">姓名 *</label>
-                  <input type="text" value={formData.passenger_name} onChange={e => setFormData({...formData, passenger_name: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="王大明" />
+                  <input type="text" value={formData.passenger_name} onChange={e => setFormData({ ...formData, passenger_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="王大明" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-slate-700">手機號碼 *</label>
-                  <input type="text" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="0912-345-678" />
+                  <input type="text" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="0912-345-678" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-slate-700">身分證字號</label>
-                  <input type="text" value={formData.id_number} onChange={e => setFormData({...formData, id_number: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="A123456789" />
+                  <input type="text" value={formData.id_number} onChange={e => setFormData({ ...formData, id_number: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="A123456789" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-slate-700">指定司機電話</label>
                   <div className="flex gap-2">
                     <input type="text" value={formData.driver_phone} onChange={e => {
-                      setFormData({...formData, driver_phone: e.target.value, preferred_driver_id: ''});
+                      setFormData({ ...formData, driver_phone: e.target.value, preferred_driver_id: '' });
                       setDriverQuery({ status: 'idle', name: '', errorMsg: '' });
                     }} className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="司機手機號碼查詢" />
                     <button type="button" onClick={handleQueryDriver} disabled={driverQuery.status === 'loading'} className="px-3 bg-blue-50 text-blue-600 rounded-lg text-sm font-bold hover:bg-blue-100 transition whitespace-nowrap">
@@ -455,21 +455,21 @@ export default function AdminPassengerManagement() {
               <div className="border-t border-slate-100 pt-6">
                 <h3 className="font-bold text-slate-800 mb-4">身分與長照資格</h3>
                 <div className="flex items-center gap-3 mb-4">
-                  <input type="checkbox" id="ltc_check" checked={formData.is_ltc_eligible} onChange={e => setFormData({...formData, is_ltc_eligible: e.target.checked})} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                  <input type="checkbox" id="ltc_check" checked={formData.is_ltc_eligible} onChange={e => setFormData({ ...formData, is_ltc_eligible: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
                   <label htmlFor="ltc_check" className="text-sm font-medium text-slate-700">具備長照資格</label>
                 </div>
                 {formData.is_ltc_eligible && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <label className="text-sm font-semibold text-slate-700">長照等級</label>
-                      <select value={formData.care_level} onChange={e => setFormData({...formData, care_level: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
+                      <select value={formData.care_level} onChange={e => setFormData({ ...formData, care_level: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
                         <option value="">請選擇</option>
                         {[2, 3, 4, 5, 6, 7, 8].map(l => <option key={l} value={l}>第 {l} 級</option>)}
                       </select>
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-sm font-semibold text-slate-700">社會身份別</label>
-                      <select value={formData.ltc_subsidy_type} onChange={e => setFormData({...formData, ltc_subsidy_type: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
+                      <select value={formData.ltc_subsidy_type} onChange={e => setFormData({ ...formData, ltc_subsidy_type: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500">
                         <option value="none">請選擇補助類型</option>
                         <option value="一般">一般戶</option>
                         <option value="低收入戶">低收入戶</option>
@@ -485,28 +485,28 @@ export default function AdminPassengerManagement() {
                 <div className="space-y-4">
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-slate-700">住家地址 (必填)</label>
-                    <input type="text" value={formData.home_address} onChange={e => setFormData({...formData, home_address: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="台北市信義區..." />
+                    <input type="text" value={formData.home_address} onChange={e => setFormData({ ...formData, home_address: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" placeholder="台北市信義區..." />
                   </div>
                   <div className="grid gap-6 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <label className="text-sm font-semibold text-slate-700">主要陪同者姓名</label>
-                      <input type="text" value={formData.companion_name} onChange={e => setFormData({...formData, companion_name: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                      <input type="text" value={formData.companion_name} onChange={e => setFormData({ ...formData, companion_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-sm font-semibold text-slate-700">陪同者電話</label>
-                      <input type="text" value={formData.companion_phone} onChange={e => setFormData({...formData, companion_phone: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+                      <input type="text" value={formData.companion_phone} onChange={e => setFormData({ ...formData, companion_phone: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
                     </div>
                   </div>
                 </div>
                 <div className="mt-4 flex items-center gap-3">
-                  <input type="checkbox" id="need_stair_check" checked={formData.need_stair} onChange={e => setFormData({...formData, need_stair: e.target.checked})} className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                  <input type="checkbox" id="need_stair_check" checked={formData.need_stair} onChange={e => setFormData({ ...formData, need_stair: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
                   <label htmlFor="need_stair_check" className="text-sm font-medium text-slate-700">此乘客需要安排爬梯機</label>
                 </div>
               </div>
 
               <div className="border-t border-slate-100 pt-6 space-y-1.5">
                 <label className="text-sm font-semibold text-slate-700">備註 / 身體狀況</label>
-                <textarea rows={3} value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 resize-none" placeholder="需使用輪椅，或其他特殊需求..." />
+                <textarea rows={3} value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 resize-none" placeholder="需使用輪椅，或其他特殊需求..." />
               </div>
 
             </div>
@@ -543,11 +543,10 @@ export default function AdminPassengerManagement() {
                     if (tab.key === 'rides' && detailRides === null) fetchDetailRides(detailData.passenger_id);
                     if (tab.key === 'audit' && detailAuditLogs === null) fetchDetailAuditLogs(detailData.passenger_id);
                   }}
-                  className={`px-5 py-3 text-sm font-bold transition-colors relative ${
-                    detailTab === tab.key
-                      ? 'text-blue-600'
-                      : 'text-slate-400 hover:text-slate-600'
-                  }`}
+                  className={`px-5 py-3 text-sm font-bold transition-colors relative ${detailTab === tab.key
+                    ? 'text-blue-600'
+                    : 'text-slate-400 hover:text-slate-600'
+                    }`}
                 >
                   {tab.label}
                   {detailTab === tab.key && (
@@ -556,7 +555,7 @@ export default function AdminPassengerManagement() {
                 </button>
               ))}
             </div>
-            
+
             <div className="p-6 overflow-y-auto flex-1">
               {/* ===== Tab 1: 基本資料 ===== */}
               {detailTab === 'info' && (
@@ -677,16 +676,15 @@ export default function AdminPassengerManagement() {
                               )}
                               <td className="px-4 py-3 text-slate-600">{ride.driver_name || '—'}</td>
                               <td className="px-4 py-3">
-                                <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold ${
-                                  ride.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                                <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold ${ride.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                                   ride.status === 'cancelled' ? 'bg-red-50 text-red-700 border border-red-200' :
-                                  'bg-slate-100 text-slate-600 border border-slate-200'
-                                }`}>
+                                    'bg-slate-100 text-slate-600 border border-slate-200'
+                                  }`}>
                                   {ride.status === 'completed' ? '已完成' :
-                                   ride.status === 'cancelled' ? '已取消' :
-                                   ride.status === 'pending' ? '待處理' :
-                                   ride.status === 'assigned' ? '已指派' :
-                                   ride.status || '—'}
+                                    ride.status === 'cancelled' ? '已取消' :
+                                      ride.status === 'pending' ? '待處理' :
+                                        ride.status === 'assigned' ? '已指派' :
+                                          ride.status || '—'}
                                 </span>
                               </td>
                             </tr>
@@ -711,9 +709,8 @@ export default function AdminPassengerManagement() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden text-center">
             <div className="p-6">
-              <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full mb-4 ${
-                showConfirmModal.passenger.account_active ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'
-              }`}>
+              <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full mb-4 ${showConfirmModal.passenger.account_active ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'
+                }`}>
                 {showConfirmModal.passenger.account_active ? <ShieldOff size={32} /> : <Shield size={32} />}
               </div>
               <h3 className="text-xl font-bold text-slate-900 mb-2">
@@ -724,17 +721,16 @@ export default function AdminPassengerManagement() {
               </p>
             </div>
             <div className="flex border-t border-slate-100 bg-slate-50/50">
-              <button 
+              <button
                 onClick={() => setShowConfirmModal({ isOpen: false, passenger: null })}
                 className="flex-1 py-3.5 text-sm font-bold text-slate-500 hover:bg-slate-100 transition-colors border-r border-slate-100"
               >
                 取消
               </button>
-              <button 
+              <button
                 onClick={executeToggleStatus}
-                className={`flex-1 py-3.5 text-sm font-bold transition-colors ${
-                  showConfirmModal.passenger.account_active ? 'text-red-600 hover:bg-red-50' : 'text-emerald-600 hover:bg-emerald-50'
-                }`}
+                className={`flex-1 py-3.5 text-sm font-bold transition-colors ${showConfirmModal.passenger.account_active ? 'text-red-600 hover:bg-red-50' : 'text-emerald-600 hover:bg-emerald-50'
+                  }`}
               >
                 確認{showConfirmModal.passenger.account_active ? '停用' : '啟用'}
               </button>

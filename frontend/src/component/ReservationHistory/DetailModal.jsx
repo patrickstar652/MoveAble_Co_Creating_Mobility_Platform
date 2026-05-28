@@ -219,10 +219,40 @@ export default function DetailModal({ isOpen, booking, onClose, currentUser }) {
             {/* 其他備註 */}
             <div className="animate-in fade-in slide-in-from-top-4 duration-500">
               <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">特殊需求與其他備註</div>
-              <div className="bg-slate-50/30 rounded-2xl p-4 border border-slate-100">
-                <p className="text-sm font-medium text-slate-600 leading-relaxed italic">
-                  {booking.rawData.note || booking.rawData.notes || " "}
-                </p>
+              <div className="bg-slate-50/30 rounded-2xl p-5 border border-slate-100">
+                {(() => {
+                  const noteStr = booking.rawData?.note || booking.rawData?.notes || "";
+                  const tags = [];
+                  const regex = /\[([^\]]+)\]/g;
+                  let match;
+                  while ((match = regex.exec(noteStr)) !== null) {
+                    tags.push(match[1]);
+                  }
+                  const cleanText = noteStr.replace(regex, "").trim();
+
+                  if (tags.length === 0 && !cleanText) {
+                    return <p className="text-sm font-medium text-slate-400 italic text-center">無備註說明</p>;
+                  }
+
+                  return (
+                    <div className="space-y-3">
+                      {tags.length > 0 && (
+                        <div className={`flex flex-wrap gap-1.5 ${cleanText ? "pb-3 border-b border-slate-200/60" : ""}`}>
+                          {tags.map((tag, idx) => (
+                            <span key={idx} className="inline-flex items-center px-3 py-1 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-black border border-indigo-100 animate-in zoom-in duration-200">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {cleanText && (
+                        <p className="text-sm font-bold text-slate-600 leading-relaxed">
+                          {cleanText}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

@@ -35,7 +35,7 @@ const CommonLocationModal = ({ isOpen, onClose, onSelect, frequentLocations }) =
                         <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
                             <Star size={24} className="text-yellow-400" fill="currentColor" /> 選擇常用地點
                         </h3>
-                        <button onClick={onClose} className="p-2 bg-slate-50 rounded-full text-slate-400 hover:text-slate-600 transition">
+                        <button type="button" onClick={onClose} className="p-2 bg-slate-50 rounded-full text-slate-400 hover:text-slate-600 transition">
                             <X size={24} />
                         </button>
                     </div>
@@ -57,6 +57,7 @@ const CommonLocationModal = ({ isOpen, onClose, onSelect, frequentLocations }) =
                         {['全部', '住家', '醫院診所', '其他'].map(tab => (
                             <button
                                 key={tab}
+                                type="button"
                                 onClick={() => setFilterTab(tab)}
                                 className={`px-4 py-2 rounded-full whitespace-nowrap font-bold text-sm transition ${filterTab === tab
                                     ? 'bg-blue-600 text-white shadow-md'
@@ -69,15 +70,16 @@ const CommonLocationModal = ({ isOpen, onClose, onSelect, frequentLocations }) =
                     </div>
                 </div>
 
-                <div className="space-y-4 overflow-y-auto pr-2 custom-scrollbar flex-grow">
+                <div className="space-y-4 overflow-y-auto pr-2 custom-scrollbar h-[340px] flex-shrink-0">
                     {filteredLocations.length === 0 ? (
-                        <div className="text-center py-10 text-slate-400 font-medium text-lg">找不到符合的地點</div>
+                        <div className="flex items-center justify-center h-full text-slate-400 font-medium text-lg">找不到符合的地點</div>
                     ) : (
                         filteredLocations.map((loc, idx) => {
                             const locType = loc.name === '住家' ? '住家' : (loc.name === '醫院診所' ? '醫院診所' : '其他');
                             return (
                                 <div key={loc.location_id || idx} className="relative group border-2 border-slate-100 rounded-2xl p-4 hover:border-blue-200 hover:shadow-md transition-all">
                                     <button
+                                        type="button"
                                         onClick={() => onSelect(loc)}
                                         className="w-full text-left"
                                     >

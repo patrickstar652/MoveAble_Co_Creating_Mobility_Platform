@@ -78,9 +78,12 @@ export function useBookingForm(registry, options = {}) {
     );
     const [initialPassengerData, setInitialPassengerData] = useState(null);
 
+    const initialPickupDate = prefilledData.date ? dayjs(prefilledData.date) : min24h;
+    const initialPickupTime = prefilledData.time ? dayjs(`2000-01-01T${prefilledData.time}`) : min24h;
+
     const [form, setForm] = useState({
-        pickup_date: prefilledData.date ? dayjs(prefilledData.date) : min24h,
-        pickup_time: prefilledData.time ? dayjs(`2000-01-01T${prefilledData.time}`) : min24h,
+        pickup_date: initialPickupDate,
+        pickup_time: initialPickupTime,
         purpose: prefilledData.purpose === "medical" || prefilledData.purpose === "就醫"
             ? "medical"
             : "non_medical",
@@ -98,6 +101,8 @@ export function useBookingForm(registry, options = {}) {
         special_notes: "",
         companions: [],
         is_subsidized: false,
+        has_return_ride: false,
+        special_note_tags: [],
     });
 
     const [selectedPickupLoc, setSelectedPickupLoc] = useState(null);
@@ -178,24 +183,43 @@ export function useBookingForm(registry, options = {}) {
                     setTimeout(() => setTimeWarning(""), 3500);
                 }
             }
+
             return next;
         });
     }, [min24h]);
 
     const swapLocations = () => {
-        setForm((prev) => ({
-            ...prev,
-            pickup_location: prev.dropoff_location,
-            pickup_lat: prev.dropoff_lat,
-            pickup_lng: prev.dropoff_lng,
-            dropoff_location: prev.pickup_location,
-            dropoff_lat: prev.pickup_lat,
-            dropoff_lng: prev.pickup_lng,
-            pickup_category: prev.dropoff_category,
-            dropoff_category: prev.pickup_category,
-            pickup_description: prev.dropoff_description,
-            dropoff_description: prev.pickup_description,
-        }));
+        setForm((prev) => {
+            const nextPickupLoc = prev.dropoff_location;
+            const nextPickupLat = prev.dropoff_lat;
+            const nextPickupLng = prev.dropoff_lng;
+            const nextPickupCategory = prev.dropoff_category;
+            const nextPickupDesc = prev.dropoff_description;
+
+            const nextDropoffLoc = prev.pickup_location;
+            const nextDropoffLat = prev.pickup_lat;
+            const nextDropoffLng = prev.pickup_lng;
+            const nextDropoffCategory = prev.pickup_category;
+            const nextDropoffDesc = prev.pickup_description;
+
+            const updateObj = {
+                pickup_location: nextPickupLoc,
+                pickup_lat: nextPickupLat,
+                pickup_lng: nextPickupLng,
+                dropoff_location: nextDropoffLoc,
+                dropoff_lat: nextDropoffLat,
+                dropoff_lng: nextDropoffLng,
+                pickup_category: nextPickupCategory,
+                dropoff_category: nextDropoffCategory,
+                pickup_description: nextPickupDesc,
+                dropoff_description: nextDropoffDesc,
+            };
+
+            return {
+                ...prev,
+                ...updateObj
+            };
+        });
     };
 
     const toggleSpecialNeed = (tag) => {
@@ -209,12 +233,21 @@ export function useBookingForm(registry, options = {}) {
     };
 
     const saveRide = async () => {
-        const payload = buildRidePayload({ form, selectedPassengerId, initialPassengerData });
+        const tagsStr = form.special_note_tags?.map((t) => `[${t}]`).join(" ") || "";
+        const combinedNotes = tagsStr
+            ? `${tagsStr} ${form.special_notes || ""}`.trim()
+            : (form.special_notes || "");
+
+        const payload = buildRidePayload({ 
+            form: { ...form, special_notes: combinedNotes }, 
+            selectedPassengerId, 
+            initialPassengerData 
+        });
 
         if (onSaveRide) {
             return onSaveRide({
                 payload,
-                form,
+                form: { ...form, special_notes: combinedNotes },
                 selectedPassengerId,
                 passengerName,
                 initialPassengerData,
@@ -296,6 +329,8 @@ export function useBookingForm(registry, options = {}) {
                 return;
             }
 
+
+
             if (savePickupAsFrequent && form.pickup_location) {
                 const pickupData = {
                     name: form.pickup_category,
@@ -328,20 +363,27 @@ export function useBookingForm(registry, options = {}) {
                 }
             }
 
+            const tagsStr = form.special_note_tags?.map((t) => `[${t}]`).join(" ") || "";
+            const combinedNotes = tagsStr
+                ? `${tagsStr} ${form.special_notes || ""}`.trim()
+                : (form.special_notes || "");
+
             if (syncToProfile && selectedPassengerId) {
                 await axios.patch(`/passengers/${selectedPassengerId}/`, {
                     need_stair: form.special_needs.includes(STAIR_NEED_LABEL),
-                    note: form.special_notes,
+                    note: combinedNotes,
                 });
             }
 
             const rideId = await saveRide();
             if (rideId) {
+
                 const passForm = {
                     ...form,
                     pickup_date: form.pickup_date.toISOString(),
                     pickup_time: form.pickup_time.toISOString(),
                     passenger_name: passengerName,
+                    special_notes: combinedNotes,
                 };
 
                 if (onSuccess) {
@@ -383,6 +425,7 @@ export function useBookingForm(registry, options = {}) {
         actions: {
             updateField,
             swapLocations,
+
             toggleSpecialNeed,
             handleSubmit,
             saveAsFrequentRoute,

@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from "react";
 import { GoogleMap, MarkerF, useJsApiLoader, Autocomplete } from "@react-google-maps/api";
 import { Mic } from 'lucide-react'; // Using lucide-react as it's already in the project
 
-const DEFAULT_CENTER = { lat: 25.034, lng: 121.5645 }; // 台北市區大概位置
+const DEFAULT_CENTER = { lat: 25.0387087, lng: 121.4314326 }; // 輔大附近位置
 const containerStyle = { width: "100%", height: "100%" };
 const LIBRARIES = ["places"];
 
@@ -54,14 +54,6 @@ export default function LocationPicker({
 
     const [nearbyPlaces, setNearbyPlaces] = useState([]);
 
-    useEffect(() => {
-        if (isLoaded && window.google) {
-            if (!geocoderRef.current) {
-                geocoderRef.current = new window.google.maps.Geocoder();
-            }
-        }
-    }, [isLoaded]);
-
     const reverseGeocode = useCallback(async (coords, useThrottling = true) => {
         const geocoder = geocoderRef.current;
         const lat = coords.lat.toFixed(6);
@@ -99,6 +91,21 @@ export default function LocationPicker({
             );
         });
     }, []);
+
+    useEffect(() => {
+        if (isLoaded && window.google) {
+            if (!geocoderRef.current) {
+                geocoderRef.current = new window.google.maps.Geocoder();
+            }
+            if (!selectedAddress && selectedLocation) {
+                const getInitialAddr = async () => {
+                    const addr = await reverseGeocode(selectedLocation, false);
+                    setSelectedAddress(addr);
+                };
+                getInitialAddr();
+            }
+        }
+    }, [isLoaded, selectedLocation, selectedAddress, reverseGeocode]);
 
     const searchNearbyPlaces = useCallback((coords) => {
         if (!placesServiceRef.current) return;

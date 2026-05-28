@@ -50,9 +50,10 @@ class RideListCreateView(generics.ListCreateAPIView):
             f.write(f"Headers: {request.headers}\n")
             f.write(f"Data: {request.data}\n")
 
-        # [NEW] 限制在如果上一筆訂單還在 pending 的話則不能預約第二單
+        # [NEW] 限制在如果上一筆訂單還在 pending 的話則不能預約第二單 (如果是回程 ride_type == 'return' 則不限制)
         passenger_id = request.data.get('passenger')
-        if passenger_id:
+        ride_type = request.data.get('ride_type', 'go')
+        if passenger_id and ride_type != 'return':
             pending_exists = Rides.objects.filter(
                 passenger_id=passenger_id, 
                 status=RideStatusEnum.PENDING

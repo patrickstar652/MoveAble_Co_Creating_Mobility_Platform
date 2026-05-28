@@ -189,9 +189,39 @@ export default function PendingRide() {
                                         <Edit3 size={14} />
                                         <span className="text-[10px] font-black uppercase tracking-wider">乘客備註</span>
                                     </div>
-                                    <p className="text-sm font-bold text-slate-600 italic">
-                                        {form.special_notes || "無"}
-                                    </p>
+                                    {(() => {
+                                        const noteStr = form.special_notes || "";
+                                        const tags = [];
+                                        const regex = /\[([^\]]+)\]/g;
+                                        let match;
+                                        while ((match = regex.exec(noteStr)) !== null) {
+                                            tags.push(match[1]);
+                                        }
+                                        const cleanText = noteStr.replace(regex, "").trim();
+
+                                        if (tags.length === 0 && !cleanText) {
+                                            return <p className="text-sm font-bold text-slate-400 italic">無</p>;
+                                        }
+
+                                        return (
+                                            <div className="space-y-2 mt-1">
+                                                {tags.length > 0 && (
+                                                    <div className={`flex flex-wrap gap-1.5 ${cleanText ? "pb-2 border-b border-slate-200/60" : ""}`}>
+                                                        {tags.map((tag, idx) => (
+                                                            <span key={idx} className="inline-flex items-center px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-black border border-indigo-100 animate-in zoom-in duration-200">
+                                                                {tag}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                {cleanText && (
+                                                    <p className="text-sm font-bold text-slate-600 leading-relaxed italic">
+                                                        {cleanText}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                         </div>
