@@ -579,7 +579,7 @@ const AdminServices = () => {
                                     onClick={handleCreateOrUpdateProduct}
                                     className="w-full bg-slate-900 text-white py-5 rounded-3xl font-black text-lg hover:bg-blue-600 transition shadow-xl mt-2"
                                 >
-                                    {isEditMode ? "儲存修改參數" : "發佈新團購"}
+                                    {isEditMode ? "儲存修改內容" : "發佈新團購"}
                                 </button>
                             </div>
                         </div>

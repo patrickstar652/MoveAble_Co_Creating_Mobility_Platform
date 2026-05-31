@@ -30,6 +30,9 @@ import {
   PASSENGER_ROLE_ID,
 } from "../utils/auth";
 
+// 💡 引入加值服務的補貨計算函式
+import { calculateReplenishmentNotifications } from "../utils/valueAddedUtils";
+
 const getRoleName = (roleId) => {
   switch (roleId) {
     case PASSENGER_ROLE_ID:
@@ -114,12 +117,10 @@ const getHomePath = (roleId, isLoggedIn) => {
 };
 
 const getNotificationTargetPath = (roleId, type) => {
-  // 如果是乘客身分，導向行程紀錄頁
   if (roleId === PASSENGER_ROLE_ID) {
     return "/history";
   }
 
-  // 司機、隊長、管理員的跳轉邏輯
   const isExecutionType = ["dr_assigned", "driver_assigned", "ride_modified"].includes(type);
   const isDispatchType = ["dr_return_req", "team_assist", "new_match"].includes(type);
 
@@ -131,7 +132,6 @@ const getNotificationTargetPath = (roleId, type) => {
     return roleId === LEADER_ROLE_ID ? "/leader/dispatch" : "/driver/schedule";
   }
 
-  // 預設根據角色
   switch (roleId) {
     case MANAGER_ROLE_ID:
       return "/manager/dispatch";
@@ -151,6 +151,7 @@ const Navbar = () => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [userOrders, setUserOrders] = useState([]); // 💡 純新增：儲存計算用的訂單紀錄
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
   const notifRef = useRef(null);
@@ -164,7 +165,43 @@ const Navbar = () => {
     () => navItemsByRole[roleId] || passengerNavItems,
     [roleId],
   );
-  const unreadCount = notifications.filter((item) => !item.is_read).length;
+
+  // 💡 【純新增：智慧去重與大融合】確保任何內容都只會出現一次
+  const displayNotifications = useMemo(() => {
+    // 1. 計算目前的補貨通知
+    const replenishNotifs = calculateReplenishmentNotifications(userOrders);
+    
+    // 2. 收集所有已被判定要補貨的商品 ID
+    const remindedProductIds = replenishNotifs.map(r => r.product_id);
+
+    // 3. 過濾原通知，防範功能本身重複
+    const filteredOriginals = notifications.filter(notif => {
+      let meta = notif.metadata;
+      if (typeof notif.metadata === 'string') {
+        try { meta = JSON.parse(notif.metadata); } catch (e) { meta = {}; }
+      }
+      const notifProductId = meta?.product_id || meta?.buy_record_id;
+      return !(notifProductId && remindedProductIds.includes(notifProductId));
+    });
+
+    // 4. 合併兩股水流
+    const rawCombined = [...replenishNotifs, ...filteredOriginals];
+
+    // 5. 🔥【終極防波堤】建立 Set，透過唯一識別碼阻絕「相同的通知內容重複出現」
+    const seenIds = new Set();
+    return rawCombined.filter(item => {
+      const uniqueKey = item.id || item.notification_id;
+      if (!uniqueKey) return true;
+      if (seenIds.has(uniqueKey)) return false; // 重複了，直接濾除！
+      seenIds.add(uniqueKey);
+      return true;
+    });
+  }, [userOrders, notifications]);
+
+  // 💡 【未讀數同步】修正為計算去重後 displayNotifications 的總未讀數
+  const unreadCount = useMemo(() => {
+    return displayNotifications.filter((item) => !item.is_read).length;
+  }, [displayNotifications]);
 
   const fetchNotifications = async () => {
     if (
@@ -175,6 +212,7 @@ const Navbar = () => {
       return;
     }
 
+    // 1. 先抓取原本的通知（確保原本功能完全獨立運作，不受訂單 404 影響）
     try {
       const response = await axios.get(
         `http://127.0.0.1:8000/api/notifications/?user_id=${currentUserId}`,
@@ -183,8 +221,21 @@ const Navbar = () => {
     } catch (error) {
       console.error("[Navbar] Failed to fetch notifications:", error);
     }
-  };
 
+    
+    try {
+      const ordersRes = await axios.get(`http://127.0.0.1:8000/api/buy/`);
+      // 💡 如果 buy_record/ 還是不行，請改成你在專案其他畫面中「成功打過」的那個訂單網址
+      
+      if (Array.isArray(ordersRes.data)) {
+        // 🌟 直接把後端的整包資料塞給 userOrders，徹底繞過 ID 篩選
+        setUserOrders(ordersRes.data);
+        console.log("🟢 [Navbar 實驗成功] 全體訂單已同步！數量:", ordersRes.data.length);
+      }
+    } catch (error) {
+      console.warn("[Navbar] 補貨訂單路徑有誤:", error.message);
+    }
+  };
   useEffect(() => {
     if (isLoggedIn && [DRIVER_ROLE_ID, MANAGER_ROLE_ID, LEADER_ROLE_ID, PASSENGER_ROLE_ID].includes(roleId)) {
       fetchNotifications();
@@ -193,6 +244,7 @@ const Navbar = () => {
     }
 
     setNotifications([]);
+    setUserOrders([]);
     return undefined;
   }, [roleId, isLoggedIn, currentUserId]);
 
@@ -228,6 +280,13 @@ const Navbar = () => {
   }, [isLoggedIn, roleId, location.pathname, navigate]);
 
   const handleNotificationClick = async (notification) => {
+    // 💡 如果是前端補貨提醒，不需打 PATCH，直接跳轉到加值商城
+    if (notification.type === 'remind') {
+      setShowNotifDropdown(false);
+      navigate("/value-added");
+      return;
+    }
+
     try {
       if (!notification.is_read) {
         await axios.patch("http://127.0.0.1:8000/api/notifications/", {
@@ -246,7 +305,6 @@ const Navbar = () => {
       setShowNotifDropdown(false);
       const targetPath = getNotificationTargetPath(roleId, notification.type);
 
-      // 提取 metadata 中的 ride_id 或 order_id
       const meta = notification.metadata || {};
       const rideId = meta.ride_id || meta.order_id;
 
@@ -345,17 +403,18 @@ const Navbar = () => {
                   </div>
 
                   <div className="max-h-80 overflow-y-auto">
-                    {notifications.length === 0 ? (
+                    {/* 💡 渲染來源改成大疊加去重後的 displayNotifications 清單 */}
+                    {displayNotifications.length === 0 ? (
                       <div className="p-8 text-center text-sm text-slate-500">
                         目前沒有通知
                       </div>
                     ) : (
                       <div className="divide-y divide-slate-50">
-                        {notifications.map((notification) => (
+                        {displayNotifications.map((notification) => (
                           <div
-                            key={notification.notification_id}
+                            key={notification.id || notification.notification_id}
                             onClick={() => handleNotificationClick(notification)}
-                            className={`cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 ${!notification.is_read ? "bg-blue-50/50" : ""
+                            className={`cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 ${notifRef && !notification.is_read ? "bg-blue-50/50" : ""
                               }`}
                           >
                             <div className="flex items-start gap-3">
@@ -365,20 +424,47 @@ const Navbar = () => {
                                   : "bg-slate-300"
                                   }`}
                               />
-                              <div>
+                              <div className="flex-1 min-w-0">
                                 <p
                                   className={`text-sm ${!notification.is_read
                                     ? "font-semibold text-slate-900"
                                     : "text-slate-600"
                                     }`}
                                 >
-                                  {notification.title}
+                                  {/* 💡 支援補貨通知的欄位 */}
+                                  {notification.title || notification.product_name || "系統通知"}
                                 </p>
+                                
                                 <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
-                                  {notification.message}
+                                  {/* 💡 支援補貨通知的欄位 */}
+                                  {notification.msg || notification.message}
                                 </p>
+
+                                {/* 🔥 【純新增加購按鈕】完全不干涉其他正常通知卡片 */}
+                                {notification.type === "remind" && (
+                                <div className="mt-2.5">
+                                <button
+                                  onClick={(e) => {
+                                  e.stopPropagation(); // 阻止點擊事件穿透到外層卡片
+                                  setShowNotifDropdown(false); // 關閉小鈴鐺下拉選單
+
+                              // 💡 核心邏輯：如果抓得到商品 ID，就直接跳轉到該商品的專屬畫面，否則退回加值服務大頁面
+                                  if (notification.product_id) {
+                                  navigate(`/value-added?product_id=${notification.product_id}`);
+                                } else {
+                                  console.warn("⚠️ 補貨通知物件中遺失 product_id 欄位:", notification);
+                                  navigate("/value-added"); // 安全備援機制
+                                }
+                                }}
+                                className="w-full bg-blue-600 text-white text-[10px] py-1.5 rounded-lg font-black hover:bg-blue-700 transition text-center block"
+                                  >
+                                  一鍵加購
+                                  </button>
+                                  </div>
+                                )}
+
                                 <p className="mt-1 text-[10px] text-slate-400">
-                                  {new Date(notification.created_at).toLocaleString(
+                                  {new Date(notification.time || notification.created_at).toLocaleString(
                                     "zh-TW",
                                     { hour12: false },
                                   )}

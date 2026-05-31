@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Flame, Star, Plus } from 'lucide-react';
 
 import { useValueAdded } from '../../../hooks/useValueAdded';
@@ -18,6 +19,7 @@ const ValueAddedService = () => {
 
     const [activeTab, setActiveTab] = useState('groupbuy');
     const [searchQuery, setSearchQuery] = useState('');
+    const [searchParams, setSearchParams] = useSearchParams(); // 💡 新增：初始化網址參數監聽器
 
     // 使用自定義 Hook 管理所有資料與後端交互
     const {
@@ -42,6 +44,32 @@ const ValueAddedService = () => {
     const handleQuickBuy = (product) => {
         setOrderModal({ isOpen: true, product });
     };
+
+    // 💡 【純新增核心功能】自動感應小鈴鐺的「一鍵加購」引導參數
+    useEffect(() => {
+        const targetProductId = searchParams.get('product_id');
+        
+        // 確保團購列表已經加載完成，且網址上有攜帶 product_id 參數
+        if (targetProductId && ongoingOrders && ongoingOrders.length > 0) {
+            // 從目前的團購清單裡，找出符合這個 ID 的商品物件
+            const targetProduct = ongoingOrders.find(item => String(item.product_id) === String(targetProductId));
+            
+            if (targetProduct) {
+                console.log("🎯 [補貨加購自動觸發] 成功捕獲目標商品：", targetProduct.product_name);
+                
+                // 1. 強制把分頁切換回「熱門團購」分頁，確保使用者看得到
+                setActiveTab('groupbuy');
+                
+                // 2. 呼叫你原本就寫好的 handleQuickBuy，當場把加購 Modal 彈出來！
+                handleQuickBuy(targetProduct);
+                
+                // 3. 【體驗優化】彈窗打開後，悄悄把網址後面的 ?product_id=xx 清除，防止使用者重新整理網頁時又一直重複彈窗
+                setSearchParams({}, { replace: true });
+            } else {
+                console.warn(`⚠️ 在目前的進行中團購列表裡，找不到商品 ID: ${targetProductId}，可能該團購已過期或下架。`);
+            }
+        }
+    }, [searchParams, ongoingOrders, setSearchParams]);
 
     // 監聽分頁切換
     useEffect(() => {

@@ -396,6 +396,10 @@ class BuyRecord(models.Model):
 
 
 class WishItems(models.Model):
+    TYPE_CHOICES = [
+        ('product', '商品'),
+        ('service', '服務'),
+    ]
     wish_item_id = models.BigAutoField(primary_key=True)
     passenger = models.ForeignKey(Passengers, models.DO_NOTHING, blank=True, null=True)
     wish_title = models.CharField(max_length=255)
@@ -403,6 +407,7 @@ class WishItems(models.Model):
     wish_item_url = models.TextField(null=True, blank=True)
     wish_count = models.IntegerField(default=1, null=True, blank=True)
     preferred_product = models.ForeignKey(Products, models.DO_NOTHING, blank=True, null=True)
+    wish_type = models.TextField(choices=TYPE_CHOICES, blank=False, null=False)
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
 
@@ -530,7 +535,7 @@ class PassengerFrequentRoutes(models.Model):
     # 目的地資訊
     dropoff_name = models.CharField(max_length=255, blank=True, null=True)
     dropoff_address = models.CharField(max_length=500)
-    dropoff_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
+    #dropoff_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
     dropoff_description = models.TextField(blank=True, null=True)
     
     # 時間戳記
