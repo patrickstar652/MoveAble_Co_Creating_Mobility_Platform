@@ -175,6 +175,7 @@ const buildReturnDriverCandidate = ({
     is_team_leader: Boolean(driver?.is_team_leader ?? member?.is_leader),
     today_rides: member?.today_rides || [],
     today_trip_count: member?.today_trip_count ?? 0,
+    rides_by_date: member?.rides_by_date || {},
     has_schedule_data: Boolean(member),
     district_name: districtName,
     distance_meters: Number.isFinite(numericDistance)
@@ -210,13 +211,58 @@ const getOrderTimeValue = (order) => {
   return parseTime(orderTime);
 };
 
+// 取得訂單的乘車日期字串 (ISO format: "2026-06-02")
+const getOrderDateStr = (order) => {
+  if (!order?.date) return null;
+  if (typeof order.date === "string") return order.date;
+  // date object
+  try {
+    const d = new Date(order.date);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toISOString().split("T")[0];
+    }
+  } catch (_) { /* ignore */ }
+  return null;
+};
+
+// 取得指定日期的行程（優先用 rides_by_date，fallback 到 today_rides）
+const getRidesForOrderDate = (member, order) => {
+  const dateStr = getOrderDateStr(order);
+  if (dateStr && member?.rides_by_date && member.rides_by_date[dateStr]) {
+    return member.rides_by_date[dateStr];
+  }
+  // fallback: 使用 today_rides（向下相容）
+  return member?.today_rides || [];
+};
+
+// 取得指定日期的趟次
+const getTripCountForOrderDate = (member, order) => {
+  return getRidesForOrderDate(member, order).length;
+};
+
+// 格式化乘車日期為簡短顯示（例如 "6/2"）
+const formatOrderDateLabel = (order) => {
+  const dateStr = getOrderDateStr(order);
+  if (!dateStr) return "今日";
+  try {
+    const d = new Date(dateStr + "T00:00:00");
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (d.getTime() === today.getTime()) return "今日";
+    return `${d.getMonth() + 1}/${d.getDate()}`;
+  } catch (_) {
+    return "今日";
+  }
+};
+
 const getMemberScheduleConflict = (member, order) => {
   const orderTimeValue = getOrderTimeValue(order);
   const windowStart = orderTimeValue - 60;
   const windowEnd = orderTimeValue + 60;
 
   let conflictRide = null;
-  const scheduleItems = (member?.today_rides || []).map((ride) => {
+  const ridesForDate = getRidesForOrderDate(member, order);
+  const scheduleItems = ridesForDate.map((ride) => {
     const start = parseTime(ride.time);
     const end = ride.end_time ? parseTime(ride.end_time) : start + 60;
     return { ...ride, timeVal: start, endTimeVal: end };
@@ -259,7 +305,8 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
   });
 
   //
-  let scheduleItems = (driver.today_rides || []).map((r) => {
+  const ridesForDate = getRidesForOrderDate(driver, order);
+  let scheduleItems = ridesForDate.map((r) => {
     const s = parseTime(r.time);
     const e = parseTime(r.end_time);
     return {
@@ -281,7 +328,8 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
     }
   });
 
-  const tripCount = driver.today_trip_count || 0;
+  const tripCount = getTripCountForOrderDate(driver, order);
+  const dateLabel = formatOrderDateLabel(order);
 
   //
   const getLeftPct = (mins) => {
@@ -319,7 +367,7 @@ const DriverTimelineCard = ({ driver, order, isGrabbing, onGrab }) => {
         </div>
         <div className="flex items-center gap-3 text-xs tracking-wide text-slate-500 font-medium">
           <span className="bg-slate-200/60 text-slate-600 px-2 py-0.5 rounded-md font-medium shrink-0">
-            今日 {tripCount} 趟
+            {dateLabel} {tripCount} 趟
           </span>
           <svg
             className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""
@@ -680,6 +728,11 @@ function ReturnDriverTableRow({
               <span className="break-words text-[15px] font-bold text-slate-800">
                 {driver.raw_name || driver.name}
               </span>
+              {order.preferred_driver_id && driver.id === order.preferred_driver_id && (
+                <span className="shrink-0 px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 shadow-sm">
+                  乘客指定
+                </span>
+              )}
               {driver.is_team_leader ? (
                 <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">
                   組長
@@ -1877,6 +1930,17 @@ function OrderCard({
                 </div>
               </div>
 
+              {order.preferred_driver_name && (
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                    <User className="w-3.5 h-3.5 text-amber-500" /> 乘客指定司機
+                  </div>
+                  <div className="text-base font-bold text-amber-600">
+                    {order.preferred_driver_name} (ID: {order.preferred_driver_id})
+                  </div>
+                </div>
+              )}
+
               {isReturn && (
                 <div className="space-y-1">
                   <div className="text-xs text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
@@ -2040,7 +2104,7 @@ function OrderCard({
                       <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 text-[13px] text-slate-500">
                         <tr>
                           <th className="px-4 py-3 font-semibold text-left">司機</th>
-                          <th className="px-3 py-3 font-semibold">今日趟次</th>
+                          <th className="px-3 py-3 font-semibold">{formatOrderDateLabel(order)} 趟次</th>
                           <th className="px-4 py-3 font-semibold">時段狀態</th>
                           <th className="px-4 py-3 font-semibold">備註</th>
                           <th className="px-3 py-3 font-semibold">爬梯機</th>
@@ -2048,9 +2112,17 @@ function OrderCard({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 bg-white align-top">
-                        {members.map((m) => {
-                          const { conflictRide, orderTimeValue } = getMemberScheduleConflict(m, order);
-                          const tripCount = m.today_trip_count || 0;
+                        {(() => {
+                          const sortedMembers = [...members].sort((a, b) => {
+                            const isAPref = order.preferred_driver_id && a.id === order.preferred_driver_id;
+                            const isBPref = order.preferred_driver_id && b.id === order.preferred_driver_id;
+                            if (isAPref && !isBPref) return -1;
+                            if (!isAPref && isBPref) return 1;
+                            return 0;
+                          });
+                          return sortedMembers.map((m) => {
+                            const { conflictRide, orderTimeValue } = getMemberScheduleConflict(m, order);
+                          const tripCount = getTripCountForOrderDate(m, order);
                           const hasStairClimber = hasStairClimberCapability(m);
                           const needsStair = orderNeedsStairClimber(order);
                           const stairMismatch = needsStair && !hasStairClimber;
@@ -2061,7 +2133,14 @@ function OrderCard({
                                 <div className="flex items-center gap-2">
                                   <div className={`mt-1 h-2 w-2 shrink-0 rounded-full ${m.status === "online" ? "bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.6)]" : "bg-slate-300"}`} />
                                   <div className="min-w-0">
-                                    <div className="break-words font-bold text-slate-800">{m.name}</div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <div className="break-words font-bold text-slate-800">{m.name}</div>
+                                      {order.preferred_driver_id && m.id === order.preferred_driver_id && (
+                                        <span className="shrink-0 px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 shadow-sm">
+                                          乘客指定
+                                        </span>
+                                      )}
+                                    </div>
                                     <div className="mt-1 text-xs text-slate-400">{getDriverStatusText(m.status)}</div>
                                   </div>
                                 </div>
@@ -2103,7 +2182,7 @@ function OrderCard({
                               </td>
                             </tr>
                           );
-                        })}
+                        })})()}
                       </tbody>
                     </table>
                   </div>

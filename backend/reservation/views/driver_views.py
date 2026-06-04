@@ -851,8 +851,8 @@ class TeamDispatchView(APIView):
                             )
                         )
 
-                    # team_assist 多回傳原指定司機資訊
-                    if order_type == 'team_assist' and ride.passenger and ride.passenger.preferred_driver:
+                    # 多回傳原指定司機資訊 (適用於所有訂單類型)
+                    if ride.passenger and ride.passenger.preferred_driver:
                         pref = ride.passenger.preferred_driver
                         order_data['preferred_driver_name'] = pref.driver_name
                         order_data['preferred_driver_id'] = pref.driver_id
@@ -867,38 +867,61 @@ class TeamDispatchView(APIView):
             reassign_orders = serialize_rides(reassign_rides, 'team_assist')
             return_orders = serialize_rides(return_rides, 'return_trip')
 
-            # ----- 取得今日所有組員的行程 -----
+            # ----- 取得所有待派訂單涉及日期的組員行程 -----
+            # 收集所有待派訂單的乘車日期
+            all_orders = grab_orders + reassign_orders + return_orders
+            relevant_dates = set()
             try:
                 today = timezone.localtime().date()
             except Exception:
                 today = timezone.now().date()
-                
-            today_rides = Rides.objects.filter(
+            relevant_dates.add(today)  # 至少包含今日
+
+            for order_data in all_orders:
+                order_date = order_data.get('date')
+                if order_date:
+                    if isinstance(order_date, str):
+                        try:
+                            from datetime import date as date_type
+                            order_date = date_type.fromisoformat(order_date)
+                        except (ValueError, TypeError):
+                            continue
+                    relevant_dates.add(order_date)
+
+            relevant_rides = Rides.objects.filter(
                 driver_id__in=member_ids,
-                ride_date__date=today,
+                ride_date__date__in=list(relevant_dates),
                 status__in=['scheduled', 'in_progress', 'completed']
             ).select_related('passenger')
 
-            driver_schedules = {m_id: [] for m_id in member_ids}
-            for tr in today_rides:
+            # 按 (driver_id, date) 分組
+            from collections import defaultdict
+            driver_schedules_by_date = defaultdict(lambda: defaultdict(list))
+            for tr in relevant_rides:
                 ride_dt = tr.ride_date if timezone.is_aware(tr.ride_date) else timezone.make_aware(tr.ride_date)
                 local_time = timezone.localtime(ride_dt)
-                end_time = local_time + timedelta(hours=2) # 預設行程為兩小時供參考
-                driver_schedules[tr.driver_id].append({
+                ride_date_str = local_time.date().isoformat()
+                end_time = local_time + timedelta(hours=2)  # 預設行程為兩小時供參考
+                ride_entry = {
                     'id': tr.ride_id,
                     'time': local_time.strftime('%H:%M'),
                     'end_time': end_time.strftime('%H:%M'),
-                    'pickup_district': tr.pickup_address[:3] if tr.pickup_address else "未知", # 簡單抓前3字當作區
+                    'pickup_district': tr.pickup_address[:3] if tr.pickup_address else "未知",
                     'dropoff_district': tr.dropoff_address[:3] if tr.dropoff_address else "未知",
                     'passenger': tr.passenger.passenger_name if tr.passenger else "未知",
                     'pickup': tr.pickup_address,
                     'dropoff': tr.dropoff_address,
                     'status': tr.status,
-                })
-                
-            # 將今日行程按時間排序
-            for m_id in driver_schedules:
-                driver_schedules[m_id].sort(key=lambda x: x['time'])
+                }
+                driver_schedules_by_date[tr.driver_id][ride_date_str].append(ride_entry)
+
+            # 排序每個日期的行程
+            for m_id in driver_schedules_by_date:
+                for date_str in driver_schedules_by_date[m_id]:
+                    driver_schedules_by_date[m_id][date_str].sort(key=lambda x: x['time'])
+
+            # 向下相容：today_rides 仍保留今日的資料
+            today_str = today.isoformat()
 
             # ----- 組員狀態 -----
             members_data = []
@@ -910,6 +933,8 @@ class TeamDispatchView(APIView):
                     member_status = 'offline'
 
                 status_emoji = "🟢" if member_status == 'online' else "⚪"
+                member_all_dates = dict(driver_schedules_by_date.get(member.driver_id, {}))
+                today_rides_list = member_all_dates.get(today_str, [])
                 members_data.append({
                     'id': member.driver_id,
                     'name': f"{status_emoji} {member.driver_name} {'(組長)' if member.is_team_leader else ''}",
@@ -918,8 +943,9 @@ class TeamDispatchView(APIView):
                     'status': member_status,
                     'has_stair_climber': normalize_bool(member.has_stair_climber),
                     'notes': member.notes or '',
-                    'today_rides': driver_schedules[member.driver_id],
-                    'today_trip_count': len(driver_schedules[member.driver_id])
+                    'today_rides': today_rides_list,
+                    'today_trip_count': len(today_rides_list),
+                    'rides_by_date': member_all_dates,
                 })
 
             return Response({
