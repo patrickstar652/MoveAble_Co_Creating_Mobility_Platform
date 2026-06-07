@@ -2,7 +2,7 @@ from rest_framework import generics, status as http_status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
-from django.db.models import Q, Count, Sum, DecimalField
+from django.db.models import Q, Count, Sum, DecimalField, Avg
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from datetime import datetime
@@ -10,7 +10,7 @@ from datetime import datetime
 from reservation.models import (
     Drivers, Users, Teams, Districts, Passengers,
     Rides, RideAssignments, Notifications, DriverStatus, Companions,
-    BuyRecord, Products, WishItems
+    BuyRecord, Products, WishItems, FrequentLocations, PassengerAuditLogs
 )
 from reservation.serializers import NotificationSerializer
 
@@ -1065,6 +1065,29 @@ class AdminPassengerRidesView(APIView):
             return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 # ---------- 6.1.3 異動紀錄查詢 (Scenario 6) ----------
+class AdminPassengerAuditLogsView(APIView):
+    def get(self, request, passenger_id):
+        try:
+            logs = (
+                PassengerAuditLogs.objects
+                .filter(passenger_id=passenger_id)
+                .select_related('action_by')
+                .order_by('-created_at')
+            )
+            data = [
+                {
+                    'log_id': log.log_id,
+                    'action_type': log.action_type,
+                    'changed_fields': log.changed_fields,
+                    'created_at': log.created_at,
+                    'action_by': log.action_by.user_name if log.action_by else 'admin',
+                }
+                for log in logs
+            ]
+            return Response(data, status=http_status.HTTP_200_OK)
+        except Exception as e:
+            return Response({'error': str(e)}, status=http_status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 # ---------- 6.1.3 停用/啟用帳號 ----------
 class AdminPassengerToggleStatusView(APIView):
@@ -1110,6 +1133,31 @@ class AdminDestinationAnalysisView(APIView):
                 }
                 for item in analysis_data
             ],
+            status=http_status.HTTP_200_OK,
+        )
+
+
+class AdminFrequentRoutesView(APIView):
+    def get(self, request):
+        stats = (
+            FrequentLocations.objects
+            .values('address', 'name')
+            .annotate(trips=Count('location_id'))
+            .order_by('-trips', 'address')
+        )
+
+        return Response(
+            {
+                'frequent_pickups': [
+                    {
+                        'address': item.get('address') or 'N/A',
+                        'name': item.get('name') or 'Other',
+                        'trips': int(item.get('trips') or 0),
+                    }
+                    for item in stats
+                ],
+                'total_all': FrequentLocations.objects.count(),
+            },
             status=http_status.HTTP_200_OK,
         )
 
@@ -1161,6 +1209,11 @@ class RegionalAnalysisView(APIView):
             })
 
         return Response(results, status=http_status.HTTP_200_OK)
+
+
+class RideFlowAnalysisView(APIView):
+    def get(self, request):
+        return Response([], status=http_status.HTTP_200_OK)
 
 
 
@@ -1245,21 +1298,196 @@ def value_added_stats(request):
         return JsonResponse({"error_message": str(e)}, status=500)
 
 
+def value_added_stats(request):
+    try:
+        stats_data = BuyRecord.objects.aggregate(
+            total_rev=Coalesce(Sum('total_price'), 0, output_field=DecimalField()),
+            total_cnt=Count('buy_record_id')
+        )
+        total_orders = stats_data['total_cnt']
+        total_revenue = stats_data['total_rev']
+
+        shipping_status_raw = list(
+            BuyRecord.objects.values('order_status')
+            .annotate(count=Count('buy_record_id'))
+        )
+        completed_statuses = {'completed', 'shipped', '已完成', '已出貨'}
+        completed_orders = sum(
+            item['count']
+            for item in shipping_status_raw
+            if item.get('order_status') in completed_statuses
+        )
+        fulfillment_rate = (completed_orders / total_orders * 100) if total_orders > 0 else 0
+
+        top_records = (
+            BuyRecord.objects.values('product_id')
+            .annotate(total_sold=Coalesce(Sum('amount'), 0, output_field=DecimalField()))
+            .order_by('-total_sold')[:10]
+        )
+        formatted_products = []
+        for record in top_records:
+            try:
+                product = Products.objects.get(product_id=record['product_id'])
+                formatted_products.append({
+                    'product_name': product.product_name,
+                    'total_sold': float(record['total_sold']),
+                })
+            except Products.DoesNotExist:
+                continue
+
+        formatted_wishes = [
+            {
+                'wish_name': wish.wish_title,
+                'wish_count': wish.wish_count or 0,
+            }
+            for wish in WishItems.objects.all().order_by('-wish_count')[:3]
+        ]
+
+        subsidy_counts = {'general': 0, 'middle_low_income': 0, 'low_income': 0, 'none': 0}
+        subsidy_aliases = {
+            '一般身分': 'general',
+            '一般': 'general',
+            '一般戶': 'general',
+            '中低收入戶': 'middle_low_income',
+            '低收入戶': 'low_income',
+        }
+        for passenger in Passengers.objects.all():
+            subsidy = (passenger.ltc_subsidy_type or 'none').strip()
+            subsidy = subsidy_aliases.get(subsidy, subsidy)
+            if subsidy not in subsidy_counts:
+                subsidy = 'none'
+            subsidy_counts[subsidy] += 1
+
+        passenger_stats = []
+        for subsidy, count in subsidy_counts.items():
+            if count == 0:
+                continue
+            top_product = (
+                BuyRecord.objects
+                .filter(passenger__ltc_subsidy_type__in=[subsidy])
+                .values('product__product_name')
+                .annotate(cnt=Count('buy_record_id'))
+                .order_by('-cnt')
+                .first()
+            )
+            passenger_stats.append({
+                'type': subsidy,
+                'count': count,
+                'top_product': top_product['product__product_name'] if top_product else 'N/A',
+            })
+
+        missing_opportunities = [
+            {
+                'name': wish.wish_title,
+                'wish_count': wish.wish_count or 0,
+            }
+            for wish in WishItems.objects.filter(
+                preferred_product_id__isnull=True
+            ).order_by('-wish_count')[:3]
+        ]
+
+        top_repurchased = []
+        for product in Products.objects.all():
+            total_users = (
+                BuyRecord.objects
+                .filter(product=product)
+                .values('passenger_id')
+                .distinct()
+                .count()
+            )
+            if total_users == 0:
+                continue
+
+            repeat_users = (
+                BuyRecord.objects
+                .filter(product=product)
+                .values('passenger_id')
+                .annotate(order_count=Count('buy_record_id'))
+                .filter(order_count__gt=1)
+                .count()
+            )
+            avg_cycle = (
+                BuyRecord.objects
+                .filter(product=product, actual_cycle_days__isnull=False)
+                .aggregate(avg_cycle=Avg('actual_cycle_days'))
+                .get('avg_cycle')
+            )
+            top_repurchased.append({
+                'product_name': product.product_name,
+                'rate': round((repeat_users / total_users) * 100, 1),
+                'avg_cycle': round(avg_cycle or 0, 1),
+            })
+        top_repurchased = sorted(
+            top_repurchased,
+            key=lambda item: item['rate'],
+            reverse=True
+        )[:3]
+
+        return JsonResponse({
+            'stats': {
+                'totalRevenue': float(total_revenue),
+                'orderCount': total_orders,
+                'fulfillmentRate': round(fulfillment_rate, 1),
+                'pendingWishes': WishItems.objects.count(),
+            },
+            'shippingStatus': shipping_status_raw,
+            'topProducts': formatted_products,
+            'topWishes': formatted_wishes,
+            'passengerStats': passenger_stats,
+            'missingOpportunities': missing_opportunities,
+            'topRepurchased': top_repurchased,
+        })
+    except Exception as e:
+        return JsonResponse({'error_message': str(e)}, status=500)
+
+
 def team_analytics(request):
     try:
-        teams = Teams.objects.all()
+        year = request.GET.get('year')
+        month = request.GET.get('month')
+
+        filters = {}
+        if year and year != 'all':
+            filters['created_at__year'] = year
+        if month and month != 'all':
+            filters['created_at__month'] = month
+
         results = []
+        teams = Teams.objects.all()
         for team in teams:
-            driver_count = Drivers.objects.filter(team=team).count()
-            total_orders = Rides.objects.filter(team=team).count()
-            completed_orders = Rides.objects.filter(team=team, status='completed').count()
-            
+            drivers_in_team = Drivers.objects.filter(team=team)
+            team_rides = Rides.objects.filter(driver__team=team, **filters)
+            team_assignments = RideAssignments.objects.filter(driver__team=team, **filters)
+
+            driver_list = []
+            for driver in drivers_in_team:
+                driver_rides = team_rides.filter(driver=driver)
+                driver_list.append({
+                    'driver_id': driver.driver_id,
+                    'driver_name': driver.driver_name,
+                    'total_orders': driver_rides.count(),
+                    'completed_orders': driver_rides.filter(status='completed').count(),
+                    'rejected_orders': team_assignments.filter(driver=driver, status='rejected').count(),
+                    'gender': getattr(driver, 'gender', 'male'),
+                    'has_stair_climber': getattr(driver, 'has_stair_climber', False),
+                    'is_team_leader': getattr(driver, 'is_team_leader', False),
+                })
+
+            total_orders = team_rides.count()
+            completed_orders = team_rides.filter(status='completed').count()
+            rejected_orders = team_assignments.filter(status='rejected').count()
+            driver_count = drivers_in_team.count()
+
             results.append({
                 'team_id': team.team_id,
                 'team_code': team.team_code,
                 'driver_count': driver_count,
                 'total_orders': total_orders,
-                'completed_orders': completed_orders
+                'completed_orders': completed_orders,
+                'rejected_orders': rejected_orders,
+                'avg_load': round(total_orders / driver_count, 1) if driver_count > 0 else 0,
+                'completion_rate': round((completed_orders / total_orders) * 100, 1) if total_orders > 0 else 0,
+                'drivers': driver_list,
             })
         return JsonResponse(results, safe=False)
     except Exception as e:

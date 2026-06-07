@@ -56,7 +56,6 @@ const AdminLayout = ({ children, title = "後台管理" }) => {
         { label: "目的地分析", path: "/admin/analytics/destinations", icon: MapPin },
         { label: "小組訂單分析", path: "/admin/analytics/regions", icon: BarChart3 },
         { label: "乘客客群分析", path: "/admin/analytics/passengers", icon: PieChart },
-        { label: "司機趟次分析", path: "/admin/analytics/drivers", icon: Activity },
         { label: "加值服務分析", path: "/admin/analytics/value", icon: Box },
       ],
     },

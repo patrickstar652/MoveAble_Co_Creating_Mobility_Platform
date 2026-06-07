@@ -97,14 +97,6 @@ const moduleGroups = [
         path: "/admin/analytics/passengers",
       },
       {
-        title: "司機趟次分析",
-        desc: "透過圖卡查看司機營運表現、趟次分佈與趨勢。",
-        icon: Activity,
-        color: "from-orange-500 to-orange-600",
-        badges: ["載客時效", "趟次統計"],
-        path: "/admin/analytics/drivers",
-      },
-      {
         title: "加值服務分析",
         desc: "分析輔具租借、商品銷售與許願池數據趨勢。",
         icon: Box,
