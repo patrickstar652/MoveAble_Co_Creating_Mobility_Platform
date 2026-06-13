@@ -142,10 +142,16 @@ const RouteStep = ({
                                     </div>
                                     <input type="text" value={form.pickup_description} onChange={e => updateField('pickup_description', e.target.value)} placeholder="補充說明 (如：A棟大門入口)" className="w-full bg-slate-50/50 border border-slate-100 rounded-lg py-2 px-3 text-[11px] font-bold text-slate-500 outline-none" />
                                     {form.pickup_location && (
-                                        <label className="flex items-center gap-2 px-1 cursor-pointer group">
-                                            <input type="checkbox" checked={savePickupAsFrequent} onChange={e => setSavePickupAsFrequent(e.target.checked)} className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600" />
-                                            <span className="text-[10px] font-black text-blue-600 uppercase tracking-wider">{selectedPickupLoc ? "更新至常用地址" : "加入常用地點"}</span>
-                                        </label>
+                                        <div className="flex">
+                                            <button
+                                                type="button"
+                                                onClick={() => actions.saveAsFrequentLocation('pickup')}
+                                                className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-[10px] font-black text-blue-600 hover:bg-blue-50 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer mt-1"
+                                            >
+                                                <Star size={12} className="fill-blue-500 text-blue-500" />
+                                                新增至常用地點
+                                            </button>
+                                        </div>
                                     )}
                                 </div>
                                 <button type="button" onClick={swapLocations} className="absolute -right-2 top-[100%] mt-5 z-20 w-10 h-10 bg-white border border-slate-100 shadow-lg rounded-full flex items-center justify-center text-blue-600 hover:scale-110 active:scale-95 transition-all group"><ArrowUpDown size={18} className="group-hover:rotate-180 transition-transform duration-500" /></button>
@@ -161,9 +167,6 @@ const RouteStep = ({
                                             <button type="button" onClick={() => { setLocationTarget('dropoff'); setShowLocationModal(true); }} className="text-[11px] font-black text-blue-600 flex items-center gap-1 hover:underline">
                                                 <Star size={12} fill="currentColor" /> 常用地點
                                             </button>
-                                            <button type="button" onClick={() => setShowRouteModal(true)} className="text-[11px] font-black text-emerald-600 flex items-center gap-1 hover:underline">
-                                                <History size={12} /> 常用行程
-                                            </button>
                                         </div>
                                     </div>
                                     <div className="flex gap-2">
@@ -176,10 +179,16 @@ const RouteStep = ({
                                     </div>
                                     <input type="text" value={form.dropoff_description} onChange={e => updateField('dropoff_description', e.target.value)} placeholder="補充說明 (如：診間、診所二樓)" className="w-full bg-slate-50/50 border border-slate-100 rounded-lg py-2 px-3 text-[11px] font-bold text-slate-500 outline-none" />
                                     {form.dropoff_location && (
-                                        <label className="flex items-center gap-2 px-1 cursor-pointer group">
-                                            <input type="checkbox" checked={saveDropoffAsFrequent} onChange={e => setSaveDropoffAsFrequent(e.target.checked)} className="w-3.5 h-3.5 rounded border-slate-300 text-rose-600" />
-                                            <span className="text-[10px] font-black text-rose-600 uppercase tracking-wider">{selectedDropoffLoc ? "更新至常用地址" : "加入常用地點"}</span>
-                                        </label>
+                                        <div className="flex">
+                                            <button
+                                                type="button"
+                                                onClick={() => actions.saveAsFrequentLocation('dropoff')}
+                                                className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-[10px] font-black text-blue-600 hover:bg-blue-50 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer mt-1"
+                                            >
+                                                <Star size={12} className="fill-blue-500 text-blue-500" />
+                                                新增至常用地點
+                                            </button>
+                                        </div>
                                     )}
                                 </div>
                             </div>
@@ -216,9 +225,9 @@ const RouteStep = ({
                             <button
                                 type="button"
                                 onClick={() => actions.saveAsFrequentRoute()}
-                                className="px-4 py-2.5 rounded-xl bg-white border border-indigo-200 text-xs font-black text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                                className="px-4 py-2.5 rounded-xl bg-white border border-emerald-200 text-xs font-black text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
                             >
-                                <Star size={14} className="fill-indigo-500 text-indigo-500" />
+                                <History size={14} className="text-emerald-600" />
                                 新增至常用行程
                             </button>
                         </div>

@@ -299,14 +299,63 @@ export function useBookingForm(registry, options = {}) {
         }
     };
 
+    const saveAsFrequentLocation = async (type) => {
+        if (!selectedPassengerId) {
+            alert("請先選擇乘客");
+            return;
+        }
+
+        const isPickup = type === 'pickup';
+        const location = isPickup ? form.pickup_location : form.dropoff_location;
+        const category = isPickup ? form.pickup_category : form.dropoff_category;
+        const lat = isPickup ? form.pickup_lat : form.dropoff_lat;
+        const lng = isPickup ? form.pickup_lng : form.dropoff_lng;
+        const description = isPickup ? form.pickup_description : form.dropoff_description;
+
+        if (!location) {
+            alert(`請先選擇${isPickup ? '上車起點' : '下車終點'}位置！`);
+            return;
+        }
+
+        try {
+            const locationData = {
+                passenger: selectedPassengerId,
+                name: category || "其他",
+                address: location,
+                lat: lat,
+                lng: lng,
+                detail: description || "",
+            };
+
+            await axios.post("/frequent-locations/", locationData);
+            alert("已成功加入常用地點！");
+
+            if (registry && typeof registry.refreshRegistry === "function") {
+                registry.refreshRegistry();
+            }
+        } catch (err) {
+            console.error("Failed to save frequent location:", err);
+            const serverMsg = err.response?.data?.error
+                || err.response?.data?.message
+                || "加入常用地點失敗，請稍後再試";
+            alert(serverMsg);
+        }
+    };
+
     const hasSpecialNeedsChanged = useCallback(() => {
         if (!initialPassengerData) return false;
         const initialNeedStair = initialPassengerData.need_stair || false;
         const currentNeedStair = form.special_needs.includes(STAIR_NEED_LABEL);
         const initialNotes = initialPassengerData.note || initialPassengerData.notes || "";
-        const currentNotes = form.special_notes || "";
+        
+        // 組合已選模板標籤與輸入的備註內容
+        const tagsStr = form.special_note_tags?.map((t) => `[${t}]`).join(" ") || "";
+        const currentNotes = tagsStr
+            ? `${tagsStr} ${form.special_notes || ""}`.trim()
+            : (form.special_notes || "");
+
         return initialNeedStair !== currentNeedStair || initialNotes !== currentNotes;
-    }, [initialPassengerData, form.special_needs, form.special_notes]);
+    }, [initialPassengerData, form.special_needs, form.special_notes, form.special_note_tags]);
 
     const handleSubmit = async () => {
         if (isSubmitting) return;
@@ -429,6 +478,7 @@ export function useBookingForm(registry, options = {}) {
             toggleSpecialNeed,
             handleSubmit,
             saveAsFrequentRoute,
+            saveAsFrequentLocation,
         },
         frequentAction: {
             savePickupAsFrequent,

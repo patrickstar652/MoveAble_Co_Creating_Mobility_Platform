@@ -88,8 +88,11 @@ export function useBookingData() {
                     return isLinkedReturn || isTypeReturn;
                 });
 
-                // 條件：去程完成 12 小時內，且沒有關連或預約回程紀錄
-                if (completedTime.isValid() && now.diff(completedTime, 'hour') < 12 && !hasProcessedReturn) {
+                // 檢查是否已被忽略 (Dismissed)
+                const isDismissed = dismissedReturnTripIds.some(dId => Number(dId) === Number(outboundId));
+
+                // 條件：去程完成 12 小時內，且沒有關連或預約回程紀錄，且未被手動忽略
+                if (completedTime.isValid() && now.diff(completedTime, 'hour') < 12 && !hasProcessedReturn && !isDismissed) {
                     setReturnStatus('return_needed');
                     setReturnTripTarget(completedOutbound);
                 } else {
@@ -110,7 +113,7 @@ export function useBookingData() {
                 } catch (e) { console.error(e); } finally { setIsProductLoading(false); }
             }
         } catch (err) { console.error('[ERROR] 獲取資料失敗:', err); }
-    }, [user]);
+    }, [user, dismissedReturnTripIds]);
 
     // Auto Refresh
     useEffect(() => {

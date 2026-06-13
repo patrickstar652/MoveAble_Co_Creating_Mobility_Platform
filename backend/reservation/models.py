@@ -535,7 +535,7 @@ class PassengerFrequentRoutes(models.Model):
     # 目的地資訊
     dropoff_name = models.CharField(max_length=255, blank=True, null=True)
     dropoff_address = models.CharField(max_length=500)
-    #dropoff_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
+    dropoff_location = gis_models.PointField(geography=True, srid=4326, blank=True, null=True)
     dropoff_description = models.TextField(blank=True, null=True)
     
     # 時間戳記
