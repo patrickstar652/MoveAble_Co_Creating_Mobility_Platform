@@ -29,8 +29,10 @@ export default function SetStatus() {
   const [pendingStatus, setPendingStatus] = useState(null);
   const [loading, setLoading] = useState(true); // 加入 loading 狀態
 
-  // 假設目前司機 ID = 2 (組長)
-  const DRIVER_ID = 2; 
+  // 🔥 動態讀取目前的 Driver ID (從 localStorage，配合 Navbar 角色切換)
+  // 預設值：司機=4, 組長=5
+  const savedRole = localStorage.getItem('currentRoleId');
+  const DRIVER_ID = savedRole === '4' ? 5 : 4; // roleId=4 是組長，對應 driver_profile_id=5
 
   // 1. 載入時先抓取後端目前狀態
   useEffect(() => {
@@ -39,13 +41,13 @@ export default function SetStatus() {
         setLoading(true);
         // 使用我們剛剛寫好的 DriverStatusUpdateView (GET)
         const response = await axios.get(`http://127.0.0.1:8000/api/driver-status/${DRIVER_ID}/`);
-        
+
         // 如果後端是 null，預設給 'available'
         const statusFromBackend = response.data.status || 'available';
         setCurrentStatus(statusFromBackend);
-        
+
         // 這裡可以設一個初始更新時間 (如果後端沒給，就設現在)
-        setLastUpdated(new Date()); 
+        setLastUpdated(new Date());
       } catch (err) {
         console.error("無法取得司機狀態", err);
         alert("無法連線到伺服器");
@@ -77,7 +79,7 @@ export default function SetStatus() {
       setLastUpdated(new Date());
       setShowConfirm(false);
       setPendingStatus(null);
-      
+
     } catch (err) {
       console.error(err);
       alert("狀態更新失敗，請稍後再試");
@@ -207,10 +209,6 @@ export default function SetStatus() {
           </div>
         </div>
       )}
-
-      <footer className="mt-12 border-t py-6 text-center text-sm text-slate-500">
-        © {new Date().getFullYear()} CarGo. All rights reserved.
-      </footer>
     </div>
   );
 }

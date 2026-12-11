@@ -75,7 +75,7 @@ export default function ServiceArea() {
   return (
     <div className="min-h-screen bg-slate-50 p-8">
       <div className="mx-auto max-w-5xl">
-        
+
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">
           <div>
@@ -103,7 +103,7 @@ export default function ServiceArea() {
                   </div>
                   <h3 className="text-lg font-bold text-slate-800">{area.city}</h3>
                 </div>
-                <button 
+                <button
                   onClick={() => handleDeleteArea(area.id)}
                   className="rounded-full p-2 text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors"
                 >
@@ -114,8 +114,8 @@ export default function ServiceArea() {
               {/* 行政區列表 */}
               <div className="flex flex-wrap gap-2">
                 {area.districts.map((district, idx) => (
-                  <span 
-                    key={idx} 
+                  <span
+                    key={idx}
                     className="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200"
                   >
                     <MapPin className="mr-1 h-3 w-3 text-slate-400" />
@@ -151,7 +151,7 @@ export default function ServiceArea() {
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 p-6">
               <h2 className="text-xl font-bold text-slate-900">新增服務區域</h2>
-              <button 
+              <button
                 onClick={() => setIsModalOpen(false)}
                 className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
@@ -207,7 +207,7 @@ export default function ServiceArea() {
                     tempDistricts.map((dist, idx) => (
                       <span key={idx} className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-700">
                         {dist}
-                        <button 
+                        <button
                           onClick={() => handleRemoveTempDistrict(idx)}
                           className="rounded-full hover:bg-blue-200 p-0.5"
                         >
@@ -232,7 +232,7 @@ export default function ServiceArea() {
                 onClick={handleSaveArea}
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 shadow-sm"
               >
-                確認儲存
+                儲存
               </button>
             </div>
           </div>

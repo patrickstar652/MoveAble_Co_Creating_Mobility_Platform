@@ -10,7 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
-from pathlib import Path
+import sys
 from pathlib import Path
 import environ 
 import os       #
@@ -22,17 +22,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env()
 
 # 讀取 .env 檔案
-# (BASE_DIR 
+# BASE_DIR 
 environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-@y5=+lwj0(s@2f1)qkx!l8h*b4x(a(+p5c@zdc&(esv060xpti'
+SECRET_KEY = env('SECRET_KEY', default='django-insecure-@y5=+lwj0(s@2f1)qkx!l8h*b4x(a(+p5c@zdc&(esv060xpti')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env.bool('DEBUG', default=True)
 
 ALLOWED_HOSTS = []
 
@@ -42,23 +42,23 @@ ALLOWED_HOSTS = []
 INSTALLED_APPS = [
     # 'django.contrib.admin',
     # 'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
+    'django.contrib.contenttypes',  # 恢復，這對於許多套件是基礎要求
+    # 'django.contrib.sessions',      # 已移除，不需要
+    # 'django.contrib.messages',      # 依賴 session，一起移除
     'django.contrib.staticfiles',
-    'corsheaders', #
-    'reservation',  #
-    'rest_framework', #
+    'corsheaders', 
+    'reservation',  
+    'rest_framework', 
 ]
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',  #
     'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
+    # 'django.contrib.sessions.middleware.SessionMiddleware',  # 已移除
     'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
+    # 'django.middleware.csrf.CsrfViewMiddleware',  # JWT 專案且無 Session，註解以減少 403 衝突
     # 'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
+    # 'django.contrib.messages.middleware.MessageMiddleware',  # 依賴 session，一起移除
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -72,8 +72,8 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
+                # 'django.contrib.auth.context_processors.auth',
+                # 'django.contrib.messages.context_processors.messages',
             ],
         },
     },
@@ -94,7 +94,8 @@ DATABASES = {
         'PASSWORD': env('DB_PASSWORD'),
         'HOST': env('DB_HOST'),
         'PORT': env('DB_PORT'),
-        'pool_mode':'session'
+        'CONN_MAX_AGE': 0,     # 開發環境下設為 0 以釋放 Supabase 連線配額
+        # 'pool_mode':'session'  # 非標準參數已移除
     }
 }
 
@@ -121,9 +122,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'zh-hant'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Taipei'
 
 USE_I18N = True
 
@@ -140,26 +141,42 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# 允許您的 React 前端 (假設它跑在 3000 port)
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+CORS_ALLOW_ALL_ORIGINS = True
 
 CORS_ALLOW_CREDENTIALS = True
 
 # 🔥🔥🔥 新增這段配置 🔥🔥🔥
 REST_FRAMEWORK = {
-    # 1. 清空驗證類別：告訴 DRF 不要檢查 Session 或 Basic Auth
-    'DEFAULT_AUTHENTICATION_CLASSES': [],
+    # 1. 使用我們客製化的 JWT 驗證類別
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'reservation.authentication.CustomJWTAuthentication',
+    ],
     
-    # 2. 清空權限類別：預設允許所有人訪問 (因為我們自己寫邏輯控制)
-    'DEFAULT_PERMISSION_CLASSES': [],
+    # 2. 預設所有 API 都需要登入才能訪問 (個別視圖可用 AllowAny 覆寫)
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
     
-    # 3. 關鍵設定：設為 None
-    # 預設 DRF 會使用 django.contrib.auth.models.AnonymousUser
-    # 但因為我們把 auth app 關了，所以必須設為 None，否則會報錯
+    # 3. 未登入使用者物件設為 None (因為我們沒用 auth app)
     'UNAUTHENTICATED_USER': None,
 }
+
+# GIS Library Configuration for Mac/Windows
+if os.name == 'nt':  # Windows
+    GDAL_LIBRARY_PATH = r'C:\OSGeo4W\bin\gdal312.dll'
+    GEOS_LIBRARY_PATH = r'C:\OSGeo4W\bin\geos_c.dll'
+elif sys.platform == 'darwin':  # Mac
+    import subprocess
+    try:
+        # Auto-detect brew prefix (Silicon: /opt/homebrew, Intel: /usr/local)
+        brew_prefix = subprocess.check_output(['brew', '--prefix']).decode().strip()
+        GDAL_LIBRARY_PATH = f"{brew_prefix}/lib/libgdal.dylib"
+        GEOS_LIBRARY_PATH = f"{brew_prefix}/lib/libgeos_c.dylib"
+    except Exception:
+        # Fallback to common paths if brew is not available in current shell env
+        if os.path.exists('/opt/homebrew/lib/libgdal.dylib'):
+            GDAL_LIBRARY_PATH = '/opt/homebrew/lib/libgdal.dylib'
+            GEOS_LIBRARY_PATH = '/opt/homebrew/lib/libgeos_c.dylib'
+        else:
+            GDAL_LIBRARY_PATH = '/usr/local/lib/libgdal.dylib'
+            GEOS_LIBRARY_PATH = '/usr/local/lib/libgeos_c.dylib'
