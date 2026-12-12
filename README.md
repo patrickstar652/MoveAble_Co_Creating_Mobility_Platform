@@ -35,20 +35,21 @@
 ## 技術架構
 
 ```mermaid
-flowchart LR
-    User[乘客／家屬／司機／管理員] --> Web[React Web 介面]
-    Web --> API[Django REST API]
-    API --> DB[(PostgreSQL + PostGIS)]
-    Web --> Maps[Google Maps]
-    Web --> Supabase[Supabase 查詢／RPC／Realtime]
-    Supabase --> DB
+flowchart TB
+    User["乘客／家屬／司機／管理員"] --> Web["React Web 介面"]
+    Web -->|REST 請求| API["Django REST API"]
+    Web -->|地圖與路線| Maps["Google Maps"]
+    API -->|資料庫連線| DB[("Supabase<br/>PostgreSQL + PostGIS")]
+    Web -->|查詢／RPC／Realtime| DB
 ```
+
+資料集中儲存在 Supabase 提供的 PostgreSQL 資料庫，並使用 PostGIS 處理地理資料。Django 直接連線該資料庫；React 前端也透過 Supabase SDK 執行部分資料查詢、RPC 呼叫與即時訂閱。
 
 | 層級 | 技術 |
 | --- | --- |
 | 前端 | React 19、Vite 7、React Router 7、Tailwind CSS 4、MUI、Axios、Lucide React |
 | 後端 | Django 4.2.17、Django REST Framework 3.14、PyJWT、django-environ |
-| 資料庫 | PostgreSQL、PostGIS；現有系統使用 Supabase |
+| 資料庫 | Supabase（PostgreSQL + PostGIS） |
 | 地圖與定位 | Google Maps JavaScript API、瀏覽器定位功能 |
 | 即時資料 | Supabase JavaScript SDK、Postgres Changes 訂閱 |
 
