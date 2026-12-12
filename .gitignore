@@ -6,6 +6,7 @@
 # 忽略所有 .env 檔案，無論它在哪個資料夾
 .env
 .env.*
+!.env.example
 
 # ----------------
 # Python / Django
@@ -16,11 +17,15 @@ venv/
 # 忽略所有的 __pycache__ 資料夾
 __pycache__/
 *.py[cod]
+*.log
+.venv/
+db.sqlite3
 
 # -----------------
 # Node.js / Frontend
 # -----------------
 node_modules/
+dist/
 
 # -----------------
 # 編輯器 / 系統
